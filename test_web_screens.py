@@ -1,0 +1,252 @@
+import re
+import unittest
+from unittest.mock import patch
+
+from werkzeug.datastructures import MultiDict
+
+import advanced as a
+import app
+import dns_benchmark as b
+import management as m
+import settings as s
+import test_adaptive as ad
+import test_advanced as ta
+import test_lan as tl
+import test_management as tm
+import test_router as tr
+from web_controls import Renderer
+from web_screens import BrowserScreens
+
+
+def data(r):
+    return {
+        **r.wans,
+        s.STATUS: dict(
+            **tm.HW,
+            count={"online": 1},
+            wan={"downspeed": 0, "upspeed": 0},
+            upTime=7000,
+            cpu={"core": 4},
+        ),
+        s.NAME: {"name": "Sample", "locale": "zh"},
+        s.DEV: {"list": []},
+        s.WIFI: tr.W,
+        s.DHCP: tr.D,
+        s.BIND: {"list": [], "devicelist": []},
+        **{v[0]: {v[1]: 0} for v in s.SWITCHES.values()},
+        s.MESH: {
+            "manual_roaming_setting": 0,
+            "roaming_rssi_thr": {"2g": -65, "5g": -65},
+        },
+        "xqsystem/upnp": {"status": 0, "list": []},
+        m.MULTI: r.api(m.MULTI),
+        m.PORTS: tm.PORTS,
+        m.DMZ: tm.DMZ,
+        m.RULES: r.api(m.RULES),
+        m.DDNS: {"list": []},
+        m.PS + "game": {"game": {"enable": 1, "ports": "4"}},
+        m.PS + "lag": {"lag": {"enable": 0, "ports": "", "mode": 2}},
+        m.PS + "iptv": {
+            "iptv": {"enable": 0, "ports": "", "profile": 0, "priority": 0, "vid": 0}
+        },
+        m.FILTER: {"model": 0, "enable": 0, "macfilter": []},
+        m.WEB: {"open": False},
+        m.TIME: {
+            "time": {
+                "year": 2026,
+                "month": 12,
+                "day": 1,
+                "hour": 4,
+                "min": 3,
+                "sec": 2,
+                "timezone": "UTC",
+            }
+        },
+        a.VPN: {"current": {"id": "example", "auto": "0"}, "list": [ta.PROFILE]},
+        a.STATE: {"status": 0},
+        a.QOS: {
+            "status": {"on": 1, "mode": 3},
+            "band": {"upload": 100, "download": 500},
+            "guest": {"percent": 0, "percent_up": 0},
+            "list": [ta.CLIENT],
+        },
+        a.PORT: {"list": [ta.RULE]},
+        a.RANGE: {"list": []},
+        a.V6: {"wan6_cfg": {"ipv6_mode": "native"}},
+        a.LAN6: {"lan6_cfg": {"mode": "0", "ip6assign": 64}},
+        a.FIREWALL: {"code": 1},
+        a.SPEED: "0",
+    }
+
+
+class Screens(unittest.TestCase):
+    def setUp(self):
+        self.r = ad.Fixture()
+        self.w = BrowserScreens(self.r, "192.168.31.22")
+        self.addCleanup(self.w.close)
+        self.w.loaded(data(self.r))
+
+    def draw(self):
+        w = self.w
+        with w.cv:
+            self.assertTrue(
+                w.cv.wait_for(lambda: w.modal or not (w.busy or w.executing), 3)
+            )
+            w.revision = "fresh"
+            w.renderer = Renderer(w.busy)
+            return w.renderer.node(w.body)
+
+    def click(self, name):
+        self.draw()
+        key = next(
+            k for k, v in self.w.renderer.actions.items() if v.props["text"] == name
+        )
+        self.w.dispatch(MultiDict({"revision": "fresh", "cmd": key}))
+
+    def confirm(self):
+        self.assertTrue(self.w.modal)
+        self.draw()
+        self.w.dispatch(MultiDict({"revision": "fresh", "cmd": "accept"}))
+        self.draw()
+
+    def test_screens(self):
+        self.assertCountEqual(self.w.links, app.App.pages)
+        for title in self.w.pages:
+            with self.subTest(title=title):
+                if title in ("VPN", "QoS"):
+                    self.w.data[m.MULTI]["multiwan"]["enable"] = 0
+                else:
+                    self.w.data[m.MULTI]["multiwan"]["enable"] = 1
+                with self.w.cv:
+                    self.w.show(title)
+                html = self.draw()
+                self.assertNotIn("Some settings are unavailable", html, title)
+                self.assertTrue(html, title)
+                self.assertNotIn("test-only", html)
+        self.assertEqual(self.r.posts, [])
+
+    def test_adaptive(self):
+        self.w.show("Adaptive balancing")
+        with patch("adaptive.compare", return_value=ad.REPORT):
+            self.click("Enable automatic…")
+            self.confirm()
+            self.assertIn("Stop and restore baseline", self.draw())
+            self.click("Stop and restore baseline")
+            self.assertIsNone(self.w.balance)
+            self.assertIn("Recent loss", self.draw())
+
+    def test_dns(self):
+        with self.w.cv:
+            self.w.show("DNS benchmark")
+        scores = [b.Score(ip, 10, 10, 3, 4) for ip in ["8.8.8.8", "1.1.1.1"]]
+        with patch(
+            "dns_benchmark.benchmark", return_value={"WAN1": (scores, {}, None)}
+        ) as bench:
+            self.click("Test active WAN")
+            self.assertIn("DNS results", self.draw())
+            bench.assert_called_once()
+            self.assertFalse(self.r.posts)
+
+    def test_replay(self):
+        self.w.show("Multi-WAN")
+        self.draw()
+        self.w.dispatch(
+            MultiDict({"revision": "expired", "cmd": "page", "page": "System"})
+        )
+        self.assertEqual(self.w.current, "Multi-WAN")
+
+    def test_dialog_cancel(self):
+        self.w.show("Adaptive balancing")
+        self.click("Test once…")
+        self.draw()
+        self.w.dispatch(MultiDict({"revision": "fresh", "cmd": "cancel"}))
+        self.draw()
+        self.assertFalse(self.r.posts)
+
+    def test_files(self):
+        from io import BytesIO
+        from pathlib import Path
+        from werkzeug.datastructures import FileStorage
+
+        self.w.show("Firmware")
+        with patch(
+            "advanced.inspect_image", return_value=("1.0.65", "a" * 64)
+        ) as inspect:
+            self.click("Inspect firmware file")
+            self.draw()
+            self.assertEqual(self.w.modal[0], "upload")
+            self.w.dispatch(
+                MultiDict({"revision": "fresh", "cmd": "accept"}),
+                FileStorage(BytesIO(b"sample"), filename="../../outside.bin"),
+            )
+            self.draw()
+            inspect.assert_called_once_with(b"sample")
+            self.assertNotIn("outside", str(list(Path(self.w.files.name).iterdir())))
+        self.w.show("Overview")
+        self.assertFalse(list(Path(self.w.files.name).iterdir()))
+
+    def test_browser_baseline_cleanup(self):
+        self.w.show("Adaptive balancing")
+        with (
+            patch("adaptive.compare", return_value=ad.REPORT),
+            patch("management.save_dual") as save,
+        ):
+            self.click("Enable automatic…")
+            self.confirm()
+            manager = self.w.balance
+            with patch.object(manager, "apply") as apply:
+                manager.adjusted = "WAN2"
+                self.w.close()
+                self.assertEqual(apply.call_args.args[1], "")
+                save.assert_not_called()
+
+    def test_download_lifetime(self):
+        from pathlib import Path
+
+        def export(r, path):
+            with open(path, "xb") as output:
+                output.write(b"example")
+
+        self.w.show("Firmware")
+        with patch("advanced.backup", side_effect=export):
+            self.click("Create backup")
+            self.draw()
+        path, name = next(iter(self.w.downloads.values()))
+        self.assertTrue(Path(path).is_file())
+        self.assertTrue(name.endswith(".gz"))
+        self.w.show("Overview")
+        self.assertFalse(Path(path).exists())
+
+
+class Routes(unittest.TestCase):
+    def test_authenticated_navigation(self):
+        browser = tl.Browser()
+        browser.setUp()
+        self.addCleanup(browser.doCleanups)
+        self.addCleanup(browser.app.shutdown)
+        csrf = browser.login()
+
+        def get():
+            return browser.c.get("/settings", base_url=tl.URL).text
+
+        with patch("app.snapshot", return_value=data(ad.Fixture())):
+            get()
+            html = get()
+            revision = re.search('name="revision" value="([^"]+)"', html)[1]
+
+            def post(key):
+                return browser.c.post(
+                    "/settings",
+                    base_url=tl.URL,
+                    headers={"Origin": tl.URL},
+                    data={
+                        "cmd": "page",
+                        "page": "Adaptive balancing",
+                        "csrf": key,
+                        "revision": revision,
+                    },
+                )
+
+            self.assertEqual(post("bad").status_code, 403)
+            self.assertEqual(post(csrf).status_code, 303)
+            self.assertIn("Test once", get())

@@ -1,0 +1,104 @@
+import re
+import unittest
+from unittest.mock import Mock, patch
+
+import lan
+import settings as s
+
+HOST = "192.168.31.50"
+IP = "192.168.31.1"
+URL = "https://" + HOST + ":8443"
+
+
+class Browser(unittest.TestCase):
+    def setUp(self):
+        self.app = lan.create_app(HOST, "sample")
+        self.app.testing = True
+        self.c = self.app.test_client()
+        self.enterContext(
+            patch.object(lan, "routers", return_value={IP: ("Home", True)})
+        )
+        self.r = Mock(host=IP, client_mac="AA:AA:AA:AA:AA:AA")
+        self.data = {
+            s.STATUS: {"hardware": {"platform": "RN02", "version": "1.0.64"}},
+            s.NAME: {"name": "Home", "locale": "zh"},
+            s.DEV: {"list": []},
+            s.WIFI: {"info": [{"ssid": "<unsafe>", "password": "neverdisplay"}]},
+        }
+        self.r.api.side_effect = lambda path: self.data.get(path, {})
+        self.factory = self.enterContext(
+            patch.object(lan.router, "Router", return_value=self.r)
+        )
+
+    def get(self):
+        return self.c.get("/", base_url=URL).get_data(as_text=True)
+
+    def post(self, action, **data):
+        return self.c.post(
+            "/", base_url=URL, headers={"Origin": URL}, data={"action": action, **data}
+        )
+
+    def login(self):
+        self.assertEqual(self.post("pair", code="sample").status_code, 303)
+        self.assertIn("Home", self.get())
+        response = self.post("connect", host=IP, password="dummy")
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("HttpOnly", response.headers["Set-Cookie"])
+        return re.search('name="csrf" value="([^"]+)"', self.get())[1]
+
+    def test_pairing(self):
+        self.assertNotIn(IP, self.get())
+        self.assertEqual(self.post("pair", code="bad").status_code, 403)
+        self.assertEqual(self.c.post("/", base_url=URL).status_code, 403)
+        self.assertEqual(self.post("pair", code="sample").status_code, 303)
+        self.assertEqual(self.post("connect", host="10.1.1.2").status_code, 403)
+        self.factory.assert_not_called()
+
+    def test_session(self):
+        csrf = self.login()
+        html = self.get()
+        self.assertIn("&lt;unsafe&gt;", html)
+        self.assertNotIn("neverdisplay", html)
+        self.assertEqual(self.post("rename", name="Test").status_code, 403)
+        self.assertEqual(self.post("logout", csrf=csrf).status_code, 303)
+        self.r.session.close.assert_called_once()
+        self.assertNotIn(IP, self.get())
+
+    def test_readonly(self):
+        self.data[s.STATUS]["hardware"]["version"] = "1.0.65"
+        csrf = self.login()
+        self.assertNotIn("Rename router", self.get())
+        with patch.object(s, "save") as save:
+            self.post("rename", name="Other", csrf=csrf)
+            save.assert_not_called()
+        self.assertIn("unconfirmed", self.get())
+
+    def test_write(self):
+        csrf = self.login()
+        with patch.object(s, "save") as save:
+            self.post("rename", name="Office", csrf=csrf)
+            save.assert_called_once()
+            self.assertTrue(save.call_args.args[4]({"name": "Office"}))
+        self.assertIn("Change verified", self.get())
+
+    def test_expiry(self):
+        self.login()
+        with patch.object(lan.time, "monotonic", return_value=10**12):
+            self.app.expire()
+        self.r.session.close.assert_called_once()
+        self.assertNotIn(IP, self.get())
+
+    def test_device_control(self):
+        mac = "AA:BB:CC:DD:EE:10"
+        row = {"mac": mac, "ip": [{"ip": "192.168.31.44"}], "authority": {"wan": 1}}
+        self.data[s.DEV]["list"] = [row]
+        csrf = self.login()
+        with patch.object(s, "save") as save:
+            self.post("access", mac=mac, target="0", csrf=csrf)
+            save.assert_called_once()
+            row["ip"] = [{"ip": "127.0.0.1"}]
+            self.post("access", mac=mac, target="0", csrf=csrf)
+            save.assert_called_once()
+
+    def test_https(self):
+        lan.self_test()

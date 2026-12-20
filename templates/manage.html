@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{current}} · MyXiaomiRouter</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef4fc;color:#112d54;font:16px/1.5 system-ui,sans-serif}
+header{background:#102b52;color:white}header>div,.layout{max-width:1240px;margin:auto;padding:16px 24px}
+header>div,.row{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+header a{color:white}a{color:#1653ad;font-weight:600;text-decoration:none}small{color:#567092}header small{color:#bbd6ff}
+.layout{display:grid;grid-template-columns:228px minmax(0,1fr);gap:24px}aside nav{position:sticky;top:12px;max-height:94vh;overflow:auto}
+nav strong{display:block;font-size:.73rem;letter-spacing:.08em;text-transform:uppercase;color:#527098;margin:20px 8px 5px}
+nav button{display:block;text-align:left;width:100%;background:transparent;color:#153969;font-size:.92rem;padding:9px 12px;margin:0}
+button,select,input{font:inherit;max-width:100%;border:1px solid #b7cbe7;border-radius:10px;padding:10px 13px;background:white;color:inherit}
+button{background:#155bcb;color:white;border:0;font-weight:600;cursor:pointer;margin:6px 6px 6px 0}
+button:hover,nav .chosen{background:#0b4fad;color:white}.secondary{color:#154893;background:#e2edff}
+button:disabled,input:disabled,select:disabled{opacity:.58;cursor:default}
+h1,h2{line-height:1.25;letter-spacing:-.02em}h1{margin:14px 0;font-size:1.8rem}h2{font-size:1.17rem;margin:6px 0 14px}
+section,.dialog,.notice{background:white;border:1px solid #dae5f5;border-radius:16px;padding:20px;margin:14px 0;overflow-wrap:anywhere}
+section div{max-width:100%}p{margin:6px 0;color:#466282;white-space:pre-line}section strong{display:block}
+label{display:grid;grid-template-columns:minmax(145px,33%) 1fr;align-items:center;gap:14px;color:#264d7b;margin:12px 0}
+input,select{width:100%;min-width:0}input[type=checkbox],input[type=radio]{width:20px;height:20px;accent-color:#145dd3}
+.check{display:inline-flex;gap:6px;margin-right:16px;align-items:center}
+table{border-collapse:collapse;text-align:left;width:100%;font-size:.92rem}th,td{padding:10px;border-bottom:1px solid #e5edf9;white-space:nowrap}
+th{background:#eaf2ff;color:#254d7a}.scroll{overflow:auto;max-height:460px;margin:12px 0}
+svg{width:100%;min-width:480px;display:block}.notice{background:#fff4d9;color:#764800;white-space:pre-line}
+.dialog{max-width:620px;margin:28px auto;border-top:4px solid #155bcb}
+.busy{padding:12px;background:#dbeaff;border-radius:10px;color:#18478b}
+.mobile{display:none}main{min-width:0}
+@media(max-width:820px){.layout{display:block;padding:14px}header>div{padding:12px 14px}nav{display:none}.mobile{display:flex;gap:6px}section{padding:14px}label{display:block}label input,label select{display:block;margin-top:4px}h1{font-size:1.45rem}}
+</style></head><body>
+{% macro hidden() %}<input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="revision" value="{{revision}}">{% endmacro %}
+<header><div><strong>MyXiaomiRouter &nbsp; <small>{{host}}</small></strong>
+{% if not busy and not modal and not active and not logout %}<a href="/">Dashboard</a>{% endif %}
+<form method="post" action="/">{{hidden()}}<button class="secondary" name="action" value="logout">Sign out</button></form></div></header>
+{% if logout or modal %}
+<main class="dialog">
+{% if notice %}<div class="notice">{{notice}}</div>{% endif %}
+{% if logout %}<h2>Sign in again to continue</h2>
+{% else %}{% set kind,title,message = modal %}<h2>{{title}}</h2><p>{{message}}</p>
+<form method="post" {% if kind=='upload' %}enctype="multipart/form-data"{% endif %}>{{hidden()}}
+{% if kind in ('text','password') %}<input name="answer" type="{{kind}}" autocomplete="off" required autofocus>{% endif %}
+{% if kind=='upload' %}<input type="file" name="upload" required accept=".gz,.mpk,.bin">{% endif %}
+<button class="secondary" name="cmd" value="cancel" formnovalidate>Cancel</button><button name="cmd" value="accept">Confirm</button>
+</form>{% endif %}</main>
+{% else %}
+<div class="layout">
+<aside><form method="post">{{hidden()}}<input type="hidden" name="cmd" value="page">
+<nav>{% for title,names in sections if names %}<strong>{{title}}</strong>{% for name in names %}<button name="page" value="{{name}}" class="{{'chosen' if name==current}}" {% if busy or active %}disabled{% endif %}>{{name}}</button>{% endfor %}{% endfor %}</nav>
+<div class="mobile"><select aria-label="Settings section" name="page" {% if busy or active %}disabled{% endif %}>{% for title,names in sections if names %}<optgroup label="{{title}}">{% for name in names %}<option {{'selected' if name==current}}>{{name}}</option>{% endfor %}</optgroup>{% endfor %}</select><button {% if busy or active %}disabled{% endif %}>Go</button></div>
+</form></aside>
+<main>
+<div class="row"><h1>{{current}}</h1><form method="post">{{hidden()}}<button name="cmd" value="refresh" class="secondary" {% if busy or active %}disabled{% endif %}>Refresh</button></form></div>
+<small>Tests use the Windows host’s network connection. Keep sharing running until cleanup completes.</small>
+{% if active %}<p class="busy">Automatic balancing is active. Keep this tab open. Stop and restore before switching pages.</p>{% endif %}
+{% if status %}<p class="{{'busy' if busy}}">{{status}}</p>{% endif %}
+{% if notice %}<div class="notice">{{notice}}</div>{% endif %}
+{% for key,name in files %}<form method="post">{{hidden()}}<input type="hidden" name="file" value="{{key}}"><button name="cmd" value="download">Download {{name}}</button></form>{% endfor %}
+<form id="controls" method="post" autocomplete="off">{{hidden()}}<button hidden name="cmd" value="update" id="update">Update fields</button>{{content|safe}}</form>
+</main></div>
+<script nonce="{{g.nonce}}">
+const form=document.getElementById('controls');
+const memory='router-scroll-'+location.pathname;
+const y=sessionStorage.getItem(memory);
+if(y)scrollTo(0,Number(y));
+sessionStorage.removeItem(memory);
+let sent=false;
+document.addEventListener('submit',e=>{
+ if(sent){e.preventDefault();return}
+ sent=true;
+ if(!e.target.closest('aside'))sessionStorage.setItem(memory,scrollY);
+});
+form.addEventListener('change',e=>{
+ if(e.target.matches('select[data-change],input[type=checkbox][data-change],input[type=radio][data-change]'))form.requestSubmit(document.getElementById('update'));
+});
+{% if busy or active %}setTimeout(()=>{if(!sent){sessionStorage.setItem(memory,scrollY);location.reload()}},{{1200 if busy else 15000}});{% endif %}
+</script>
+{% endif %}
+</body></html>

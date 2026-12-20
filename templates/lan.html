@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MyXiaomiRouter · LAN</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f6ff;color:#10274d;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1020px;margin:auto;padding:18px}header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:14px 0}strong{font-weight:700}small,.muted{color:#506786}small{display:block}
+a{color:#1355ba;text-decoration:none;font-weight:600}nav{justify-content:flex-start;gap:18px;padding:10px 0}
+section,.login,.stat{background:white;padding:20px;border:1px solid #dce7f8;border-radius:18px;margin:14px 0;overflow-wrap:anywhere}
+.login{max-width:440px;margin:6vh auto;padding:28px}h1,h2{margin:0 0 10px;line-height:1.25}h1{font-size:1.7rem}h2{font-size:1.2rem}
+.hero{background:linear-gradient(115deg,#0c326c,#165dd2);color:white;padding:26px}.hero small{color:#d7ebff}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.stat{padding:15px;margin:0}.stat b{font-size:clamp(1.05rem,4vw,2rem);display:block;color:#165cc9}
+input,select,button{background:#fff;border:1px solid #b7cbe7;border-radius:10px;font:inherit;padding:10px 12px;color:inherit;max-width:100%}
+input,select,.login button{display:block;width:100%;margin:6px 0 16px}button{cursor:pointer;background:#185bc4;color:white;border:none;font-weight:600}
+.secondary{color:#174c9c;background:#eaf2ff}.row{padding:14px 0;border-top:1px solid #edf1fa}.row div{min-width:0}summary{cursor:pointer;color:#1656bb}
+details form{padding:12px 0}.pill{background:#dff7ec;color:#11684d;border-radius:20px;padding:4px 12px;font-size:.85rem}
+.notice{padding:12px;background:#fff2ce;color:#754708;border-radius:10px}label{font-weight:600}p{margin:10px 0 18px}
+@media(max-width:520px){main{padding:12px}.stat{padding:10px}.stat small{font-size:.75rem}.grid{gap:6px}section{padding:15px}header button{font-size:.86rem}}
+</style></head><body><main>
+{% macro token() %}<input type="hidden" name="csrf" value="{{csrf}}">{% endmacro %}
+{% if not csrf %}
+<div class="login"><small>LOCAL NETWORK &nbsp; / &nbsp; SECURE BROWSER ACCESS</small><h1>MyXiaomiRouter</h1>
+<p class="muted">Verify the certificate fingerprint on your Windows PC before signing in.</p>
+{% if error %}<p class="notice">{{error}}</p>{% endif %}
+{% if pair %}<form method="post"><label>PC pairing code<input required name="code" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button name="action" value="pair">Pair with Windows PC</button></form>
+{% else %}<form method="post"><input type="hidden" name="action" value="connect">
+<label>Router<select name="host">{% for ip,(title,secure) in book.items() %}<option value="{{ip}}">{{title}} · {{ip}} · {{'HTTPS' if secure else 'HTTP'}}</option>{% endfor %}</select></label>
+
+<label>Router administrator password<input type="password" name="password" required autocomplete="current-password"></label>
+<button>Connect</button><small>HTTP router profiles use an unencrypted connection between the PC and router. Manage profiles in the Windows app.</small></form>{% endif %}</div>
+{% else %}
+<header><strong>MyXiaomiRouter</strong><a href="/">Refresh</a><form method="post">{{token()}}<button class="secondary" name="action" value="logout">Sign out</button></form></header>
+{% if notice %}<p class="notice">{{notice}}</p>{% endif %}
+<section class="hero"><small>{{model}} &nbsp; / &nbsp; {{host}}</small><h1>{{name}}</h1>
+{{'Connected' if editable else 'Read-only compatibility mode'}}</section>
+<div class="grid">{% for title,value,unit in [('Download',down,'Mbps'),('Upload',up,'Mbps'),('Online',online,'devices')] %}<div class="stat"><small>{{title}}</small><b>{{value}}</b><small>{{unit}}</small></div>{% endfor %}</div>
+<nav>{% if editable %}<a class="secondary" href="/settings">All settings &amp; tests →</a>{% endif %}{% for title,items in [('Internet',links),('Wi-Fi',wireless),('Devices',devices),('Reservations',reservations)] %}{% if items %}<a href="#{{title}}">{{title}}</a>{% endif %}{% endfor %}</nav>
+{% if links %}<section id="Internet"><h2>Internet</h2>{% for label,state,ip,dns in links %}<div class="row"><div><strong>{{label}}</strong><small>{{ip}} · DNS {{dns}}</small></div><span class="{{'pill' if state=='Connected' else 'muted'}}">{{state}}</span></div>{% endfor %}</section>{% endif %}
+{% if wireless %}<section id="Wi-Fi"><h2>Wi-Fi networks</h2>{% for ssid,channel,security in wireless %}<div class="row"><strong>{{ssid}}</strong><small>Channel {{channel}} · {{security}}</small></div>{% endfor %}</section>{% endif %}
+{% if devices %}<section id="Devices"><h2>Devices</h2><small>LAN address {{lan}}</small>
+{% for title,ip,mac,on,access in devices %}<div class="row"><div><strong>{{title}}</strong><small>{{ip}} · {{mac}}</small></div><span class="{{'pill' if on else 'muted'}}">{{'Online' if on else 'Offline'}}</span>
+{% if access is not none %}<details><summary>{{'Allowed' if access else 'Blocked'}}</summary><form method="post">{{token()}}<input type="hidden" name="mac" value="{{mac}}"><input type="hidden" name="target" value="{{1-access}}"><button name="action" value="access">{{'Block' if access else 'Allow'}} internet for {{title}}</button></form></details>{% endif %}</div>{% endfor %}</section>{% endif %}
+{% if reservations %}<section id="Reservations"><h2>DHCP reservations</h2>{% for title,ip,mac in reservations %}<div class="row"><strong>{{title}}</strong><small>{{ip}} · {{mac}}</small></div>{% endfor %}</section>{% endif %}
+{% if editable and rename %}<section><details><summary>Rename router</summary><form method="post">{{token()}}<input name="name" value="{{name}}" required maxlength="31"><button name="action" value="rename">Save and verify name</button></form></details></section>{% endif %}
+<small>Session expires after 15 minutes of inactivity.</small>
+{% endif %}</main></body></html>

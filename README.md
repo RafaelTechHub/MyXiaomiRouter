@@ -1,0 +1,141 @@
+# MyXiaomiRouter for Windows 11
+
+This independent English-language router manager includes a native Windows application and an optional HTTPS dashboard for phones and computers on a trusted LAN. Xiaomi BE6500 (RN02) China firmware 1.0.64 is the validated configuration target. Other compatible firmware opens in read-only mode.
+
+### Build from source
+
+Install Python 3.15 on Windows and run the following in PowerShell from the project directory.
+
+```powershell
+.\build.ps1
+```
+
+The build installs dependencies into a virtual environment, runs tests, packages both programs in `dist` and checks the LAN server over loopback HTTPS. This source repository excludes firmware, executables, local profiles and credentials.
+
+Open `dist/MyXiaomiRouter.exe` after building. The standalone build needs neither Python nor internet access. Sign in at 192.168.31.1 or enter another private LAN IPv4 address. The optional saved password lives in Windows Credential Manager under MyXiaomiRouter/<address>. Disconnect and select Forget saved login to remove it. Disconnect closes the local session. Xiaomi handles router-side expiration.
+
+## Browser access on a trusted LAN
+
+1. Open `dist/MyXiaomiRouter-LAN.exe` on the Windows PC. Select the PC's private IPv4 address on your home network and click **Start HTTPS sharing**. Keep this window open. If Windows asks, allow access only on trusted private networks. Do not forward port 8443 on the router.
+2. Visit the displayed HTTPS address on a phone or PC on the same LAN. The launcher creates a new self-signed certificate each time sharing starts. Compare the certificate's SHA-256 fingerprint to the launcher before entering any information. If your browser cannot show the fingerprint or they differ, stop and use the native app.
+3. Enter the pairing code shown on the PC. Choose a router from the Windows profiles or the default Xiaomi address and enter the router administrator password. The browser companion does not read Credential Manager. Browser-to-PC traffic uses HTTPS. The PC-to-router connection follows the selected profile. Configure a trusted router certificate in the desktop app for HTTPS on both links.
+4. Refresh for a new snapshot. Sign out to switch routers. Sessions expire after 15 minutes without requests. Stop sharing to disconnect browsers and invalidate the pairing code.
+
+### Advanced browser controls
+
+Select **All settings & tests** on the paired dashboard. Use the sidebar on a PC or choose a page and tap **Go** on a phone. Available sections follow the router response. The browser uses the same 27 configuration and diagnostic screens as the Windows app, including WAN, Wi-Fi, VPN, QoS, forwarding, schedules, recovery and firmware tools. Changes that need confirmation display a separate review page.
+
+- **DNS benchmark** runs probes from the Windows host. Testing both uplinks can switch the entire network temporarily. Review the individual WAN results before applying any DNS changes.
+- **Adaptive balancing** uses the host's temporary routing rule. Automatic mode affects all clients. Keep the page open and the PC awake. The page refreshes while monitoring. Stop and restore the original weights before navigating away. Signing out, stopping the launcher or session expiry also attempts cleanup. Closing a tab alone does not stop the server immediately.
+- **Failover test** guides the operator through interrupting upstream internet and restoring service. Keep the Ethernet connection up for the upstream test.
+- **Backup and logs** produce session-specific downloads. Save them privately before leaving the page. Uploads are staged in a temporary folder on the Windows host. Automatic cleanup runs when leaving that screen or ending the session. Review the installed version after firmware operations.
+
+Only one browser session can manage a router at a time. Avoid simultaneous edits from other management tools. Profiles, Windows Credential Manager and certificate trust remain local Windows operations. The browser does not retrieve saved administrator passwords. Share the pairing code only with trusted administrators. Both executables are unsigned.
+
+The packaged self-test uses temporary loopback HTTPS and loads both page templates. The 27-screen browser regression uses simulated responses. Physical phone access and live browser configuration writes remain unverified.
+
+## Managing multiple routers
+
+1. Enter a router's private LAN IPv4 address, choose the transport and click **Save profile**. Give it a name such as Home or Office. Saving the same address updates the label and HTTPS preference.
+2. Choose a saved router or **New router** in the sign-in list. Check the address before connecting. Changing the address clears the password field and the save-login checkbox.
+3. Click **Connect**. After authentication the sidebar displays the hardware identifier and firmware version reported by the router. **Refresh** repeats detection and updates the menu when capabilities change.
+4. Use **Switch / disconnect** to close the session before choosing another router. Only one router is connected at a time. Wait for adaptive balancing to finish restoring its baseline.
+
+Profiles are stored in %LOCALAPPDATA%/MyXiaomiRouter/routers.json with an address, display name and HTTPS preference. **Remove** deletes the profile only. **Forget saved login** deletes the address's Credential Manager entry separately. Certificate pins continue to select HTTPS. Routers on different networks using the same IP share one profile, credential target and pin. Avoid saving a login for a reused address.
+
+### Compatibility
+
+- Xiaomi BE6500 (RN02) firmware 1.0.64 has a configuration adapter. Menu entries also depend on available responses and dual-WAN mode.
+- Other models and releases that accept the existing Xiaomi sign-in challenge and return management status open in read-only mode. Depending on available responses, the app displays identity, connected devices, WAN details, Wi-Fi networks, DHCP and reservations. Firmware installation, routing changes and configuration forms are unavailable.
+- Detection runs after sign-in at the address you supply. Routers using an incompatible login protocol or status interface cannot connect. Compatibility outside RN02 was tested with simulated responses. No alternative hardware or regional firmware has been verified.
+
+## Sign-in options
+
+- For Windows Credential Manager, enter your password and select Save in Windows Credential Manager. On a later sign-in leave the password blank and click Connect. A storage failure shows a warning without discarding the authenticated connection. The Windows library accepts a Unicode string on write and returns UTF-16 bytes on read.
+- For HTTPS, choose Review certificate. Compare its SHA-256 fingerprint with a trusted copy before accepting. The app stores the fingerprint in %LOCALAPPDATA%/MyXiaomiRouter per router IP. Reconnect using Use HTTPS. A changed certificate blocks that HTTPS connection. Use Review certificate again only after independently checking the replacement. Management can require HTTPS once you have signed in over a verified HTTPS connection. The app does not follow login redirects or automatically fall back to HTTP.
+
+Use a trusted wired connection. Plain HTTP is available for initial setup. The sign-in challenge hashes the administrator password, but configuration traffic can include session details, Wi-Fi passwords, VPN credentials, ISP logins and backup data. Never expose the management port to the internet.
+
+## Administration
+
+See the [screen comparison and verification notes](PARITY.md). Use **Internet → Check uplinks and DNS** for router diagnostics. Speed test contacts an external service only when selected.
+
+Refresh rereads the router and discards unsaved edits. The interface detects data sources independently. An unavailable control can indicate a rejected read or expired session. Reconnect before retrying. Writes require RN02 firmware 1.0.64. A firmware upgrade to another release makes subsequent configuration read-only until its API is validated.
+
+- Overview shows uptime, traffic and identity. Devices searches clients and controls internet access. Internet shows current WAN details.
+- Wireless edits SSIDs, security, passwords, visibility and transmit power. Enter the desired Wi-Fi password before saving. Wi-Fi features manages TWT, MLO, automatic channel adjustment, IoT relay and mesh roaming.
+- DHCP edits an active /24 or /16 pool, lease time, DNS and gateway. Reservations manages address assignments for known clients. Services controls UPnP and lists mappings. Select multiple clients with Ctrl or Shift to reserve their current addresses.
+- WAN settings supports DHCP, static IPv4, PPPoE credentials, service, MTU, DNS, Ethernet negotiation and PPPoE start or stop. IPv6 includes native, DHCPv6, static, PPPoE, passthrough, NAT6 options, firewall and LAN address assignment. Save WAN and LAN IPv6 separately.
+- VPN manages the router’s PPTP and L2TP profiles. Select a profile to edit, connect or delete it. Disconnect active profiles before deletion. Automatic connection is available on the current profile. The router does not offer WireGuard or OpenVPN in this form.
+- QoS uses Mbps for WAN capacity, KB/s for client limits and percentages for the guest share. Save bandwidth, enable QoS, then select per-device mode if prompted. Device controls appear for clients returned by the router.
+- Port forwarding adds or removes TCP, UDP and combined rules. Enter the external port and LAN address. An omitted internal port keeps the same number. For a range, specify the last external port and leave the internal field blank. Reserve the destination address first. Rules can expose services to the internet.
+- Firmware provides local image inspection, installation and router configuration backup and restore.
+
+## Adaptive balancing
+
+Open **Internet → Adaptive balancing** while both links are online in load balancing mode. Test once compares both routes. Enable automatic repeats the comparison while signed in, by default 15 minutes after each completed check. Each cycle temporarily routes this PC through each WAN, which can interrupt its connections. Leave the app open until cleanup completes. The app checks public IPv4 via ipify and sends 50 pings per destination to Google, Cloudflare, Quad9 and the local gateway on each route.
+
+Automatic mode affects all devices when it changes weights. Two consecutive degraded cycles with agreement from multiple destinations and a healthy alternative halve the affected line's original weight. The default loss threshold is 3%. Severe latency or jitter can also trigger a reduction. Three consecutive healthy cycles restore the original weights. Changes are at least ten minutes apart.
+
+Use Stop and restore before changing the policy manually. After a crash or failed cleanup, check Multi-WAN for a leftover device rule and verify the original capacities. The app refuses to overwrite an unexpected policy.
+
+## Guided load-balancing test
+
+Open **Internet → Failover test** in the sidebar, or use **Overview → Failover test**. This optional Windows test checks a WAN1 internet outage while Ethernet stays connected. The app only runs it after confirmation. Other devices may briefly lose access.
+
+1. Start with both uplinks healthy, the PC connected through the Xiaomi gateway and no routing override on the PC. Confirm that you can pause and resume internet service on the WAN1 modem using its own controls. Keep the modem powered and both Ethernet cables connected.
+2. Choose **Start guided test**. The app reads the current routing policy and checks both lines. If necessary it temporarily selects load balancing with the saved capacities. DNS and physical port assignments stay unchanged.
+3. Wait for the local prompt. Pause WAN1 upstream service, then click **WAN1 paused**. The timeline samples link state, direct Google DNS and a new IPv4 HTTPS connection to Microsoft using Windows curl. Each column is a sample, so gaps between checks can vary while Xiaomi runs its own diagnostics.
+4. Resume service at the prompt or within 45 seconds, even if diagnostics are still pending. Select **WAN1 resumed**. **Stop and restore** requests an early stop after any pending network operation. You must resume the modem yourself. The app attempts to restore and verify the original router policy and checks connectivity. If the app loses its connection, verify the policy manually under **Multi-WAN**.
+
+The result is evidence about new IPv4 connections from this PC. It cannot establish uninterrupted sessions, prove the exact path of each packet or guarantee how quickly the router detects every type of outage. A lost Ethernet link, DNS-only failure, missing upstream diagnosis or insufficient samples makes the result inconclusive.
+
+## DNS benchmark
+
+Open **DNS benchmark** from the sidebar, Internet, WAN settings or WAN2 settings. The default candidates are the IPv4 resolver pairs from Google, Cloudflare and Quad9. Edit the list to compare up to ten servers. Private addresses are diagnostic only. Testing public servers requires connectivity and sends the same five public website names to each selected resolver. No browsing history or router credentials go to DNS providers.
+
+- **Test active WAN** is read-only. For every round, the app checks the Windows next hop and Xiaomi's reported uplink. It rejects ambiguous load balancing or a changed path. Opening the page reads the router’s current policy and active uplink directly. Failover runs use the router’s active WAN and preserve the saved preference. A transparent DNS proxy upstream can still affect results.
+- **Test both WANs** requires explicit confirmation, stable failover and successful Xiaomi diagnostics on both lines. It measures the current line, temporarily changes the network-wide WAN preference, verifies the backup is active and measures it. It attempts to restore the original preference even if the second test fails. Keep the app running. This may interrupt all clients. A power loss or unreachable router can prevent restoration. If interrupted or restoration is unconfirmed, check Multi-WAN and restore the original preference once healthy.
+- Choose 5, 10 or 20 queries per server. The app sends direct A queries over UDP port 53 with TCP fallback for truncated replies. It counts successful public IPv4 answers and ranks by successes, then median latency and 95th percentile latency. Repeat at different times to assess long-term performance. Cache effects, filtering and ISP interception can affect comparisons.
+- **Review WAN1 DNS** and **Review WAN2 DNS** apply independently. Only distinct public servers with all queries successful are eligible. Results expire after five minutes. The active link receives five more queries per selected server before saving. The inactive link uses its recent verified sample without another switch. The router re-applies IPv4 settings, which may disconnect clients. PPPoE requires the ISP password. The app verifies the saved addresses. No Windows DNS settings are changed.
+
+## Mesh map and repeater setup
+
+- In **Overview → Network topology**, choose **Load or refresh map**. Select a node for its model, address and connection details. Use Collapse or Expand to navigate branches. Signing in to a secondary router ends the current session. Verify its address before entering credentials. The app never forwards your login to a node.
+- In **Internet → Operating mode → Wireless repeater**, choose **Find networks**. The router supplies the list on demand. Compare bands, channels, security and signal for matching names. Choose **Enter manually** for hidden Wi-Fi. Choosing a different network clears the upstream password.
+- Under **Repeater Wi-Fi**, choose **Customize** to set a separate name, security and password. Open networks allow connections without a password. Applying a mode change can disconnect clients. Note the returned address before signing in again.
+- Dual WAN blocks repeater setup. The app leaves dual WAN enabled until you explicitly change it. Viewing the map never changes the operating mode.
+
+## Additional RN02 controls
+
+The sidebar groups pages under Dashboard, Internet, Wireless, Local network, Traffic and security, and Administration. Scroll over the sidebar for additional pages. Sign-in and refresh read the local router only.
+
+- Dynamic DNS supports Oray, No-IP, 3322.org, Alibaba Cloud, Tencent DNSPod, Huawei Cloud, Baidu Cloud, Cloudflare and DynDNS. Creating a profile enables updates. WAN2 is IPv4 only. For edits, load existing non-secret settings and reenter credentials. Cloudflare uses a token. Credentials use the selected management connection. Prefer verified HTTPS. A successful read-back verifies non-secret profile fields, not successful DNS propagation.
+- Multi-WAN sets the secondary Ethernet port, load balancing or primary and backup order, reminders, and preferences for listed or manually entered devices. Capacity is in Mbps. Use a ratio no greater than 100 to 1. Select a policy to edit it. WAN2 settings handles IPv4 access and speed. Ethernet ports manages gaming, link aggregation and IPTV. Use a separate management connection before reassigning your current port.
+- DMZ exposes one LAN client to unsolicited incoming traffic. Forwarding rules and DMZ are mutually exclusive on this router. No automatic rule removal occurs.
+- Access control manages Wi-Fi allow and block lists and management access. Include your device in the allowed list before enabling restrictions. Keep wired access available. System manages the clock, time zone, indicator, private log download, administrator password, restart, shutdown and factory reset. Reset erases router configuration.
+- Maintenance loads recurring restart schedules on demand and supports mesh pairing and LAN address changes. Wi-Fi radios edits channel, width, status, compatibility and MU-MIMO. Wireless can join or separate band names. Use DHCP to stop or enable a /24 or /16 pool.
+- Cloud updates asks the router to check Xiaomi only when requested. Internet service is required for this option and for DDNS updates. The app rechecks the offer after typed confirmation. Cancellation is available only while downloading. Never interrupt power after installation starts. Reconnect after restart in the same app session to compare versions. An upgrade beyond 1.0.64 will disable configuration writes in this build.
+
+## Management and maintenance
+
+- Management shows HTTPS enforcement, NFC capability, the reported wireless region and Xiaomi log upload. The RN02 China 1.0.64 API lists 89 countries, but the Wi-Fi page disables region selection. Management shows the current region read-only. A rejected region request (1606) does not establish a password problem. The NFC flag is off on the tested RN02 and the app leaves NFC unavailable. A supported firmware must expose both the capability and switch state.
+- Diagnostic upload sends logs directly from the router to Xiaomi after confirmation. Use System to save local logs first if you want to inspect them. A new upload can differ from a previously saved log.
+- WAN settings and WAN2 settings now include a MAC field, Use this computer and Restore factory MAC. Use only authorized ISP-registered addresses. The app rereads the active interfaces and checks for duplicate addresses.
+- Maintenance → Load restart schedules → Repeat → Once schedules the next occurrence of HH:MM in router local time. Verify the router clock before scheduling. A time that has passed runs the following day. No background Windows job is needed.
+
+## Backup and firmware
+
+1. Create a new configuration archive and store it privately. Backup includes Xiaomi’s Wi-Fi, ISP, LAN and router identity sections. Treat the file as sensitive. Review backup uploads the archive to the router before presenting sections to restore. Applying a restore can change passwords, LAN address and connectivity. Reconnect and check the restored settings manually.
+2. Inspect an official RN02 release .bin locally. Compare the displayed SHA-256 with an independently trusted digest. The app checks section bounds, model, channel and version. These checks do not authenticate the vendor signature. Supply your own official image. No reinstallation is required to use this app.
+3. Installation requires typing the requested confirmation. The app checks the file again, uploads it and requests flashing only after acceptance. Downgrades are blocked. Keep power connected. After the router restarts, sign in again at the same address in the same app session for a version comparison. Matching versions cannot prove a same-version reinstall occurred.
+
+For ordinary writes, the app reads back settings after acceptance and never automatically repeats a write. Failure to confirm can mean a network interruption, a changed session or a masked credential. Refresh before retrying. There is no automatic rollback. A VPN profile read-back cannot establish that the remote service accepts the credentials.
+
+## Verification and development
+
+Authenticated reads on a BE6500 RN02 running China release 1.0.64 loaded 42 data and capability results over HTTPS and the original 24 native screens. The router had no VPN profiles or port rules and QoS was disabled. Populated views, validation, writes, upload sequencing and rejection behavior were exercised with fixtures. The earlier cable-disconnection test verified physical link failover under load balancing. The new upstream outage workflow has only been exercised with simulations. Backup transfers, configuration restore and flashing remain untested. The executable is unsigned. The cloud updater was tested with simulated responses only. No live provider registration, cloud lookup, pairing or power operation was performed. The 150 tests include a temporary Windows Credential Manager entry that is removed afterward. New configuration writes, one-time restarts, uploads and certificate enforcement were tested without applying them to the router. No live diagnostics were sent. Feature parity across all optional hardware combinations is unverified.
+
+The original HDR1 image was preserved. Reassembling the UBI logical blocks exposed the SquashFS volume. Xiaomi’s syslock template confirmed the separate upload and flash calls. No router firmware code was executed.
+
+Run .\build.ps1 with Python 3.15 and pip. Installing dependencies requires package access or a local cache. Run .venv\Scripts\python -m unittest discover -v for offline tests. The original image test skips when that file is absent. Start source with .venv\Scripts\python app.py. Firmware, analysis files, build logs and generated executables are excluded from Git.

@@ -750,6 +750,42 @@ class App(tk.Tk):
 
         self.run(job, done, "Applying and verifying…")
 
+    def network_map(self, parent):
+        state = self.data.get(mg.MULTI, {})
+        multi = state.get("multiwan") or {}
+        dual = str(multi.get("enable")) == "1"
+        policy = multi.get("policy") or {}
+        mode = str(policy.get("mode"))
+        links = []
+        for index, path in enumerate((WAN, mg.WAN2), 1):
+            if index == 2 and not dual:
+                continue
+            role = (
+                "Primary"
+                if not dual
+                else "Sharing"
+                if mode == "0"
+                else "Preferred"
+                if mode == str(index)
+                else "Backup"
+                if mode in ("1", "2")
+                else "Unknown"
+            )
+            links.append((f"WAN{index}", role, wan_summary(self.data.get(path))))
+        count = (self.data.get(STATUS, {}).get("count") or {}).get("online")
+        charts.network_flow(parent, links, count)
+        if dual and mode == "0":
+            speeds = [str(policy.get(f"bandwidth_wan{i}", "")) for i in (1, 2)]
+            if all(v.isdecimal() and len(v) <= 5 and int(v) > 0 for v in speeds):
+                charts.weights(parent, speeds)
+        elif dual and mode in ("1", "2"):
+            self.ui.label(
+                parent,
+                "Failover • Load balancing and traffic weights are off.",
+                10,
+                GRAY,
+            )
+
     def uplink_summary(self):
         state = self.data.get(mg.MULTI, {})
         if "multiwan" not in state:
@@ -757,27 +793,8 @@ class App(tk.Tk):
         d = state["multiwan"]
         f = self.card("Internet connections")
         self.ui.label(f, bench.router_policy(state), 10, GRAY)
-        mode = str(d.get("policy", {}).get("mode", ""))
-        active = bench.active_wan(d.get("policy", {}))
         dual = int(d["enable"])
-        rows = []
-        for name, path in bench.PATHS.items():
-            if not dual and name == "WAN2":
-                continue
-            status = str(self.data.get(path, {}).get("info", {}).get("status"))
-            role = (
-                "Primary"
-                if not dual
-                else "Load sharing"
-                if mode == "0"
-                else "Active"
-                if name == active
-                else "Standby"
-                if active
-                else "Status unknown"
-            )
-            rows.append((name, {"1": True, "0": False}.get(status), role))
-        charts.uplinks(f, rows)
+        self.network_map(f)
         row = self.ui.panel(f)
         if "DNS benchmark" in self.links:
             self.ui.button(row, "Check DNS", lambda: self.show("DNS benchmark"), False)
@@ -1581,6 +1598,18 @@ class App(tk.Tk):
         self.submit(f, "Review " + wan + " DNS…", apply)
 
     def internet(self):
+        flow = self.card("Network path")
+        self.ui.label(
+            flow, bench.router_policy(self.data.get(mg.MULTI, {})), 10, BLUE, True
+        )
+        self.network_map(flow)
+        if "Multi-WAN" in self.links:
+            self.ui.button(
+                self.ui.panel(flow),
+                "Routing settings",
+                lambda: self.show("Multi-WAN"),
+                False,
+            )
         f = self.card("Connectivity")
         self.ui.button(
             self.ui.panel(f), "DNS benchmark", lambda: self.show("DNS benchmark"), False
@@ -1639,7 +1668,30 @@ class App(tk.Tk):
             if name == "WAN2" and not dual:
                 continue
             facts = wan_summary(self.data.get(path))
-            self.facts(name + " connection", facts.items())
+            card = self.card(name + " connection")
+            charts.link_path(card, facts)
+            if facts["IPv4 address"] in ("—", "0.0.0.0"):
+                msg = "No IPv4 address reported. "
+                if facts["IPv6"] == "Online":
+                    msg += "IPv6 is online. "
+                msg += "Check the upstream modem and use Check uplinks and DNS before changing settings."
+                self.ui.label(
+                    card, msg, 11, "#925000", True, wraplength=520, justify="left"
+                )
+            for key, value in facts.items():
+                row = self.ui.panel(card)
+                self.ui.label(row, key, 10, GRAY, side="left", width=23)
+                self.ui.label(
+                    row, "Not reported" if value == "—" else value, 11, INK, True
+                )
+            target = "WAN settings" if name == "WAN1" else "WAN2 settings"
+            if target in self.links:
+                self.ui.button(
+                    self.ui.panel(card),
+                    name + " settings",
+                    lambda t=target: self.show(t),
+                    False,
+                )
 
     def topology(self):
         f = self.card("Network topology")
@@ -3515,41 +3567,53 @@ class App(tk.Tk):
         )
         secondary = self.ui.field(f, "WAN2 Ethernet port", current, available or [""])
         mode = self.ui.field(
-            f, "Routing mode", inverse(mg.MODES, int(config.get("mode", 0))), mg.MODES
+            f,
+            "Routing mode",
+            inverse(mg.MODES, int(config.get("mode", 0)))
+            if enabled
+            else "Prefer WAN1, WAN2 backup",
+            mg.MODES,
         )
         self.ui.label(
             f,
-            "Enter both line speeds for load balancing. Failover preserves the existing ratio.",
+            "Traffic weights apply only in load balancing mode.",
             10,
             GRAY,
             wraplength=500,
         )
         capacity = self.ui.panel(f)
-        speeds = [
-            self.ui.field(
-                capacity,
-                f"WAN{i} capacity (Mbps)",
-                config.get("bandwidth_wan" + str(i), ""),
-            )
-            for i in (1, 2)
-        ]
+        speeds = []
+        draft = [config.get("bandwidth_wan" + str(i), "") for i in (1, 2)]
 
         def update_capacity(*_):
-            for row in capacity.winfo_children():
-                for child in row.winfo_children():
-                    if isinstance(child, self.ui.ttk.Entry):
-                        child.config(
-                            state="normal"
-                            if mode.get() == "Load balancing"
-                            else "disabled"
-                        )
+            if speeds:
+                draft[:] = [value.get() for value in speeds]
+            speeds.clear()
+            self.ui.clear(capacity)
+            if mode.get() != "Load balancing":
+                self.ui.label(
+                    capacity,
+                    "Weights disabled • The backup link takes over on failure.",
+                    10,
+                    BLUE,
+                    True,
+                    wraplength=480,
+                )
+                return
+            for i, value in enumerate(draft, 1):
+                speeds.append(self.ui.field(capacity, f"WAN{i} capacity (Mbps)", value))
 
         mode.trace_add("write", update_capacity)
         update_capacity()
 
         def change(on):
             p = mg.dual(
-                d, ports, on, mode.get(), secondary.get(), *(v.get() for v in speeds)
+                d,
+                ports,
+                on,
+                mode.get(),
+                secondary.get(),
+                *([v.get() for v in speeds] if speeds else ["", ""]),
             )
             self.apply(
                 (

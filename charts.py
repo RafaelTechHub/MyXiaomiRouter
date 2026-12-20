@@ -198,3 +198,88 @@ def loss_history(parent, log):
         text(w, 122, "Latest on right", MUTED, False, "e")
 
     return canvas(parent, 138, paint)
+
+
+def network_flow(parent, links, clients):
+    """Draw the logical path and distinguish policy from measured reachability."""
+
+    def paint(w, text, rect):
+        green = "#057562"
+        amber = "#9c5000"
+        line = "#90b4ec"
+        mid = 87
+        router = w * 0.33
+        fork = w * 0.52
+        start = w * 0.57
+
+        def centered(x, y, v, c=INK, bold=True):
+            text(x, y, v, c, bold, "center")
+
+        def wire(x, y, end):
+            rect(x, y - 1, end - x, 3, line)
+            centered(end - 4, y, "›", BLUE)
+
+        left = w * 0.105
+        wire(left + 26, mid, router - 30)
+        wire(router + 32, mid, fork)
+        rect(left - 23, mid - 18, 40, 27, BLUE)
+        rect(left - 20, mid - 15, 34, 21, PALE)
+        rect(left - 7, mid + 9, 8, 5, BLUE)
+        rect(left - 15, mid + 14, 25, 3, BLUE)
+        rect(left + 9, mid - 6, 13, 23, INK)
+        rect(left + 11, mid - 4, 9, 16, "white")
+        centered(left, mid + 36, "Devices")
+        centered(
+            left,
+            mid + 54,
+            f"{clients} online" if clients is not None else "Local network",
+            MUTED,
+            False,
+        )
+        for x in (-22, 21):
+            rect(router + x, mid - 24, 3, 26, BLUE)
+        rect(router - 28, mid - 6, 56, 19, INK)
+        for i in range(4):
+            rect(router - 18 + i * 10, mid + 2, 5, 4, "#79e0cd")
+        centered(router, mid + 36, "Router")
+        centered(router, mid + 54, "Xiaomi", MUTED, False)
+        for i, (name, role, summary) in enumerate(links):
+            y = mid if len(links) == 1 else 45 + 84 * i
+            rect(fork - 1, min(y, mid), 3, abs(mid - y) + 2, line)
+            wire(fork, y, start)
+            v4 = summary["IPv4 address"] not in ("—", "0.0.0.0")
+            color = RED if summary["Link"] == "Disconnected" else green if v4 else amber
+            rect(start, y - 35, w - start, 70, "#f1f6ff")
+            rect(start, y - 35, 4, 70, color)
+            text(start + 11, y - 21, name, BLUE, True)
+            text(w - 8, y - 21, role, INK, True, "e")
+            text(start + 11, y, summary["Link"] + " link", MUTED)
+            text(
+                start + 11,
+                y + 21,
+                "IPv4 assigned" if v4 else "No IPv4 shown",
+                color,
+                True,
+            )
+            text(w - 8, y + 21, "IPv6 " + summary["IPv6"].lower(), MUTED, False, "e")
+
+    return canvas(parent, 174, paint)
+
+
+def link_path(parent, summary):
+    def paint(w, text, rect):
+        steps = [
+            ("Ethernet", summary["Link"] == "Connected"),
+            ("IPv4 address", summary["IPv4 address"] not in ("—", "0.0.0.0")),
+            ("Gateway", summary["Gateway"] not in ("—", "0.0.0.0")),
+            ("DNS listed", summary["DNS"] != "—"),
+        ]
+        rect(w / 8, 18, 3 * w / 4, 3, "#cddff7")
+        for pos, (name, ok) in enumerate(steps):
+            x = (pos + 0.5) * w / 4
+            color = "#047663" if ok else "#995600"
+            rect(x - 12, 7, 24, 24, color)
+            text(x, 19, "✓" if ok else "?", "white", True, "center")
+            text(x, 49, name, color, True, "center")
+
+    return canvas(parent, 68, paint)

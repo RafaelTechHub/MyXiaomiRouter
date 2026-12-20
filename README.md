@@ -2,6 +2,12 @@
 
 This independent English-language router manager includes a native Windows application and an optional HTTPS dashboard for phones and computers on a trusted LAN. Xiaomi BE6500 (RN02) China firmware 1.0.64 is the validated configuration target. Other compatible firmware opens in read-only mode.
 
+### Download for Windows 11 x64
+
+Download [MyXiaomiRouter.exe](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/latest/download/MyXiaomiRouter.exe) for the desktop or [MyXiaomiRouter-LAN.exe](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/latest/download/MyXiaomiRouter-LAN.exe) for browser access. Both run on Windows without a separate Python installation. The [latest release](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/latest) includes SHA-256 checksums.
+
+Open Internet for the network diagram. A connected Ethernet link can still have no reported IPv4 address. IPv6 status is shown independently. In failover mode the router keeps its saved line capacities but does not use them as traffic weights. The app hides those fields until load balancing is selected.
+
 ### Build from source
 
 Install Python 3.15 on Windows and run the following in PowerShell from the project directory.
@@ -134,7 +140,7 @@ For ordinary writes, the app reads back settings after acceptance and never auto
 
 ## Verification and development
 
-Authenticated reads on a BE6500 RN02 running China release 1.0.64 loaded 42 data and capability results over HTTPS and the original 24 native screens. The router had no VPN profiles or port rules and QoS was disabled. Populated views, validation, writes, upload sequencing and rejection behavior were exercised with fixtures. The earlier cable-disconnection test verified physical link failover under load balancing. The new upstream outage workflow has only been exercised with simulations. Backup transfers, configuration restore and flashing remain untested. The executable is unsigned. The cloud updater was tested with simulated responses only. No live provider registration, cloud lookup, pairing or power operation was performed. The 150 tests include a temporary Windows Credential Manager entry that is removed afterward. New configuration writes, one-time restarts, uploads and certificate enforcement were tested without applying them to the router. No live diagnostics were sent. Feature parity across all optional hardware combinations is unverified.
+Authenticated reads on a BE6500 RN02 running China release 1.0.64 loaded 42 data and capability results over HTTPS and the original 24 native screens. The router had no VPN profiles or port rules and QoS was disabled. Populated views, validation, writes, upload sequencing and rejection behavior were exercised with fixtures. The earlier cable-disconnection test verified physical link failover under load balancing. The new upstream outage workflow has only been exercised with simulations. Backup transfers, configuration restore and flashing remain untested. The executable is unsigned. The cloud updater was tested with simulated responses only. No live provider registration, cloud lookup, pairing or power operation was performed. The 152 tests include a temporary Windows Credential Manager entry that is removed afterward. New configuration writes, one-time restarts, uploads and certificate enforcement were tested without applying them to the router. No live diagnostics were sent. Feature parity across all optional hardware combinations is unverified.
 
 The original HDR1 image was preserved. Reassembling the UBI logical blocks exposed the SquashFS volume. Xiaomi’s syslock template confirmed the separate upload and flash calls. No router firmware code was executed.
 

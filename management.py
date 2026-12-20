@@ -782,7 +782,12 @@ ERRORS = {
 def diagnose(r):
     result = {}
     for x in r.api(DIAG)["info"]:
-        name = {"wan": "WAN1", "wan_2": "WAN2"}.get(x["name"])
+        name = {
+            "wan": "WAN1",
+            "wan_2": "WAN2",
+            "wan6": "WAN1 IPv6",
+            "wan6_2": "WAN2 IPv6",
+        }.get(x["name"])
         if name:
             code = int(x.get("error", -1))
             result[name] = (

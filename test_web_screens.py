@@ -125,6 +125,28 @@ class Screens(unittest.TestCase):
                 self.assertNotIn("test-only", html)
         self.assertEqual(self.r.posts, [])
 
+    def test_failover_disables_weights(self):
+        self.w.show("Multi-WAN")
+        self.assertIn("WAN1 capacity", self.draw())
+        mode = next(
+            v
+            for v in self.w.renderer.fields.values()
+            if v.props.get("text") == "Routing mode"
+        )
+        mode.var.set("Prefer WAN1, WAN2 backup")
+        html = self.draw()
+        self.assertIn("Weights disabled", html)
+        self.assertNotIn("capacity (Mbps)", html)
+        mode.var.set("Load balancing")
+        self.assertIn("WAN1 capacity", self.draw())
+        self.w.data[m.MULTI]["multiwan"]["policy"]["mode"] = 1
+        self.w.show("Internet")
+        html = self.draw()
+        self.assertIn("Preferred", html)
+        self.assertIn("Backup", html)
+        self.assertNotIn("Configured shares", html)
+        self.assertFalse(self.r.posts)
+
     def test_adaptive(self):
         self.w.show("Adaptive balancing")
         with patch("adaptive.compare", return_value=ad.REPORT):

@@ -220,8 +220,15 @@ def wan_summary(reply):
     v4 = w.get("ipv4")
     first = mapping(v4[0] if isinstance(v4, list) and v4 else v4)
     v6 = mapping(w.get("ipv6_info"))
+    dns = show(
+        details.get("dns"),
+        [w.get("dnsAddrs"), w.get("dnsAddrs1")],
+        w.get("dns"),
+        first.get("dns"),
+        [w.get("dns1"), w.get("dns2")],
+    )
     return {
-        "Link": status(w.get("status"), "Connected", "Disconnected"),
+        "Link": status(w.get("link", w.get("status")), "Connected", "Disconnected"),
         "Type": show(details.get("wanType"), w.get("wanType"), w.get("proto")),
         "IPv4 address": show(v4, w.get("ip"), details.get("ipaddr")),
         "Gateway": show(
@@ -230,13 +237,13 @@ def wan_summary(reply):
             first.get("gateway"),
             details.get("gateway"),
         ),
-        "DNS": show(
-            w.get("dnsAddrs"),
-            w.get("dns"),
-            details.get("dns"),
-            first.get("dns"),
-            [w.get("dns1"), w.get("dns2")],
-        ),
+        "DNS": dns,
+        "IPv6 mode": {
+            "pi_relay": "Relay",
+            "off": "Disabled",
+            "native": "Native",
+            "passthrough": "Passthrough",
+        }.get(v6.get("ipv6_mode"), show(v6.get("ipv6_mode"))),
         "MTU": show(w.get("mtu"), details.get("mtu")),
         "MAC": show(w.get("mac"), w.get("macaddr")),
         "IPv6": status(v6.get("up", v6.get("wanType")), "Online", "Offline"),

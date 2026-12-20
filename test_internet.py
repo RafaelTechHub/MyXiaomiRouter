@@ -74,3 +74,28 @@ class Internet(unittest.TestCase):
         }
         self.assertEqual(s.wan_summary(reply)["Gateway"], "192.0.2.1")
         self.assertEqual(s.wan_summary(reply)["Link"], "Disconnected")
+
+    def test_ipv6_relay_missing_ipv4(self):
+        d = partial()
+        d[s.WAN] = {
+            "info": {
+                "link": 1,
+                "status": 1,
+                "details": {"dns": ["8.8.8.8", "8.8.4.4"]},
+                "dnsAddrs": "8.8.8.8",
+                "ipv4": [{"ip": "", "mask": ""}],
+                "ipv6_info": {"ipv6_mode": "pi_relay", "up": True},
+            }
+        }
+        ui = BrowserScreens(Mock(host="192.168.31.1"), "192.168.31.50")
+        self.addCleanup(ui.close)
+        ui.loaded(d)
+        ui.show("Internet")
+        html = Renderer(False).node(ui.body)
+        self.assertIn("No IPv4 address reported", html)
+        self.assertIn("IPv6 is online", html)
+        self.assertIn("Relay", html)
+        self.assertEqual(s.wan_summary(d[s.WAN])["DNS"], "8.8.8.8, 8.8.4.4")
+        r = Mock()
+        r.api.return_value = {"info": [{"name": "wan6", "error": 0, "disabled": 0}]}
+        self.assertEqual(m.diagnose(r), {"WAN1 IPv6": "Online"})

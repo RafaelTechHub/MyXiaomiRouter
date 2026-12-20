@@ -92,7 +92,29 @@ def view(r, d, peer):
         if path not in d or (name == "WAN2" and str(multi.get("enable")) != "1"):
             continue
         summary = s.wan_summary(d.get(path))
-        links.append((name, summary["Link"], summary["IPv4 address"], summary["DNS"]))
+        mode = str((multi.get("policy") or {}).get("mode"))
+        dual = str(multi.get("enable")) == "1"
+        role = (
+            "Primary"
+            if not dual
+            else "Sharing"
+            if mode == "0"
+            else "Preferred"
+            if name == "WAN" + mode
+            else "Backup"
+            if mode in ("1", "2")
+            else ""
+        )
+        links.append(
+            (
+                name,
+                summary["Link"],
+                summary["IPv4 address"],
+                summary["DNS"],
+                summary["IPv6"],
+                role,
+            )
+        )
 
     def rows(key, field, columns):
         return [

@@ -16,6 +16,15 @@ input,select,.login button{display:block;width:100%;margin:6px 0 16px}button{cur
 details form{padding:12px 0}.pill{background:#dff7ec;color:#11684d;border-radius:20px;padding:4px 12px;font-size:.85rem}
 .notice{padding:12px;background:#fff2ce;color:#754708;border-radius:10px}label{font-weight:600}p{margin:10px 0 18px}
 @media(max-width:520px){main{padding:12px}.stat{padding:10px}.stat small{font-size:.75rem}.grid{gap:6px}section{padding:15px}header button{font-size:.86rem}}
+
+.path{display:grid;grid-template-columns:minmax(72px,1fr) 26px 1.4fr 26px 1.2fr;align-items:center;gap:3px;margin:14px 0;text-align:center}
+.path b,.path div div{background:#edf4ff;color:#164d9c;padding:12px 3px;border-radius:12px;font-size:.91rem}
+.path div div{margin:5px 0;border-left:4px solid #2270df}
+.path span{color:#4580c9;font-size:1.2rem}
+.path svg{width:42px;height:32px;display:block;margin:4px auto}
+.path small{font-weight:500;font-size:.78rem}
+.warn{color:#915000;font-weight:600}
+@media(max-width:440px){.path{grid-template-columns:1fr 14px 1fr 14px 1.2fr}.path span{font-size:.9rem}}
 </style></head><body><main>
 {% macro token() %}<input type="hidden" name="csrf" value="{{csrf}}">{% endmacro %}
 {% if not csrf %}
@@ -35,7 +44,18 @@ details form{padding:12px 0}.pill{background:#dff7ec;color:#11684d;border-radius
 {{'Connected' if editable else 'Read-only compatibility mode'}}</section>
 <div class="grid">{% for title,value,unit in [('Download',down,'Mbps'),('Upload',up,'Mbps'),('Online',online,'devices')] %}<div class="stat"><small>{{title}}</small><b>{{value}}</b><small>{{unit}}</small></div>{% endfor %}</div>
 <nav>{% if editable %}<a class="secondary" href="/settings">All settings &amp; tests →</a>{% endif %}{% for title,items in [('Internet',links),('Wi-Fi',wireless),('Devices',devices),('Reservations',reservations)] %}{% if items %}<a href="#{{title}}">{{title}}</a>{% endif %}{% endfor %}</nav>
-{% if links %}<section id="Internet"><h2>Internet</h2>{% for label,state,ip,dns in links %}<div class="row"><div><strong>{{label}}</strong><small>{{ip}} · DNS {{dns}}</small></div><span class="{{'pill' if state=='Connected' else 'muted'}}">{{state}}</span></div>{% endfor %}</section>{% endif %}
+{% if links %}<section id="Internet"><h2>Network path</h2>
+<div class="path">
+<b><svg viewBox="0 0 42 32" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="29" height="19" rx="2"/><path d="M17 22v5M9 27h16"/><rect x="27" y="11" width="13" height="19" rx="2" fill="white"/></svg>Devices<small>{{online}} online</small></b>
+<span>→</span>
+<b><svg viewBox="0 0 42 32" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="17" width="38" height="12" rx="3"/><path d="M6 17V4M36 17V4M9 23h3m3 0h3m3 0h3M13 7q8-7 16 0M17 11q4-4 8 0"/></svg>Router<small>Xiaomi</small></b>
+<span>→</span>
+<div>{% for label,state,ip,dns,ipv6,role in links %}<div><strong>{{label}}</strong><small>{{role}}</small></div>{% endfor %}</div>
+</div>
+{% if links|length>1 and links[0][5] in ('Preferred','Backup') %}<p>Failover · Traffic weights are off</p>{% endif %}
+{% for label,state,ip,dns,ipv6,role in links %}<div class="row"><div><strong>{{label}}</strong>
+{% if ip in ('—','0.0.0.0') %}<small class="warn">No IPv4 address reported</small>{% else %}<small>IPv4 {{ip}}</small>{% endif %}
+<small>IPv6 {{ipv6}} · DNS {{dns}}</small></div><span class="{{'pill' if state=='Connected' else 'muted'}}">Link · {{state}}</span></div>{% endfor %}</section>{% endif %}
 {% if wireless %}<section id="Wi-Fi"><h2>Wi-Fi networks</h2>{% for ssid,channel,security in wireless %}<div class="row"><strong>{{ssid}}</strong><small>Channel {{channel}} · {{security}}</small></div>{% endfor %}</section>{% endif %}
 {% if devices %}<section id="Devices"><h2>Devices</h2><small>LAN address {{lan}}</small>
 {% for title,ip,mac,on,access in devices %}<div class="row"><div><strong>{{title}}</strong><small>{{ip}} · {{mac}}</small></div><span class="{{'pill' if on else 'muted'}}">{{'Online' if on else 'Offline'}}</span>

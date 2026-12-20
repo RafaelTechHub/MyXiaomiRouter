@@ -102,3 +102,25 @@ class Browser(unittest.TestCase):
 
     def test_https(self):
         lan.self_test()
+
+    def test_lan_route_precedes_virtual_adapter(self):
+        with (
+            patch.object(lan.socket, "socket") as sock,
+            patch.object(
+                lan.socket,
+                "gethostbyname_ex",
+                return_value=("pc", [], ["172.20.0.1", HOST, "127.0.0.1"]),
+            ),
+        ):
+            sock.return_value.__enter__.return_value.getsockname.return_value = (
+                HOST,
+                5000,
+            )
+            self.assertEqual(lan.lan_addresses(), [HOST, "172.20.0.1"])
+
+    def test_launcher_handles_no_hostname_resolution(self):
+        with (
+            patch.object(lan.socket, "socket", side_effect=OSError()),
+            patch.object(lan.socket, "gethostbyname_ex", side_effect=OSError()),
+        ):
+            self.assertEqual(lan.lan_addresses(), [])

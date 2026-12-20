@@ -117,7 +117,7 @@ class BrowserScreens(app.App):
         self.notice = f"Select {self.last} on sign-in. Save it in the Windows profiles first if missing."
         self.login()
 
-    def apply(self, title, read, write, data, check, get=False):
+    def apply(self, title, read, write, data, check, get=False, *, both=False):
         if write == "xqsystem/set_mac_filter":
             for row in self.data[s.DEV]["list"]:
                 if row["mac"] == data["mac"] and (
@@ -125,7 +125,7 @@ class BrowserScreens(app.App):
                     or any(ip.get("ip") == self.peer for ip in row["ip"])
                 ):
                     raise ValueError("Choose a different client with a known address.")
-        return super().apply(title, read, write, data, check, get)
+        return super().apply(title, read, write, data, check, get, both=both)
 
     def after(self, ms, fn):
         if self.closing:

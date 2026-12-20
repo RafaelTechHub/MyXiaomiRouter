@@ -459,11 +459,81 @@ def tls(host, folder):
     return adapter, cert.fingerprint(hashes.SHA256()).hex(":").upper()
 
 
+def lan_addresses():
+    """Ask Windows for the local interface used for Xiaomi traffic, without sending packets."""
+    candidates = []
+
+    def add(addr):
+        try:
+            ip = router.address(addr)
+            if ip not in candidates:
+                candidates.append(ip)
+        except ValueError:
+            pass
+
+    try:
+        targets = list(routers())
+    except ValueError:
+        targets = []
+    for target in dict.fromkeys(["192.168.31.1", *targets]):
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+                sock.connect((target, 443))
+                add(sock.getsockname()[0])
+        except OSError:
+            continue
+    try:
+        for addr in socket.gethostbyname_ex(socket.gethostname())[2]:
+            add(addr)
+    except OSError:
+        pass
+    return candidates
+
+
+def check_page(server):
+    import http.client
+
+    host, port = server.bind_addr
+    conn = http.client.HTTPSConnection(
+        host, port, context=server.check_context, timeout=5
+    )
+    try:
+        conn.request("GET", "/", headers={"Host": host + ":8443"})
+        response = conn.getresponse()
+        if response.status != 200 or b"Pair with Windows PC" not in response.read():
+            raise RuntimeError("Pairing page unavailable.")
+    finally:
+        conn.close()
+
+
+def start_service(host, port=8443):
+    import ssl
+    from cheroot.wsgi import Server
+
+    code = secrets.token_hex(8)
+    service = create_app(host, code)
+    for template in ("lan.html", "manage.html"):
+        service.jinja_env.get_template(template)
+    server = Server((host, port), service)
+    with TemporaryDirectory() as folder:
+        server.ssl_adapter, fingerprint = tls(host, folder)
+        server.check_context = ssl.create_default_context(
+            cafile=str(Path(folder) / "lan.crt")
+        )
+        server.prepare()
+    server.worker = threading.Thread(target=server.serve, daemon=True)
+    server.worker.start()
+    try:
+        check_page(server)
+    except Exception:
+        server.stop()
+        raise
+    return server, code, fingerprint
+
+
 def main():
     import tkinter as tk
     from tkinter import messagebox, ttk
-
-    from cheroot.wsgi import Server
 
     root = tk.Tk()
     root.title("MyXiaomiRouter | LAN browser access")
@@ -481,30 +551,60 @@ def main():
         ).pack(anchor="w", pady=6)
 
     text("MyXiaomiRouter   /   LAN access", 19)
-    ips = []
-    for addr in socket.gethostbyname_ex(socket.gethostname())[2]:
-        try:
-            ips.append(router.address(addr))
-        except ValueError:
-            continue
-    text("Choose this PC’s private IPv4 address on your trusted LAN.")
-    address = ttk.Combobox(root, values=ips, width=30)
-    address.set(ips[0] if ips else "")
-    address.pack(anchor="w")
     text(
-        "Only start on a trusted network. Anyone with the pairing code and router password can access this dashboard. Close this window to stop sharing."
+        "Choose the address on your trusted private LAN. The first choice follows the Windows route to the Xiaomi."
     )
+    row = ttk.Frame(root)
+    row.pack(anchor="w")
+    address = ttk.Combobox(row, width=27)
+    address.pack(side="left")
+
+    def refresh():
+        ips = lan_addresses()
+        address.configure(values=ips)
+        address.set(ips[0] if ips else "")
+
+    refresh()
+    rescan = ttk.Button(row, text="Refresh addresses", command=refresh)
+    rescan.pack(side="left", padx=6)
+    text("Only share with trusted administrators. Close this window to stop sharing.")
     details = tk.StringVar()
+    url = tk.StringVar()
     server = None
+
+    def probe():
+        if not server:
+            return
+        try:
+            check_page(server)
+        except (OSError, RuntimeError) as exc:
+            messagebox.showerror(
+                "Local check failed",
+                f"Stop sharing, refresh the address and start again.\n{exc}",
+            )
+        else:
+            messagebox.showinfo(
+                "Local HTTPS verified",
+                "The pairing page works on this PC. Phone access also requires the same LAN and inbound TCP 8443 on the Private firewall profile.",
+            )
+
+    def copy_url():
+        if url.get():
+            root.clipboard_clear()
+            root.clipboard_append(url.get())
 
     def stop():
         nonlocal server
         if server:
             server.stop()
-            for issue in server.webapp.shutdown():
+            for issue in server.wsgi_app.shutdown():
                 messagebox.showwarning("Router cleanup", issue)
             server = None
         details.set("")
+        url.set("")
+        copy.config(state="disabled")
+        check.config(state="disabled")
+        rescan.config(state="normal")
         address.config(state="normal")
         toggle.config(text="Start HTTPS sharing")
 
@@ -515,33 +615,47 @@ def main():
             return
         try:
             host = router.address(address.get())
-            code = secrets.token_hex(8)
-            app = create_app(host, code)
-            srv = Server((host, 8443), app)
-            with TemporaryDirectory() as folder:
-                srv.ssl_adapter, fingerprint = tls(host, folder)
-                srv.prepare()
-            srv.webapp = app
-            server = srv
-            threading.Thread(target=srv.serve, daemon=True).start()
+            server, code, fingerprint = start_service(host)
+            srv = server
+            url.set(f"https://{host}:8443")
+            copy.config(state="normal")
+            check.config(state="normal")
+            rescan.config(state="disabled")
 
             def cleanup():
                 if server is srv:
-                    threading.Thread(target=app.expire, daemon=True).start()
+                    threading.Thread(target=srv.wsgi_app.expire, daemon=True).start()
                     root.after(60000, cleanup)
 
             cleanup()
             details.set(
-                f"https://{host}:8443\n\nPairing code    {code}\n\nSelf-signed certificate • Verify SHA-256 before signing in\n{fingerprint}"
+                f"Local HTTPS verified on this PC\n\nPairing code    {code}\n\nSelf-signed certificate • Verify SHA-256 before signing in\n{fingerprint}"
             )
             address.config(state="disabled")
             toggle.config(text="Stop sharing")
         except (OSError, ValueError, RuntimeError) as e:
             stop()
-            messagebox.showerror("Cannot start sharing", str(e))
+            advice = {
+                10048: "Port 8443 is already in use. Close any other LAN launcher first.",
+                10049: "This address is no longer assigned to this PC. Refresh addresses.",
+            }
+            messagebox.showerror(
+                "Cannot start sharing", advice.get(getattr(e, "winerror", 0), str(e))
+            )
 
     toggle = ttk.Button(root, text="Start HTTPS sharing", command=start)
     toggle.pack(anchor="w", pady=8)
+    tools = ttk.Frame(root)
+    tools.pack(anchor="w")
+    ttk.Entry(tools, textvariable=url, width=30, state="readonly").pack(side="left")
+    copy = ttk.Button(tools, text="Copy URL", command=copy_url, state="disabled")
+    copy.pack(side="left", padx=6)
+    check = ttk.Button(tools, text="Check server", command=probe, state="disabled")
+    check.pack(side="left")
+    text(
+        "On another device, use the same private LAN and the full https:// address. If the local check passes but the phone cannot connect, check Wi-Fi isolation and the Private firewall profile. No firewall settings are changed.",
+        10,
+    )
     tk.Label(
         root,
         textvariable=details,
@@ -556,32 +670,13 @@ def main():
 
 
 def self_test():
-    """Serve one local HTTPS request with the bundled template and certificate."""
-    import http.client
-    import ssl
-
-    from cheroot.wsgi import Server
-
-    host = "127.0.0.1"
-    service = create_app(host, secrets.token_hex(8))
-    service.jinja_env.get_template("manage.html")
-    srv = Server((host, 0), service)
-    with TemporaryDirectory() as folder:
-        srv.ssl_adapter, _ = tls(host, folder)
-        ctx = ssl.create_default_context(cafile=str(Path(folder) / "lan.crt"))
-        srv.prepare()
-    threading.Thread(target=srv.serve, daemon=True).start()
+    """Exercise the same startup and shutdown sequence as the Windows launcher."""
+    server, _, _ = start_service("127.0.0.1", 0)
     try:
-        conn = http.client.HTTPSConnection(
-            host, srv.bind_addr[1], context=ctx, timeout=5
-        )
-        conn.request("GET", "/", headers={"Host": host + ":8443"})
-        response = conn.getresponse()
-        if response.status != 200 or b"Pair with Windows PC" not in response.read():
-            raise RuntimeError("Pairing page unavailable")
-        conn.close()
+        check_page(server)
     finally:
-        srv.stop()
+        server.stop()
+        server.wsgi_app.shutdown()
 
 
 if __name__ == "__main__":

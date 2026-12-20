@@ -4,7 +4,7 @@ import re
 from datetime import datetime
 from ipaddress import IPv4Address
 from advanced import N, MI, SYS, PORT, RANGE, supported, subnet, unicast
-from settings import require, number
+from settings import require, number, WAN, DHCP
 
 DDNS = N + "ddns"
 DMZ = SYS + "dmz"
@@ -798,13 +798,139 @@ def diagnose(r):
     return result
 
 
-def save_dual(r, p, previous):
+GOOGLE_DNS = ("8.8.8.8", "8.8.4.4")
+WAN_PATHS = {"WAN1": WAN, "WAN2": WAN2}
+
+
+def google_dhcp(details):
+    return (
+        str(details.get("wanType", "")).lower() == "dhcp"
+        and str(details.get("peerdns")) == "0"
+        and details.get("dns") == list(GOOGLE_DNS)
+    )
+
+
+def wan_details(r, path):
+    details = r.api(path)["info"]["details"]
+    require(isinstance(details, dict), "Missing IPv4 configuration.")
+    return details
+
+
+def google_targets(r, state, both=False):
+    """Capture only the DHCP settings eligible for repair before a policy write."""
+    targets = []
+    for name, path in WAN_PATHS.items():
+        if name == "WAN2" and not int(state["enable"]):
+            if both:
+                targets.append(name)
+            continue
+        details = wan_details(r, path)
+        if both:
+            require(
+                str(details.get("wanType") or "").lower() in ("", "dhcp"),
+                name + " uses a different protocol. Review WAN settings first.",
+            )
+        if both or google_dhcp(details):
+            targets.append(name)
+    return tuple(targets)
+
+
+def verify_google(r, plan, targets):
+    """Wait for network reload, then repair lost settings once per interface."""
+    from time import sleep
+    from advanced import wan_payload
+
+    if not targets:
+        return False
+
+    def read():
+        require(
+            dual_matches(r.api(MULTI), plan),
+            "Routing policy changed. Refresh Multi-WAN.",
+        )
+        return {name: wan_details(r, WAN_PATHS[name]) for name in targets}
+
+    def settled():
+        # Do not trust the first response after a mode change. It can be cached.
+        latest = None
+        consecutive = 0
+        for delay in (2, 3, 4, 6):
+            sleep(delay)
+            try:
+                latest = read()
+            except (RuntimeError, KeyError, TypeError):
+                latest = None
+                consecutive = 0
+                continue
+            consecutive = (
+                consecutive + 1 if all(google_dhcp(d) for d in latest.values()) else 0
+            )
+            if consecutive >= 2:
+                return latest
+        require(latest is not None, "Could not read both WAN configurations.")
+        return latest
+
+    repaired = set()
+    try:
+        current = settled()
+        for _ in range(2 * len(targets) + 1):
+            missing = [name for name in targets if not google_dhcp(current[name])]
+            if not missing:
+                return bool(repaired)
+            # Prefer repairing the standby link first. Never replay a lost write.
+            policy = r.api(MULTI)["multiwan"]["policy"]
+            active = {"wan": "WAN1", "wan_2": "WAN2"}.get(
+                str(policy.get("currwan", "")).lower()
+            )
+            name = next((n for n in missing if n != active), missing[0])
+            require(
+                name not in repaired,
+                name + " did not retain DHCP and manual Google DNS.",
+            )
+            supported(r)
+            payload = wan_payload(
+                "DHCP",
+                dict(dns1=GOOGLE_DNS[0], dns2=GOOGLE_DNS[1]),
+                r.api(DHCP)["info"]["lanIp"][0],
+            )
+            if name == "WAN2":
+                payload.update(wan_name="WAN2", wanMode="2.5G")
+            current = read()
+            if google_dhcp(current[name]):
+                continue
+            require(
+                str(current[name].get("wanType") or "").lower() in ("", "dhcp"),
+                name + " now reports another protocol. Review it manually.",
+            )
+            repaired.add(name)
+            try:
+                r.api(N + "set_wan", payload)
+            except RuntimeError:
+                pass
+            current = settled()
+        raise RuntimeError("WAN settings did not stabilize.")
+    except (RuntimeError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        detail = (
+            str(exc)
+            if isinstance(exc, (RuntimeError, ValueError))
+            else "Incomplete router response."
+        )
+        raise RuntimeError(
+            "WAN verification incomplete. Check DHCP and Google DNS before retrying. "
+            + detail
+        ) from None
+
+
+def save_dual(r, p, previous, *, both=False, captured=None):
     from time import sleep
 
+    live = r.api(MULTI)
+    if dual_matches(live, p):
+        if both and p["enable"]:
+            supported(r)
+            return verify_google(r, p, google_targets(r, live["multiwan"], True))
+        return False
     try:
-        live = r.api(MULTI)
-        if dual_matches(live, p):
-            return False
         supported(r)
         state = live["multiwan"]
         same_ports = bool(
@@ -830,6 +956,9 @@ def save_dual(r, p, previous):
                 require(
                     status == "Online", f"{name}: {status}. Check the connection first."
                 )
+        targets = ()
+        if p["enable"]:
+            targets = google_targets(r, state, both) if captured is None else captured
         preflight(r, MULTI, SET_PS, p, previous)
         require(
             dual_configuration(r.api(MULTI)["multiwan"]) == dual_configuration(state),
@@ -854,10 +983,12 @@ def save_dual(r, p, previous):
     for delay in (0 if same_ports else 5, 2, 4, 6):
         sleep(delay)
         try:
-            if dual_matches(r.api(MULTI), p):
-                return True
+            matches = dual_matches(r.api(MULTI), p)
         except (RuntimeError, ValueError, KeyError, TypeError, AttributeError):
             continue
+        if matches:
+            verify_google(r, p, targets)
+            return True
     raise RuntimeError(
         reason
         + " Save unconfirmed. No retry sent. Reconnect and refresh before making another change."

@@ -249,18 +249,19 @@ def benchmark(r, ips, rounds, both=False, progress=lambda msg: None):
         mg.dual_matches(initial, restore),
         "Unexpected port assignments. No switch sent.",
     )
+    captured = mg.google_targets(r, state)
     progress("Temporarily preferring " + other + "…")
     try:
-        mg.save_dual(r, outbound, initial)
+        mg.save_dual(r, outbound, initial, captured=captured)
         wait_route(r, other, temporary)
         run(other, temporary)
     finally:
         progress("Restoring and verifying " + active + "…")
-        restore_policy(r, active, original, temporary, restore)
+        restore_policy(r, active, original, temporary, restore, captured)
     return results
 
 
-def restore_policy(r, active, original, temporary, restore):
+def restore_policy(r, active, original, temporary, restore, captured):
     """Rollback only our own temporary routing change and verify the original uplink."""
     try:
         for delay in (0, 2, 4):
@@ -293,6 +294,15 @@ def restore_policy(r, active, original, temporary, restore):
             except RuntimeError:
                 # A network reload may discard the response. Verify by reading.
                 pass
+        if observed == temporary and captured:
+            for delay in (1, 2, 4, 6):
+                sleep(delay)
+                try:
+                    if mg.dual_matches(r.api(mg.MULTI), restore):
+                        break
+                except RuntimeError:
+                    continue
+            mg.verify_google(r, restore, captured)
         wait_route(r, active, original)
     except Exception as exc:  # noqa: BLE001 - surface any failed restoration to the operator
         raise RuntimeError(

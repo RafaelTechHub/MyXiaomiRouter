@@ -720,9 +720,11 @@ class App(tk.Tk):
                 GRAY,
             )
 
-    def apply(self, title, read, write, data, check, get=False):
+    def apply(self, title, read, write, data, check, get=False, *, both=False):
         if self.busy:
             return
+        if both:
+            title += "\nVerify DHCP and manual DNS (8.8.8.8, 8.8.4.4) on both WANs. Restore missing settings after the switch."
         if not self.ui.messagebox.askokcancel(
             "Review changes",
             title
@@ -735,16 +737,17 @@ class App(tk.Tk):
 
         def job():
             if read == mg.MULTI and write == mg.SET_PS:
-                changed = mg.save_dual(self.r, data, self.data[read])
+                changed = mg.save_dual(self.r, data, self.data[read], both=both)
+                verified = "DHCP and Google DNS verified on both WANs. " if both else ""
                 if data["enable"] and data["policy[mode]"] in (1, 2):
                     try:
                         live = self.r.api(mg.MULTI)
                         if not mg.dual_matches(live, data):
                             raise ValueError("Policy changed")
-                        return failover_status(live["multiwan"]["policy"])
+                        return verified + failover_status(live["multiwan"]["policy"])
                     except (RuntimeError, ValueError, KeyError, TypeError):
-                        return "Preference saved. Active uplink unconfirmed. Check Multi-WAN."
-                return changed
+                        return verified + "Preference saved. Active uplink unconfirmed. Check Multi-WAN."
+                return verified.strip() or changed
             try:
                 mg.preflight(self.r, read, write, data, self.data.get(read))
             except (RuntimeError, ValueError) as e:
@@ -763,7 +766,7 @@ class App(tk.Tk):
 
         def done(changed):
             if isinstance(changed, str):
-                self.ui.messagebox.showinfo("Failover preference", changed)
+                self.ui.messagebox.showinfo("Multi-WAN", changed)
                 self.refresh()
                 return
             self.ui.messagebox.showinfo(
@@ -3664,6 +3667,22 @@ class App(tk.Tk):
                 10,
                 BLUE,
             )
+        google_option = "DHCP + Google DNS on both"
+        existing = "Preserve existing settings"
+        protection = self.ui.field(
+            f,
+            "IPv4 on mode change",
+            google_option,
+            [google_option, existing],
+        )
+        self.ui.label(
+            f,
+            "Google DNS uses 8.8.8.8 and 8.8.4.4. The app checks both links after switching. It will not replace static IP or PPPoE settings.",
+            10,
+            GRAY,
+            wraplength=490,
+            justify="left",
+        )
         available = mg.free_ports(ports, "wan2")
         current = next(
             (str(x["port"]) for x in d.get("port_map", []) if x["name"] == "WAN2"), ""
@@ -3689,6 +3708,7 @@ class App(tk.Tk):
                     mg.SET_PS,
                     plan,
                     lambda reply: mg.dual_matches(reply, plan),
+                    both=protection.get() == google_option,
                 )
 
             row = self.ui.panel(quick)
@@ -3758,6 +3778,7 @@ class App(tk.Tk):
                 mg.SET_PS,
                 p,
                 lambda y: mg.dual_matches(y, p),
+                both=bool(on and protection.get() == google_option),
             )
 
         self.submit(

@@ -159,8 +159,9 @@ def run(r, expected, control, emit):
     try:
         if original[1]:
             emit("step", "Preparing load balancing. Keep both lines online.")
+            captured = mg.google_targets(r, state)
             changed = True
-            mg.save_dual(r, target, initial)
+            mg.save_dual(r, target, initial, captured=captured)
         for _ in range(8):
             if control.stop.wait(2):
                 return "Test stopped."
@@ -235,7 +236,7 @@ def run(r, expected, control, emit):
             "finish", "Keep upstream service on. Verifying the original routing policy…"
         )
         if changed:
-            bench.restore_policy(r, active, original, temporary, restore)
+            bench.restore_policy(r, active, original, temporary, restore, captured)
         else:
             require(
                 mg.dual_configuration(r.api(mg.MULTI)["multiwan"]) == original,

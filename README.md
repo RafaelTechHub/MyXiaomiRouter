@@ -22,7 +22,7 @@ Open `dist/MyXiaomiRouter.exe` after building. The standalone build needs neithe
 
 ## Browser access on a trusted LAN
 
-1. Open `dist/MyXiaomiRouter-LAN.exe` on the Windows PC. Select the PC's private IPv4 address on your home network and click **Start HTTPS sharing**. Keep this window open. If Windows asks, allow access only on trusted private networks. Do not forward port 8443 on the router.
+1. Open `dist/MyXiaomiRouter-LAN.exe` on the Windows PC. The launcher puts the Windows route to the default Xiaomi address first. Select your LAN address and click **Start HTTPS sharing**. Use **Refresh addresses** after changing networks. **Check server** verifies the pairing page and certificate from the host PC. **Copy URL** copies only the HTTPS address. Keep this window open. If Windows asks, allow access only on trusted private networks. Do not forward port 8443 on the router.
 2. Visit the displayed HTTPS address on a phone or PC on the same LAN. The launcher creates a new self-signed certificate each time sharing starts. Compare the certificate's SHA-256 fingerprint to the launcher before entering any information. If your browser cannot show the fingerprint or they differ, stop and use the native app.
 3. Enter the pairing code shown on the PC. Choose a router from the Windows profiles or the default Xiaomi address and enter the router administrator password. The browser companion does not read Credential Manager. Browser-to-PC traffic uses HTTPS. The PC-to-router connection follows the selected profile. Configure a trusted router certificate in the desktop app for HTTPS on both links.
 4. Refresh for a new snapshot. Sign out to switch routers. Sessions expire after 15 minutes without requests. Stop sharing to disconnect browsers and invalidate the pairing code.
@@ -82,6 +82,12 @@ Refresh rereads the router and discards unsaved edits. The interface detects dat
 WAN settings shows the active connection above the editable form. For WAN1 the app also reads Xiaomi's IPv4 status to recover the protocol, address, mask and gateway when the configuration reply is incomplete. If both sources omit the protocol, choose a type explicitly. Suggest WAN type is advisory and never edits the form.
 
 DHCP assigns the IPv4 address automatically. Choose Manual DNS to use specific resolvers, or Automatic to accept provider DNS. Saving an IPv4 configuration can interrupt connectivity. The app checks the returned protocol and DNS settings before confirming a change.
+
+## Keeping both WANs on DHCP and Google DNS
+
+In Multi-WAN, **IPv4 on mode change** defaults to **DHCP + Google DNS on both**. When enabling dual WAN, selecting a preferred WAN or switching modes, the app checks for DHCP and manual DNS 8.8.8.8 and 8.8.4.4 after the router reloads. If the router drops a setting, the app makes at most one repair request per affected WAN and checks both links again. An incomplete verification prompts a manual review. A saved configuration does not guarantee an upstream DHCP lease.
+
+For other DNS providers use **Preserve existing settings**. Protected Google DHCP configurations are also checked across adaptive weight updates and temporary test restores. The app refuses to replace a reported static or PPPoE configuration. Changes can briefly interrupt the network. These recovery paths have been tested with simulated router responses.
 
 ## Adaptive balancing
 
@@ -146,7 +152,7 @@ For ordinary writes, the app reads back settings after acceptance and never auto
 
 ## Verification and development
 
-Authenticated reads on a BE6500 RN02 running China release 1.0.64 loaded 42 data and capability results over HTTPS and the original 24 native screens. The router had no VPN profiles or port rules and QoS was disabled. Populated views, validation, writes, upload sequencing and rejection behavior were exercised with fixtures. The earlier cable-disconnection test verified physical link failover under load balancing. The new upstream outage workflow has only been exercised with simulations. Backup transfers, configuration restore and flashing remain untested. The executable is unsigned. The cloud updater was tested with simulated responses only. No live provider registration, cloud lookup, pairing or power operation was performed. The 156 tests include a temporary Windows Credential Manager entry that is removed afterward. New configuration writes, one-time restarts, uploads and certificate enforcement were tested without applying them to the router. No live diagnostics were sent. Feature parity across all optional hardware combinations is unverified.
+Authenticated reads on a BE6500 RN02 running China release 1.0.64 loaded 42 data and capability results over HTTPS and the original 24 native screens. The router had no VPN profiles or port rules and QoS was disabled. Populated views, validation, writes, upload sequencing and rejection behavior were exercised with fixtures. The earlier cable-disconnection test verified physical link failover under load balancing. The new upstream outage workflow has only been exercised with simulations. Backup transfers, configuration restore and flashing remain untested. The executable is unsigned. The cloud updater was tested with simulated responses only. No live provider registration, cloud lookup, pairing or power operation was performed. The 168 tests include a temporary Windows Credential Manager entry that is removed afterward. New configuration writes, one-time restarts, uploads and certificate enforcement were tested without applying them to the router. No live diagnostics were sent. Feature parity across all optional hardware combinations is unverified.
 
 The original HDR1 image was preserved. Reassembling the UBI logical blocks exposed the SquashFS volume. Xiaomi’s syslock template confirmed the separate upload and flash calls. No router firmware code was executed.
 

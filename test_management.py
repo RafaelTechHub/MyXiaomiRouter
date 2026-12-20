@@ -329,6 +329,8 @@ class DualSafety(unittest.TestCase):
                 STATUS: HW,
                 m.PORTS: PORTS,
                 m.MULTI: dict(multiwan=self.live),
+                m.WAN: dict(info=dict(details=dict(wanType="dhcp", peerdns="1"))),
+                m.WAN2: dict(info=dict(details=dict(wanType="dhcp", peerdns="1"))),
                 m.DIAG: dict(info=[dict(name="wan", disabled=0, error=self.error)]),
             }[path]
 
@@ -360,6 +362,73 @@ class DualSafety(unittest.TestCase):
         self.live["policy"]["mode"] = 2
         with self.assertRaisesRegex(RuntimeError, "Refresh"):
             m.save_dual(self.r, self.request, self.previous)
+        self.assertFalse(self.posts)
+
+    @patch("time.sleep")
+    def test_save_dual_restores_google_dns_on_both(self, _):
+        from settings import DHCP
+
+        wans = {
+            m.WAN: dict(
+                info=dict(details=dict(wanType="dhcp", peerdns="1", dns=[]))
+            ),
+            m.WAN2: dict(
+                info=dict(details=dict(wanType="dhcp", peerdns="1", dns=[]))
+            ),
+        }
+        set_wan_calls = []
+
+        def api(path, data=None):
+            if path == m.SET_PS:
+                self.posts.append(data)
+                self.live["policy"]["mode"] = data["policy[mode]"]
+                self.live["policy"]["currwan"] = "wan"
+                return {}
+            if path == m.N + "set_wan":
+                set_wan_calls.append(data)
+                target = m.WAN2 if data.get("wan_name") == "WAN2" else m.WAN
+                wans[target]["info"]["details"] = dict(
+                    wanType="dhcp",
+                    peerdns="0",
+                    dns=[data["dns1"], data["dns2"]],
+                )
+                return {}
+            return {
+                STATUS: HW,
+                m.PORTS: PORTS,
+                m.MULTI: dict(multiwan=self.live),
+                m.DIAG: dict(info=[dict(name="wan", disabled=0, error=0)]),
+                DHCP: dict(
+                    info=dict(lanIp=[dict(ip="192.168.31.1", mask="255.255.255.0")])
+                ),
+                **wans,
+            }[path]
+
+        self.r.api.side_effect = api
+        self.assertTrue(m.save_dual(self.r, self.request, self.previous, both=True))
+        self.assertEqual(len(set_wan_calls), 2)
+        # Standby (WAN2) is repaired before active (WAN1).
+        self.assertEqual(set_wan_calls[0].get("wan_name"), "WAN2")
+        self.assertIsNone(set_wan_calls[1].get("wan_name"))
+        for call in set_wan_calls:
+            self.assertEqual(call["wanType"], "dhcp")
+            self.assertEqual(call["autoset"], 0)
+            self.assertEqual((call["dns1"], call["dns2"]), m.GOOGLE_DNS)
+
+    def test_save_dual_both_rejects_non_dhcp(self):
+        def api(path, data=None):
+            return {
+                STATUS: HW,
+                m.PORTS: PORTS,
+                m.MULTI: dict(multiwan=self.live),
+                m.WAN: dict(info=dict(details=dict(wanType="pppoe", peerdns="0"))),
+                m.WAN2: dict(info=dict(details=dict(wanType="dhcp", peerdns="0"))),
+                m.DIAG: dict(info=[dict(name="wan", disabled=0, error=0)]),
+            }[path]
+
+        self.r.api.side_effect = api
+        with self.assertRaisesRegex(RuntimeError, "No changes sent.*WAN1"):
+            m.save_dual(self.r, self.request, self.previous, both=True)
         self.assertFalse(self.posts)
 
 

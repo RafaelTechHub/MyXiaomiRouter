@@ -21,6 +21,16 @@ class Credentials(TestCase):
                 router.vault(key, "")
             self.assertEqual(router.vault(key), "")
 
+    def test_failed_read_after_write(self):
+        for reply in ({"CredentialBlob": "different"}, ModuleNotFoundError("private")):
+            with (
+                patch.object(router.win32cred, "CredWrite"),
+                patch.object(router.win32cred, "CredRead", side_effect=[reply]),
+                self.assertRaisesRegex(RuntimeError, "could not verify") as ctx,
+            ):
+                router.vault("192.168.31.1", "private")
+            self.assertNotIn("private", str(ctx.exception))
+
     def test_access_error(self):
         e = OSError("private detail")
         e.winerror = 5

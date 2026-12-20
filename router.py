@@ -1,6 +1,7 @@
 import hashlib, ipaddress, re, secrets, time
 import requests
 import win32cred
+import win32timezone  # noqa: F401 - CredRead dynamically imports this to decode LastWritten.
 import ssl, os
 from pathlib import Path
 
@@ -16,7 +17,10 @@ def address(value):
 
 
 def vault(host, password=None):
-    key = "MyXiaomiRouter/" + address(host)
+    return _credential("MyXiaomiRouter/" + address(host), password)
+
+
+def _credential(key, password=None):
     try:
         if password is None:
             blob = win32cred.CredRead(key, 1)["CredentialBlob"]
@@ -45,6 +49,30 @@ def vault(host, password=None):
                 f"Could not {action} the saved login ({detail})."
             ) from None
         return ""
+    if password:
+        try:
+            verified = _credential(key) == password
+        except RuntimeError:
+            verified = False
+        if not verified:
+            raise RuntimeError(
+                "Windows accepted the saved login but the app could not verify it. "
+                "Try signing in again before replacing it."
+            )
+
+
+def credential_self_test():
+    # Keep test entries separate from every address used by the application.
+    key = "MyXiaomiRouter-SelfTest/" + secrets.token_hex(16)
+    value = secrets.token_hex(12) + "Ü测试"
+    try:
+        _credential(key, value)
+        if _credential(key) != value:
+            raise RuntimeError("Credential read-back failed.")
+    finally:
+        _credential(key, "")
+    if _credential(key):
+        raise RuntimeError("Temporary credential cleanup failed.")
 
 
 def pin_path(host):

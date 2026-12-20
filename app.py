@@ -386,9 +386,9 @@ class App(tk.Tk):
 
         def job():
             r = Router(host, secure)
-            password = pw or vault(host)
-            require(password, "Enter your router administrator password.")
             try:
+                password = pw or vault(host)
+                require(password, "Enter your router administrator password.")
                 r.login(password)
                 result = snapshot(r)
             except Exception:
@@ -406,7 +406,7 @@ class App(tk.Tk):
             self.dashboard(result[:2])
             if result[2]:
                 messagebox.showwarning(
-                    "Connected without saving",
+                    "Connected • Check saved login",
                     result[2] + " You are signed in for this session.",
                 )
 
@@ -4768,5 +4768,11 @@ class App(tk.Tk):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--credential-self-test"]:
+        try:
+            transport.credential_self_test()
+        except Exception:
+            sys.exit(1)
+        sys.exit(0)
     ctypes.windll.shcore.SetProcessDpiAwareness(1)
     App().mainloop()

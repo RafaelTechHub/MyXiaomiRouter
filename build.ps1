@@ -6,6 +6,8 @@ if ($LASTEXITCODE) { throw 'Dependency installation failed' }
 if ($LASTEXITCODE) { throw 'Tests failed' }
 .venv\Scripts\python -m PyInstaller --noconfirm --onefile --windowed --collect-data pycountry --collect-submodules dns.rdtypes --name MyXiaomiRouter app.py
 if ($LASTEXITCODE) { throw 'Build failed' }
+$credentialTest = Start-Process -FilePath .\dist\MyXiaomiRouter.exe -ArgumentList '--credential-self-test' -WindowStyle Hidden -PassThru -Wait
+if ($credentialTest.ExitCode) { throw 'Packaged Credential Manager round trip failed' }
 
 .venv\Scripts\python -m PyInstaller --noconfirm --onefile --windowed --collect-data pycountry --collect-submodules dns.rdtypes --add-data "templates:templates" --copy-metadata cheroot --name MyXiaomiRouter-LAN lan.py
 if ($LASTEXITCODE) { throw 'LAN build failed' }

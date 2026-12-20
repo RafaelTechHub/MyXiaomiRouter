@@ -6,7 +6,7 @@ This independent English-language router manager includes a native Windows appli
 
 Download [MyXiaomiRouter.exe](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/latest/download/MyXiaomiRouter.exe) for the desktop or [MyXiaomiRouter-LAN.exe](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/latest/download/MyXiaomiRouter-LAN.exe) for browser access. Both run on Windows without a separate Python installation. The [latest release](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/latest) includes SHA-256 checksums.
 
-Open Internet for the network diagram. A connected Ethernet link can still have no reported IPv4 address. IPv6 status is shown independently. In failover mode the router keeps its saved line capacities but does not use them as traffic weights. The app hides those fields until load balancing is selected.
+Open Internet for the network diagram. A connected Ethernet link can still have no reported IPv4 address. IPv6 status is shown independently. In failover mode the router keeps its saved line capacities but does not use them as traffic weights. The app hides those fields until load balancing is selected. Under Multi-WAN, choose Prefer WAN1 or Prefer WAN2 to turn off load balancing while keeping the other connection as backup. The app verifies the policy and separately reports the active link. Disable dual WAN releases the second port.
 
 ### Build from source
 
@@ -77,6 +77,12 @@ Refresh rereads the router and discards unsaved edits. The interface detects dat
 - Port forwarding adds or removes TCP, UDP and combined rules. Enter the external port and LAN address. An omitted internal port keeps the same number. For a range, specify the last external port and leave the internal field blank. Reserve the destination address first. Rules can expose services to the internet.
 - Firmware provides local image inspection, installation and router configuration backup and restore.
 
+## WAN connection settings
+
+WAN settings shows the active connection above the editable form. For WAN1 the app also reads Xiaomi's IPv4 status to recover the protocol, address, mask and gateway when the configuration reply is incomplete. If both sources omit the protocol, choose a type explicitly. Suggest WAN type is advisory and never edits the form.
+
+DHCP assigns the IPv4 address automatically. Choose Manual DNS to use specific resolvers, or Automatic to accept provider DNS. Saving an IPv4 configuration can interrupt connectivity. The app checks the returned protocol and DNS settings before confirming a change.
+
 ## Adaptive balancing
 
 Open **Internet → Adaptive balancing** while both links are online in load balancing mode. Test once compares both routes. Enable automatic repeats the comparison while signed in, by default 15 minutes after each completed check. Each cycle temporarily routes this PC through each WAN, which can interrupt its connections. Leave the app open until cleanup completes. The app checks public IPv4 via ipify and sends 50 pings per destination to Google, Cloudflare, Quad9 and the local gateway on each route.
@@ -140,7 +146,7 @@ For ordinary writes, the app reads back settings after acceptance and never auto
 
 ## Verification and development
 
-Authenticated reads on a BE6500 RN02 running China release 1.0.64 loaded 42 data and capability results over HTTPS and the original 24 native screens. The router had no VPN profiles or port rules and QoS was disabled. Populated views, validation, writes, upload sequencing and rejection behavior were exercised with fixtures. The earlier cable-disconnection test verified physical link failover under load balancing. The new upstream outage workflow has only been exercised with simulations. Backup transfers, configuration restore and flashing remain untested. The executable is unsigned. The cloud updater was tested with simulated responses only. No live provider registration, cloud lookup, pairing or power operation was performed. The 153 tests include a temporary Windows Credential Manager entry that is removed afterward. New configuration writes, one-time restarts, uploads and certificate enforcement were tested without applying them to the router. No live diagnostics were sent. Feature parity across all optional hardware combinations is unverified.
+Authenticated reads on a BE6500 RN02 running China release 1.0.64 loaded 42 data and capability results over HTTPS and the original 24 native screens. The router had no VPN profiles or port rules and QoS was disabled. Populated views, validation, writes, upload sequencing and rejection behavior were exercised with fixtures. The earlier cable-disconnection test verified physical link failover under load balancing. The new upstream outage workflow has only been exercised with simulations. Backup transfers, configuration restore and flashing remain untested. The executable is unsigned. The cloud updater was tested with simulated responses only. No live provider registration, cloud lookup, pairing or power operation was performed. The 156 tests include a temporary Windows Credential Manager entry that is removed afterward. New configuration writes, one-time restarts, uploads and certificate enforcement were tested without applying them to the router. No live diagnostics were sent. Feature parity across all optional hardware combinations is unverified.
 
 The original HDR1 image was preserved. Reassembling the UBI logical blocks exposed the SquashFS volume. Xiaomi’s syslock template confirmed the separate upload and flash calls. No router firmware code was executed.
 

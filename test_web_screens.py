@@ -147,6 +147,86 @@ class Screens(unittest.TestCase):
         self.assertNotIn("Configured shares", html)
         self.assertFalse(self.r.posts)
 
+    def test_turn_off_uses_preferred_link(self):
+        self.w.show("Multi-WAN")
+        with patch.object(self.w, "apply") as save:
+            for index in (1, 2):
+                self.click("Prefer WAN" + str(index))
+                plan = save.call_args.args[3]
+                self.assertEqual(plan["enable"], 1)
+                self.assertEqual(plan["policy[mode]"], index)
+                self.assertEqual(plan["port_map[1][port]"], "2")
+        self.assertIn(
+            "Backup WAN2 is active",
+            app.failover_status({"mode": 1, "currwan": "wan_2"}),
+        )
+        self.assertIn(
+            "preferred and active", app.failover_status({"mode": 1, "currwan": "wan"})
+        )
+
+    def test_wan1_manual_dhcp(self):
+        dns = ["8.8.8.8", "8.8.4.4"]
+        self.w.data[s.WAN]["info"]["details"] = {
+            "wanType": "dhcp",
+            "dns": dns,
+            "peerdns": "0",
+        }
+        self.w.show("WAN settings")
+        html = self.draw()
+        self.assertIn('value="DHCP" selected', html)
+        self.assertIn('value="Manual" selected', html)
+        self.assertNotIn("ISP username", html)
+        with patch.object(self.w, "apply") as save:
+            self.click("Save IPv4")
+            args = save.call_args.args
+            self.assertEqual(args[1], s.WAN)
+            self.assertEqual(
+                args[3],
+                {"wanType": "dhcp", "dns1": dns[0], "dns2": dns[1], "autoset": 0},
+            )
+            self.assertTrue(args[4](self.w.data[s.WAN]))
+            self.w.data[s.WAN]["info"]["details"]["peerdns"] = "1"
+            self.assertFalse(args[4](self.w.data[s.WAN]))
+            control = next(
+                v
+                for v in self.w.renderer.fields.values()
+                if v.props.get("text") == "DNS configuration"
+            )
+            control.var.set("Automatic")
+            self.click("Save IPv4")
+            self.assertEqual(
+                save.call_args.args[3],
+                {"wanType": "dhcp", "dns1": "", "dns2": "", "autoset": 1},
+            )
+
+    def test_missing_protocol_recovery(self):
+        reply = {"info": {"details": {"dns": ["8.8.8.8", "8.8.4.4"]}}}
+        self.w.data[s.WAN] = reply
+        self.w.show("WAN settings")
+        self.assertIn("Choose…", self.draw())
+        with patch.object(self.w, "apply") as save:
+            self.click("Save IPv4")
+            save.assert_not_called()
+        with patch.object(
+            self.r,
+            "api",
+            return_value={
+                "ipv4": {
+                    "code": 0,
+                    "proto": "dhcp",
+                    "ip": {"address": "192.0.2.5", "mask": "255.255.255.0"},
+                    "gw": "192.0.2.1",
+                }
+            },
+        ):
+            self.w.data[s.WAN] = s.primary_status(self.r, reply)
+        self.w.show("WAN settings")
+        html = self.draw()
+        self.assertIn('value="DHCP" selected', html)
+        self.assertIn("255.255.255.0", html)
+        self.assertNotIn("ISP password", html)
+        self.assertNotIn("wanType", reply["info"]["details"])
+
     def test_adaptive(self):
         self.w.show("Adaptive balancing")
         with patch("adaptive.compare", return_value=ad.REPORT):

@@ -175,7 +175,11 @@ def wait_route(r, target, expected):
 
 
 def config(info):
-    d = info["details"]
+    d = info.get("details") or {}
+    require(
+        str(d.get("wanType", "")).lower() in adv.MODES.values(),
+        "WAN type unavailable. Check WAN settings and refresh before benchmarking.",
+    )
     return (
         info.get("mac"),
         d["wanType"],

@@ -189,6 +189,20 @@ def reservation(d, lan, mac, ip, name):
     return dict(data=json.dumps([dict(ip=ip, mac=mac, name=name)]))
 
 
+def primary_status(r, reply):
+    """Read WAN1 runtime fields separately from the editable configuration."""
+    try:
+        current = r.api(NET + "get_wan_status")["ipv4"]
+        if isinstance(current, dict) and current.get("code") == 0:
+            return {
+                **reply,
+                "runtime_v4": {k: current.get(k) for k in ("proto", "ip", "gw", "dns")},
+            }
+    except (RuntimeError, KeyError, TypeError):
+        pass
+    return reply
+
+
 def wan_summary(reply):
     """Normalize optional WAN display fields without changing write payloads."""
 
@@ -217,6 +231,7 @@ def wan_summary(reply):
 
     w = mapping(mapping(reply).get("info"))
     details = mapping(w.get("details"))
+    live = mapping(mapping(reply).get("runtime_v4"))
     v4 = w.get("ipv4")
     first = mapping(v4[0] if isinstance(v4, list) and v4 else v4)
     v6 = mapping(w.get("ipv6_info"))
@@ -225,13 +240,22 @@ def wan_summary(reply):
         [w.get("dnsAddrs"), w.get("dnsAddrs1")],
         w.get("dns"),
         first.get("dns"),
+        live.get("dns"),
         [w.get("dns1"), w.get("dns2")],
     )
     return {
         "Link": status(w.get("link", w.get("status")), "Connected", "Disconnected"),
-        "Type": show(details.get("wanType"), w.get("wanType"), w.get("proto")),
-        "IPv4 address": show(v4, w.get("ip"), details.get("ipaddr")),
+        "Type": show(
+            live.get("proto"), details.get("wanType"), w.get("wanType"), w.get("proto")
+        ),
+        "IPv4 address": show(live.get("ip"), v4, w.get("ip"), details.get("ipaddr")),
+        "Subnet mask": show(
+            mapping(live.get("ip")).get("mask"),
+            first.get("mask"),
+            details.get("netmask"),
+        ),
         "Gateway": show(
+            live.get("gw"),
             w.get("gateWay"),
             w.get("gateway"),
             first.get("gateway"),
@@ -239,7 +263,7 @@ def wan_summary(reply):
         ),
         "DNS": dns,
         "IPv6 mode": {
-            "pi_relay": "Relay",
+            "pi_relay": "Passthrough (Relay)",
             "off": "Disabled",
             "native": "Native",
             "passthrough": "Passthrough",
@@ -315,6 +339,8 @@ def snapshot(r):
     ):
         try:
             v = r.api(path)
+            if path == WAN:
+                v = primary_status(r, v)
             if path == WIFI:
                 for radio in v["info"]:
                     radio.pop("password", None)

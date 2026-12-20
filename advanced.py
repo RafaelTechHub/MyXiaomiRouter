@@ -134,10 +134,13 @@ def wan_payload(mode, v, lan):
 def wan_matches(reply, p):
     info = reply["info"]
     d = info["details"]
-    if d["wanType"].lower() != p["wanType"]:
+    if str(d.get("wanType", "")).strip().lower() != p["wanType"]:
         return False
     dns = [p[k] for k in ("dns1", "dns2") if p[k]]
-    if dns and d.get("dns") != dns:
+    if dns and (
+        d.get("dns") != dns
+        or (p["wanType"] == "dhcp" and str(d.get("peerdns", "0")) != "0")
+    ):
         return False
     if not dns and str(d.get("peerdns")) != "1":
         return False

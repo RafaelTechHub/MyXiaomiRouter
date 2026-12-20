@@ -85,6 +85,19 @@ def rate(v):
     return f"{float(v) * 8 / 1e6:.2f} Mbps"
 
 
+def failover_status(policy):
+    preferred = "WAN" + str(policy["mode"])
+    active = bench.active_wan(policy)
+    if active == preferred:
+        return preferred + " is preferred and active. Load balancing is off."
+    if not active:
+        return (
+            preferred
+            + " is preferred. Active uplink unconfirmed. Check uplinks and DNS."
+        )
+    return f"{preferred} is preferred. Backup {active} is active. Check {preferred} connectivity before switching back."
+
+
 class App(tk.Tk):
     ui = sys.modules[__name__]
     sections = (
@@ -722,7 +735,16 @@ class App(tk.Tk):
 
         def job():
             if read == mg.MULTI and write == mg.SET_PS:
-                return mg.save_dual(self.r, data, self.data[read])
+                changed = mg.save_dual(self.r, data, self.data[read])
+                if data["enable"] and data["policy[mode]"] in (1, 2):
+                    try:
+                        live = self.r.api(mg.MULTI)
+                        if not mg.dual_matches(live, data):
+                            raise ValueError("Policy changed")
+                        return failover_status(live["multiwan"]["policy"])
+                    except (RuntimeError, ValueError, KeyError, TypeError):
+                        return "Preference saved. Active uplink unconfirmed. Check Multi-WAN."
+                return changed
             try:
                 mg.preflight(self.r, read, write, data, self.data.get(read))
             except (RuntimeError, ValueError) as e:
@@ -740,6 +762,10 @@ class App(tk.Tk):
             return True
 
         def done(changed):
+            if isinstance(changed, str):
+                self.ui.messagebox.showinfo("Failover preference", changed)
+                self.refresh()
+                return
             self.ui.messagebox.showinfo(
                 "Saved" if changed else "Already configured",
                 "Verified the new settings on the router."
@@ -781,7 +807,7 @@ class App(tk.Tk):
         elif dual and mode in ("1", "2"):
             self.ui.label(
                 parent,
-                "Failover • Load balancing and traffic weights are off.",
+                failover_status(policy),
                 10,
                 GRAY,
             )
@@ -1621,7 +1647,7 @@ class App(tk.Tk):
             self.run(
                 lambda: int(self.r.api(adv.N + "check_wan_type")["wanType"]),
                 lambda n: self.ui.messagebox.showinfo(
-                    "WAN type",
+                    "Suggested WAN type • No changes made",
                     {
                         1: "PPPoE",
                         2: "DHCP",
@@ -1631,7 +1657,7 @@ class App(tk.Tk):
                 ),
             )
 
-        self.ui.button(row, "Detect WAN type", detect, False)
+        self.ui.button(row, "Suggest WAN type", detect, False)
 
         def speed():
             if self.ui.messagebox.askokcancel(
@@ -2375,27 +2401,52 @@ class App(tk.Tk):
         w = reply.get("info") if isinstance(reply, dict) else None
         summary = wan_summary(reply)
         d = w.get("details") if isinstance(w, dict) else None
-        if not isinstance(d, dict) or not isinstance(d.get("wanType"), str):
-            self.facts("WAN2" if secondary else "WAN1", summary.items())
+        name = "WAN2" if secondary else "WAN1"
+        current = inverse(adv.MODES, str(summary["Type"]).strip().lower())
+        self.facts(
+            name + " • Current connection",
+            [
+                ("IPv4 type", current or "Not reported"),
+                *[
+                    (key, summary[key])
+                    for key in (
+                        "IPv4 address",
+                        "Subnet mask",
+                        "Gateway",
+                        "DNS",
+                        "IPv6 mode",
+                    )
+                ],
+            ],
+        )
+        if not isinstance(d, dict):
             self.ui.label(
-                self.body,
-                "Connection settings are missing. Refresh before editing this WAN.",
-                11,
-                GRAY,
+                self.body, "WAN configuration unavailable. Refresh to retry.", 11, GRAY
             )
             return
-        if secondary:
-            self.facts(
-                "Secondary uplink",
-                [(k, summary[k]) for k in ("IPv4 address", "Gateway", "Link")],
+        configured = inverse(adv.MODES, str(d.get("wanType", "")).strip().lower())
+        selected = configured or current
+        if not configured:
+            self.ui.label(
+                self.body,
+                "The router omitted its saved IPv4 type. Confirm the connection type before saving. DHCP obtains the address from the upstream modem.",
+                11,
+                GRAY,
+                wraplength=510,
+            )
+        elif current and current != configured:
+            self.ui.label(
+                self.body,
+                "The active connection differs from the saved configuration. Refresh before making changes.",
+                11,
+                GRAY,
+                wraplength=510,
             )
         f = self.card("IPv4 connection")
         self.ui.button(
             self.ui.panel(f), "DNS benchmark", lambda: self.show("DNS benchmark"), False
         )
-        mode = self.ui.field(
-            f, "Connection type", inverse(adv.MODES, d["wanType"].lower()), adv.MODES
-        )
+        mode = self.ui.field(f, "Connection type", selected, adv.MODES)
         box = self.ui.panel(f)
         values = {}
 
@@ -2417,7 +2468,7 @@ class App(tk.Tk):
                 values["mtu"] = self.ui.field(
                     box,
                     "MTU (1280–1492)",
-                    w.get("mtu", 1480) if d["wanType"].lower() == "pppoe" else "1480",
+                    w.get("mtu", 1480) if configured == "PPPoE" else "1480",
                 )
                 values["service"] = self.ui.field(
                     box, "Service name", d.get("service", "")
@@ -2428,24 +2479,62 @@ class App(tk.Tk):
                     "Yes" if str(w.get("special")) == "1" else "No",
                     ["Yes", "No"],
                 )
-            self.ui.label(
-                box,
-                "Static IPv4 requires primary DNS. Leave both blank for ISP DNS on DHCP or PPPoE.",
-                10,
-                GRAY,
-                wraplength=520,
-            )
-            dns = list(d.get("dns") or []) + ["", ""]
-            values["dns1"] = self.ui.field(box, "Primary DNS", dns[0])
-            values["dns2"] = self.ui.field(box, "Secondary DNS", dns[1])
+            addresses = d.get("dns")
+            if not isinstance(addresses, list):
+                addresses = []
+            dns = addresses + ["", ""]
+            if mode.get() == "DHCP":
+                manual = str(d.get("peerdns")) == "0" or (
+                    d.get("peerdns") is None and bool(addresses)
+                )
+                dns_mode = self.ui.field(
+                    box,
+                    "DNS configuration",
+                    "Manual" if manual else "Automatic",
+                    ["Automatic", "Manual"],
+                )
+                values["dns_mode"] = dns_mode
+                dns_box = self.ui.panel(box)
+
+                def switch_dns(*_):
+                    self.ui.clear(dns_box)
+                    for key in ("dns1", "dns2"):
+                        values.pop(key, None)
+                    if dns_mode.get() == "Manual":
+                        values["dns1"] = self.ui.field(dns_box, "Primary DNS", dns[0])
+                        values["dns2"] = self.ui.field(dns_box, "Secondary DNS", dns[1])
+                    else:
+                        self.ui.label(
+                            dns_box,
+                            "Use the DNS servers supplied by the DHCP server.",
+                            10,
+                            GRAY,
+                        )
+
+                dns_mode.trace_add("write", switch_dns)
+                switch_dns()
+            elif mode.get() in ("PPPoE", "Static IPv4"):
+                self.ui.label(
+                    box,
+                    "Static IPv4 requires primary DNS. Leave both blank for ISP DNS on PPPoE.",
+                    10,
+                    GRAY,
+                    wraplength=520,
+                )
+                values["dns1"] = self.ui.field(box, "Primary DNS", dns[0])
+                values["dns2"] = self.ui.field(box, "Secondary DNS", dns[1])
 
         mode.trace_add("write", render)
         render()
 
         def change():
+            require(mode.get() in adv.MODES, "Choose a connection type first.")
+            inputs = {"dns1": "", "dns2": "", **{k: v.get() for k, v in values.items()}}
+            if inputs.get("dns_mode") == "Manual":
+                require(inputs["dns1"], "Enter primary DNS or select Automatic.")
             p = adv.wan_payload(
                 mode.get(),
-                {k: v.get() for k, v in values.items()},
+                inputs,
                 self.data[DHCP]["info"]["lanIp"][0],
             )
             if secondary:
@@ -2454,11 +2543,11 @@ class App(tk.Tk):
                 (
                     "Replace WAN2 configuration with "
                     if secondary
-                    else "Replace WAN configuration with "
+                    else "Replace WAN1 configuration with "
                 )
                 + mode.get()
                 + " and "
-                + (p["dns1"] or "ISP DNS")
+                + (", ".join(filter(None, (p["dns1"], p["dns2"]))) or "ISP DNS")
                 + ".",
                 path,
                 NET + "set_wan",
@@ -2467,6 +2556,8 @@ class App(tk.Tk):
             )
 
         self.submit(f, "Save IPv4", change)
+        if not configured:
+            return
         self.mac_options(secondary, w)
         speed_key = mg.SPEED2 if secondary else adv.SPEED
         if speed_key in self.data:
@@ -2491,7 +2582,7 @@ class App(tk.Tk):
                 )
 
             self.submit(f, "Save link speed", link)
-        if d["wanType"].lower() == "pppoe":
+        if configured == "PPPoE":
             on = 1 - int(w["status"])
             self.ui.button(
                 self.ui.panel(f),
@@ -2525,6 +2616,8 @@ class App(tk.Tk):
                 ),
                 False,
             )
+        if adv.V6 not in self.data:
+            return
         x = self.data[adv.V6]["wan6_cfg"]
         f = self.card("IPv6 connection")
         self.ui.label(f, "Current mode    " + x["ipv6_mode"], 10, GRAY)
@@ -3551,7 +3644,17 @@ class App(tk.Tk):
                 10,
                 GRAY,
             )
-        if config.get("currwan"):
+        if enabled and str(config.get("mode")) in ("1", "2"):
+            self.ui.label(
+                f,
+                failover_status(config),
+                11,
+                BLUE,
+                True,
+                wraplength=480,
+                justify="left",
+            )
+        elif config.get("currwan"):
             self.ui.label(
                 f,
                 "Current uplink    "
@@ -3565,6 +3668,32 @@ class App(tk.Tk):
         current = next(
             (str(x["port"]) for x in d.get("port_map", []) if x["name"] == "WAN2"), ""
         )
+        if enabled and str(config.get("mode")) == "0":
+            quick = self.ui.panel(f)
+            self.ui.label(quick, "Turn off load balancing", 12, INK, True)
+            self.ui.label(
+                quick,
+                "Choose the preferred link. The other link stays available as backup. Current port assignments are kept.",
+                10,
+                GRAY,
+                wraplength=470,
+                justify="left",
+            )
+
+            def prefer(index):
+                name = inverse(mg.MODES, index)
+                plan = mg.dual(d, ports, True, name, current, "", "")
+                self.apply(
+                    "Turn off load balancing. " + name,
+                    mg.MULTI,
+                    mg.SET_PS,
+                    plan,
+                    lambda reply: mg.dual_matches(reply, plan),
+                )
+
+            row = self.ui.panel(quick)
+            self.ui.button(row, "Prefer WAN1", lambda: prefer(1))
+            self.ui.button(row, "Prefer WAN2", lambda: prefer(2), False)
         secondary = self.ui.field(f, "WAN2 Ethernet port", current, available or [""])
         mode = self.ui.field(
             f,

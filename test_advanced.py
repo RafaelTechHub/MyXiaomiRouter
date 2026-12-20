@@ -310,9 +310,14 @@ class Desktop(unittest.TestCase):
             )
             if title == "WAN settings":
                 for w in controls:
-                    if isinstance(w, app.ttk.Combobox) and w.get() in (
-                        "DHCP",
-                        "Native",
+                    if (
+                        isinstance(w, app.ttk.Combobox)
+                        and w.winfo_exists()
+                        and w.get()
+                        in (
+                            "DHCP",
+                            "Native",
+                        )
                     ):
                         for value in w.cget("values"):
                             w.set(value)

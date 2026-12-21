@@ -1,0 +1,39 @@
+name: Publish Raspberry Pi image
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  publish:
+    if: github.repository == 'RafaelTechHub/MyXiaomiRouter' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/rafaeltechhub/myxiaomirouter
+      VERSION: v1.0.5
+      ARCHIVE_SHA256: cd75da0d65b7fbc0cbe6a21629ce364523cf91a55e498a2ec76b41e6c81181af
+    steps:
+      - name: Verify and load the released ARM64 image
+        run: |
+          set -euo pipefail
+          file=MyXiaomiRouter-linux-arm64.tar.gz
+          curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/$VERSION/$file" -o "$file"
+          echo "$ARCHIVE_SHA256  $file" | sha256sum -c -
+          docker load --input "$file"
+          source=localhost/myxiaomirouter:arm64
+          test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$source")" = linux/arm64
+          docker tag "$source" "$IMAGE:$VERSION"
+          docker tag "$source" "$IMAGE:latest"
+      - name: Push version and latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          docker push "$IMAGE:$VERSION"
+          docker push "$IMAGE:latest"

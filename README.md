@@ -8,14 +8,61 @@ Download [MyXiaomiRouter.exe](https://github.com/RafaelTechHub/MyXiaomiRouter/re
 
 ### Download for Raspberry Pi OS (64-bit)
 
-Choose one deployment per Pi. Both run the dashboard without a Windows PC.
+Choose one deployment per Pi. All options run the dashboard without a Windows PC.
+
+- **Direct registry pull** — [pull the public ARM64 image from GHCR](#pull-from-github-container-registry) with Docker. No GitHub login is required.
 
 - **Docker or Podman** — download the [complete ARM64 bundle](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/latest/download/MyXiaomiRouter-Pi-Docker-bundle.tar) for the image, checksum, Compose file, Podman Quadlet and instructions. If you already have a deployment configuration, the [standalone Docker image](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/latest/download/MyXiaomiRouter-linux-arm64.tar.gz) is also available.
 - **Native service** — download [MyXiaomiRouter-Pi.tar.gz](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/latest/download/MyXiaomiRouter-Pi.tar.gz) and follow the [Pi installation guide](PI.md). The installer needs internet access and enables the systemd service at boot.
 
 ## Docker installation and automatic startup
 
-Use 64-bit Raspberry Pi OS with Docker Engine and the Docker Compose plugin installed. Reserve a LAN IPv4 address for the Pi. The dashboard uses host networking on TCP 8443. Keep this port on your trusted LAN and do not forward it to the internet. If switching from the native service, stop and disable that service first to prevent a port conflict at boot.
+Use 64-bit Raspberry Pi OS with Docker Engine installed. The Compose options also require the Docker Compose plugin. Reserve a LAN IPv4 address for the Pi. The dashboard uses host networking on TCP 8443. Keep this port on your trusted LAN and do not forward it to the internet. If switching from the native service, stop and disable that service first to prevent a port conflict at boot.
+
+### Pull from GitHub Container Registry
+
+For a new installation, use the commands below on a 64-bit Pi with Docker Engine. This method works without Compose. Replace `192.168.31.50` with the **Pi’s LAN IPv4 address** from `hostname -I`. If you already use Compose, follow the [Compose instructions](#docker-compose-from-ghcr) instead of starting a second container.
+
+```sh
+sudo systemctl enable --now docker
+sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.5
+sudo docker run -d --name myxiaomi --network host --restart unless-stopped \
+  --stop-timeout 90 --cap-drop ALL --security-opt no-new-privileges:true \
+  -e LAN_ADDRESS=192.168.31.50 \
+  -v myxiaomi-data:/var/lib/myxiaomi \
+  --tmpfs /run/myxiaomi:mode=0700,uid=10001,gid=10001 \
+  ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.5
+sudo docker ps --filter name=myxiaomi
+sudo docker exec -it myxiaomi python pi_server.py pair
+```
+
+Open the ordinary pairing QR and compare the browser certificate fingerprint with the terminal. Stop if you cannot verify it. For a single-use administrator QR, run this in a private terminal and scan within 90 seconds.
+
+```sh
+sudo docker exec -it myxiaomi python pi_server.py login
+```
+
+Docker starts the container at boot unless you manually stop it with `sudo docker stop myxiaomi`. Resume with `sudo docker start myxiaomi`. Restarting rotates the certificate and pairing code. The named volume preserves router profiles.
+
+The version tag above pins the release. To follow the newest published image, use `ghcr.io/rafaeltechhub/myxiaomirouter:latest` in both commands. Pulling alone leaves the running container unchanged. To update a standalone installation, pull the desired tag first, stop and remove the old container with `sudo docker stop myxiaomi` and `sudo docker rm myxiaomi`, then repeat the run command with the same volume and address.
+
+### Docker Compose from GHCR
+
+Use the current [compose.yaml](compose.yaml) from this repository. In a new directory, set the Pi address and image as follows. Existing installations should keep their original Compose project directory and volume. Update the Compose file and edit the two values in the existing `.env` instead of replacing it.
+
+```sh
+sudo systemctl enable --now docker
+curl -fsSLO https://raw.githubusercontent.com/RafaelTechHub/MyXiaomiRouter/main/compose.yaml
+printf 'LAN_ADDRESS=192.168.31.50\nMYXIAOMI_IMAGE=ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.5\n' > .env
+sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.5
+sudo docker compose up -d
+sudo docker compose ps
+sudo docker compose exec myxiaomi python pi_server.py pair
+```
+
+The Compose file requires a locally available image. For updates, pull the desired tag, update `MYXIAOMI_IMAGE` if the tag changed, then repeat `sudo docker compose up -d`.
+
+### Offline Docker Compose bundle
 
 1. Copy the bundle to the Pi. From the download directory, extract it and verify the image before loading it.
 

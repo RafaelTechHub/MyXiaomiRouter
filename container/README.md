@@ -4,6 +4,8 @@ Choose **Docker Compose** or **Podman Quadlet**. Run only one dashboard per addr
 
 ## Docker Compose
 
+For a direct installation from GitHub Container Registry, see the [public image commands](https://github.com/RafaelTechHub/MyXiaomiRouter#pull-from-github-container-registry). The steps below use the offline bundle.
+
 Copy the bundle to the Pi and extract it. In that directory, with Docker Engine and Compose installed, replace the example address with the **Pi's** address from `hostname -I`.
 
 ```sh

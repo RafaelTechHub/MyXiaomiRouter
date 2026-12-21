@@ -1,6 +1,6 @@
 services:
   myxiaomi:
-    image: localhost/myxiaomirouter:arm64
+    image: "${MYXIAOMI_IMAGE:-localhost/myxiaomirouter:arm64}"
     pull_policy: never
     network_mode: host
     environment:

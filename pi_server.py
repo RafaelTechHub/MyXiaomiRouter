@@ -44,7 +44,14 @@ def run(host, state):
                 conn.settimeout(5)
                 try:
                     with conn.makefile("rb") as stream:
-                        ip, pw = json.loads(stream.readline(4096))
+                        payload = json.loads(stream.readline(4096))
+                    if payload == "prepare-update":
+                        conn.sendall(
+                            b"ready" if server.wsgi_app.prepare_update() else b"busy"
+                        )
+                        continue
+                    ip, pw = payload
+                    del payload
                     try:
                         link = server.wsgi_app.issue_login(ip, pw)
                     finally:
@@ -63,13 +70,64 @@ def run(host, state):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["serve", "pair", "login", "health"])
+    parser.add_argument(
+        "action",
+        choices=[
+            "serve",
+            "pair",
+            "login",
+            "health",
+            "prepare-update",
+            "profiles",
+            "save-profile",
+            "remove-profile",
+        ],
+    )
     parser.add_argument(
         "--address", type=router.address, default=os.environ.get("LAN_ADDRESS")
     )
     parser.add_argument("--router", type=router.address, default="192.168.31.1")
+    parser.add_argument("--name")
+    parser.add_argument("--https-fingerprint")
     args = parser.parse_args()
+    if args.action in ("profiles", "save-profile", "remove-profile"):
+        import profiles
+
+        if args.action == "remove-profile":
+            if (
+                not args.name
+                or profiles.read().get(args.router, {}).get("name") != args.name
+            ):
+                parser.error(
+                    "Specify the saved profile name and router address to remove it."
+                )
+            profiles.update(args.router, None)
+        elif args.action == "save-profile":
+            item = profiles.profile(
+                args.name,
+                bool(args.https_fingerprint) or router.pin_path(args.router).exists(),
+            )
+            if args.https_fingerprint:
+                pem = router.certificate(args.router)
+                if router.fingerprint(pem) != args.https_fingerprint.lower().replace(
+                    ":", ""
+                ):
+                    parser.error(
+                        "Verify the router certificate fingerprint independently before saving."
+                    )
+                router.trust(args.router, pem)
+            profiles.update(args.router, item)
+        for ip, (name, secure) in lan.routers().items():
+            print(ip, "HTTPS" if secure else "HTTP", name)
+        return
     state = Path(os.environ.get("RUNTIME_DIRECTORY", "/run/myxiaomi")) / "pair.json"
+    if args.action == "prepare-update":
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
+            conn.settimeout(10)
+            conn.connect(str(state.with_suffix(".sock")))
+            conn.sendall(b'"prepare-update"\n')
+            print(conn.recv(16).decode())
+        return
     if args.action == "health":
         import ssl
         import hashlib

@@ -1,0 +1,14 @@
+[Unit]
+Description=Check for a new MyXiaomiRouter dashboard image
+After=docker.service network-online.target
+ConditionPathExists=/run/docker.sock
+
+[Service]
+Type=oneshot
+WorkingDirectory=/etc/myxiaomi-update
+EnvironmentFile=/etc/myxiaomi-update/target
+ExecStart=/usr/bin/python3 /etc/myxiaomi-update/update.py $CONTAINER $PROJECT_ARGS
+StateDirectory=myxiaomi-update
+StateDirectoryMode=0700
+UMask=0077
+TimeoutStartSec=20min

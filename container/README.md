@@ -2,7 +2,57 @@
 
 Choose **Docker Compose** or **Podman Quadlet**. Run only one dashboard per address. If the native Pi service is already running, stop it before switching. Use a reserved LAN IPv4 address and keep TCP 8443 on the trusted LAN. Host networking lets the dashboard check the Pi's route to the router. Do not forward the port to the internet.
 
-## Docker Compose
+## Raspberry Pi automatic image updates
+
+On 64-bit Raspberry Pi OS with Docker Engine and Python 3 installed, use the Docker bundle. For a **new installation**, run these commands on the Pi from the download directory. Substitute the Pi's reserved LAN IPv4 address for the example. Use a trusted LAN and keep TCP 8443 off the public internet.
+
+```sh
+mkdir myxiaomi
+tar -xf MyXiaomiRouter-Pi-Docker-bundle.tar -C myxiaomi
+cd myxiaomi
+hostname -I
+sudo sh setup-pi.sh 192.168.31.50
+sudo docker exec -it myxiaomi python pi_server.py pair
+```
+
+The installer checks the image against the bundled checksum, starts Docker at boot, starts the dashboard and enables the update timer after HTTPS is healthy. Verify the certificate fingerprint before pairing. For single-use QR administrator login, run `sudo docker exec -it myxiaomi python pi_server.py login` in a private terminal.
+
+**Already using Docker?** Extract the current bundle in a new directory. Keep your existing container and volume. Run only the update installer below with the container name from `sudo docker ps`. For Compose, set `MYXIAOMI_IMAGE=ghcr.io/rafaeltechhub/myxiaomirouter:latest` in your original project’s .env and use the current compose.yaml there too, so manual restarts use the same image. The installer supports the standard host-network Docker and Compose layouts, one installation per Pi. Customized deployments, Podman Quadlet and native systemd installations need their own update process.
+
+```sh
+sudo docker ps --format '{{.Names}}'
+sudo sh container/install-updates.sh myxiaomi
+```
+
+### How updates work
+
+- The host checks the public ARM64 `latest` tag every night between 04:00 and 04:15 local time. It skips stopped containers and unchanged images. New stable GitHub releases publish the verified ARM64 archive to GHCR. A registry outage leaves the running version in place.
+- From v1.0.6, the dashboard defers updates while a browser session, pairing request or login QR is active. Sign out when finished. The first upgrade from v1.0.5 lacks this check. Stop any active tests and restore the adaptive balancing baseline before that upgrade.
+- Router settings stay on the router. The host keeps the same LAN address and named volume for profiles and certificate pins. It copies the volume contents into a private directory under `/var/lib/myxiaomi-update/` before replacement. If the HTTPS check fails, it attempts to restart the previous image on the same volume. Backups are kept for manual recovery. Review their disk usage periodically. Never use `docker compose down -v` to update.
+- Restarting briefly disconnects the dashboard and rotates the browser certificate and pairing code. Verify the new fingerprint and pair again. In-memory sessions and ongoing browser tasks do not transfer.
+
+```sh
+sudo systemctl list-timers myxiaomi-update.timer
+sudo journalctl -u myxiaomi-update.service -n 40 --no-pager
+# Run a check and apply any eligible update now
+sudo systemctl start myxiaomi-update.service
+# Optional: disable scheduled updates without stopping the dashboard
+sudo systemctl disable --now myxiaomi-update.timer
+```
+
+### Router profiles on the Pi
+
+The Windows LAN launcher and Pi use the same browser screens. Menus depend on router capabilities. Host credentials and profiles are separate. The Pi does not access Windows Credential Manager. For the native Pi service use `sudo /opt/myxiaomi/venv/bin/python /opt/myxiaomi/pi_server.py` in place of the Docker command prefix.
+
+```sh
+sudo docker exec myxiaomi python pi_server.py profiles
+sudo docker exec myxiaomi python pi_server.py save-profile --router 192.168.31.1 --name Home
+sudo docker exec -it myxiaomi python pi_server.py login --router 192.168.31.1
+```
+
+New profiles use HTTP unless you provide `--https-fingerprint` with an independently verified router certificate SHA-256 fingerprint. To remove a profile, use `remove-profile` with the matching address and name. Removing a profile retains its certificate pin. The default router address stays available.
+
+## Docker Compose without scheduled updates
 
 For a direct installation from GitHub Container Registry, see the [public image commands](https://github.com/RafaelTechHub/MyXiaomiRouter#pull-from-github-container-registry). The steps below use the offline bundle.
 

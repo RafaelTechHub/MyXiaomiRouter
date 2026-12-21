@@ -15,6 +15,56 @@ Choose one deployment per Pi. All options run the dashboard without a Windows PC
 - **Docker or Podman** — download the [complete ARM64 bundle](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/latest/download/MyXiaomiRouter-Pi-Docker-bundle.tar) for the image, checksum, Compose file, Podman Quadlet and instructions. If you already have a deployment configuration, the [standalone Docker image](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/latest/download/MyXiaomiRouter-linux-arm64.tar.gz) is also available.
 - **Native service** — download [MyXiaomiRouter-Pi.tar.gz](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/latest/download/MyXiaomiRouter-Pi.tar.gz) and follow the [Pi installation guide](PI.md). The installer needs internet access and enables the systemd service at boot.
 
+## Raspberry Pi automatic image updates
+
+On 64-bit Raspberry Pi OS with Docker Engine and Python 3 installed, [download the Docker bundle](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/latest/download/MyXiaomiRouter-Pi-Docker-bundle.tar). For a **new installation**, run these commands on the Pi from the download directory. Substitute the Pi's reserved LAN IPv4 address for the example. Use a trusted LAN and keep TCP 8443 off the public internet.
+
+```sh
+mkdir myxiaomi
+tar -xf MyXiaomiRouter-Pi-Docker-bundle.tar -C myxiaomi
+cd myxiaomi
+hostname -I
+sudo sh setup-pi.sh 192.168.31.50
+sudo docker exec -it myxiaomi python pi_server.py pair
+```
+
+The installer verifies the bundled image, starts Docker at boot, starts the dashboard and enables the update timer after HTTPS is healthy. Verify the certificate fingerprint before pairing. For single-use QR administrator login, run `sudo docker exec -it myxiaomi python pi_server.py login` in a private terminal.
+
+**Already using Docker?** Extract the current bundle in a new directory. Keep your existing container and volume. Run only the update installer below with the container name from `sudo docker ps`. For Compose, set `MYXIAOMI_IMAGE=ghcr.io/rafaeltechhub/myxiaomirouter:latest` in your original project’s .env and use the current compose.yaml there too, so manual restarts use the same image. The installer supports the standard host-network Docker and Compose layouts, one installation per Pi. Customized deployments, Podman Quadlet and native systemd installations need their own update process.
+
+```sh
+sudo docker ps --format '{{.Names}}'
+sudo sh container/install-updates.sh myxiaomi
+```
+
+### How updates work
+
+- The host checks the public ARM64 `latest` tag every night between 04:00 and 04:15 local time. It skips stopped containers and unchanged images. New stable GitHub releases publish the verified ARM64 archive to GHCR. A registry outage leaves the running version in place.
+- From v1.0.6, the dashboard defers updates while a browser session, pairing request or login QR is active. Sign out when finished. The first upgrade from v1.0.5 lacks this check. Stop any active tests and restore the adaptive balancing baseline before that upgrade.
+- Router settings stay on the router. The host keeps the same LAN address and named volume for profiles and certificate pins. It copies the volume contents into a private directory under `/var/lib/myxiaomi-update/` before replacement. If the HTTPS check fails, it attempts to restart the previous image on the same volume. Backups are kept for manual recovery. Review their disk usage periodically. Never use `docker compose down -v` to update.
+- Restarting briefly disconnects the dashboard and rotates the browser certificate and pairing code. Verify the new fingerprint and pair again. In-memory sessions and ongoing browser tasks do not transfer.
+
+```sh
+sudo systemctl list-timers myxiaomi-update.timer
+sudo journalctl -u myxiaomi-update.service -n 40 --no-pager
+# Run a check and apply any eligible update now
+sudo systemctl start myxiaomi-update.service
+# Optional: disable scheduled updates without stopping the dashboard
+sudo systemctl disable --now myxiaomi-update.timer
+```
+
+### Router profiles on the Pi
+
+The Windows LAN launcher and Pi use the same browser screens. Menus depend on router capabilities. Host credentials and profiles are separate. The Pi does not access Windows Credential Manager. For the native Pi service use `sudo /opt/myxiaomi/venv/bin/python /opt/myxiaomi/pi_server.py` in place of the Docker command prefix.
+
+```sh
+sudo docker exec myxiaomi python pi_server.py profiles
+sudo docker exec myxiaomi python pi_server.py save-profile --router 192.168.31.1 --name Home
+sudo docker exec -it myxiaomi python pi_server.py login --router 192.168.31.1
+```
+
+New profiles use HTTP unless you provide `--https-fingerprint` with an independently verified router certificate SHA-256 fingerprint. To remove a profile, use `remove-profile` with the matching address and name. Removing a profile retains its certificate pin. The default router address stays available.
+
 ## Docker installation and automatic startup
 
 Use 64-bit Raspberry Pi OS with Docker Engine installed. The Compose options also require the Docker Compose plugin. Reserve a LAN IPv4 address for the Pi. The dashboard uses host networking on TCP 8443. Keep this port on your trusted LAN and do not forward it to the internet. If switching from the native service, stop and disable that service first to prevent a port conflict at boot.
@@ -25,13 +75,13 @@ For a new installation, use the commands below on a 64-bit Pi with Docker Engine
 
 ```sh
 sudo systemctl enable --now docker
-sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.5
+sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.6
 sudo docker run -d --name myxiaomi --network host --restart unless-stopped \
   --stop-timeout 90 --cap-drop ALL --security-opt no-new-privileges:true \
   -e LAN_ADDRESS=192.168.31.50 \
   -v myxiaomi-data:/var/lib/myxiaomi \
   --tmpfs /run/myxiaomi:mode=0700,uid=10001,gid=10001 \
-  ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.5
+  ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.6
 sudo docker ps --filter name=myxiaomi
 sudo docker exec -it myxiaomi python pi_server.py pair
 ```
@@ -53,8 +103,8 @@ Use the current [compose.yaml](compose.yaml) from this repository. In a new dire
 ```sh
 sudo systemctl enable --now docker
 curl -fsSLO https://raw.githubusercontent.com/RafaelTechHub/MyXiaomiRouter/main/compose.yaml
-printf 'LAN_ADDRESS=192.168.31.50\nMYXIAOMI_IMAGE=ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.5\n' > .env
-sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.5
+printf 'LAN_ADDRESS=192.168.31.50\nMYXIAOMI_IMAGE=ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.6\n' > .env
+sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.6
 sudo docker compose up -d
 sudo docker compose ps
 sudo docker compose exec myxiaomi python pi_server.py pair

@@ -4350,7 +4350,7 @@ class App(tk.Tk):
                 return
 
             def done(_):
-                if action == "Factory reset":
+                if action == "Factory reset" and sys.platform == "win32":
                     vault(self.last, "")
                 self.login()
 

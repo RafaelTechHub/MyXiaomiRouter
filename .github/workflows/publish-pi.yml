@@ -1,12 +1,18 @@
 name: Publish Raspberry Pi image
 on:
   workflow_dispatch:
+  release:
+    types: [published]
+
+concurrency:
+  group: publish-stable-arm64
+  cancel-in-progress: false
 
 permissions: {}
 
 jobs:
   publish:
-    if: github.repository == 'RafaelTechHub/MyXiaomiRouter' && github.ref == 'refs/heads/main'
+    if: github.repository == 'RafaelTechHub/MyXiaomiRouter' && (github.ref == 'refs/heads/main' || (github.event_name == 'release' && !github.event.release.prerelease))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -14,21 +20,33 @@ jobs:
       packages: write
     env:
       IMAGE: ghcr.io/rafaeltechhub/myxiaomirouter
-      VERSION: v1.0.5
-      ARCHIVE_SHA256: cd75da0d65b7fbc0cbe6a21629ce364523cf91a55e498a2ec76b41e6c81181af
     steps:
-      - name: Verify and load the released ARM64 image
+      - name: Verify the latest stable release archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
           set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" > release.json
+          VERSION=$(jq -er '.tag_name' release.json)
+          [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ -n "$RELEASE_TAG" && "$RELEASE_TAG" != "$VERSION" ]]; then
+            echo "This release is not the latest stable version."
+            exit 0
+          fi
           file=MyXiaomiRouter-linux-arm64.tar.gz
+          digest=$(jq -er --arg file "$file" '.assets[] | select(.name == $file) | .digest' release.json)
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
           curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/$VERSION/$file" -o "$file"
-          echo "$ARCHIVE_SHA256  $file" | sha256sum -c -
+          echo "${digest#sha256:}  $file" | sha256sum -c -
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           docker load --input "$file"
           source=localhost/myxiaomirouter:arm64
           test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$source")" = linux/arm64
           docker tag "$source" "$IMAGE:$VERSION"
           docker tag "$source" "$IMAGE:latest"
       - name: Push version and latest
+        if: env.VERSION != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

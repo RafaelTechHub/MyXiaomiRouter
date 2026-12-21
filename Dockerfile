@@ -10,6 +10,7 @@ COPY --chown=10001:10001 container/empty/ /run/myxiaomi/
 COPY adaptive.py advanced.py app.py charts.py dns_benchmark.py failover.py lan.py management.py network_setup.py pi_server.py profiles.py router.py settings.py web_controls.py web_screens.py ./
 COPY templates/*.html ./templates/
 USER 10001:10001
+LABEL org.myxiaomirouter.drain="1" org.opencontainers.image.source="https://github.com/RafaelTechHub/MyXiaomiRouter"
 EXPOSE 8443
 HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 CMD ["python", "pi_server.py", "health"]
 ENTRYPOINT ["python", "pi_server.py"]

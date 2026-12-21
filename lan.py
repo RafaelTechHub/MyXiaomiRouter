@@ -229,6 +229,9 @@ def create_app(host, code):
             client.session.close()
             raise
         with lock:
+            if time.monotonic() < draining_until:
+                client.session.close()
+                raise RuntimeError("Dashboard update in progress")
             revoke()
             secret = secrets.token_urlsafe(32)
             ticket = (secret, time.monotonic() + 90, client)
@@ -307,6 +310,18 @@ def create_app(host, code):
                     discard(key)
 
     app.expire = expire
+    draining_until = 0.0
+
+    def prepare_update():
+        nonlocal draining_until
+        with lock:
+            expire()
+            if sessions or pending or ticket or issues:
+                return False
+            draining_until = time.monotonic() + 180
+            return True
+
+    app.prepare_update = prepare_update
 
     @app.after_request
     def secure(response):
@@ -406,6 +421,8 @@ def create_app(host, code):
         with lock:
             expire()
             entry = sessions.get(key)
+            if post and time.monotonic() < draining_until:
+                return "Dashboard update in progress. Try again shortly.", 503
             action = request.form.get("action") if post else None
             if action in ("pair", "connect") and (
                 entry or (key in pending and action == "pair")

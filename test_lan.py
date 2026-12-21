@@ -115,6 +115,21 @@ class Browser(unittest.TestCase):
             data={"ticket": link.split("#")[1]},
         )
 
+    def test_update_defers_active_or_pending_login(self):
+        self.app.issue_login(IP, "dummy")
+        self.assertFalse(self.app.prepare_update())
+        self.app.cancel_login()
+        self.post("pair", code="sample")
+        self.assertFalse(self.app.prepare_update())
+        self.post("connect", host=IP, password="dummy")
+        self.assertFalse(self.app.prepare_update())
+
+    def test_update_reservation_expires(self):
+        self.assertTrue(self.app.prepare_update())
+        self.assertEqual(self.post("pair", code="sample").status_code, 503)
+        with patch("lan.time.monotonic", return_value=lan.time.monotonic() + 181):
+            self.assertEqual(self.post("pair", code="sample").status_code, 303)
+
     def test_login_qr(self):
         link = self.app.issue_login(IP, "dummy")
         self.assertTrue(link.startswith(URL + "/signin#"))

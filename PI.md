@@ -1,0 +1,23 @@
+## Raspberry Pi OS (64-bit)
+
+Use a Pi on a trusted LAN with a reserved private IPv4 address. The Pi serves the dashboard without a Windows PC or graphical session. Installation needs internet access for packages. Extract the Pi archive into a new directory and replace the example address with the Pi's address.
+
+~~~sh
+mkdir myxiaomi-pi
+tar -xzf MyXiaomiRouter-Pi.tar.gz -C myxiaomi-pi
+cd myxiaomi-pi
+hostname -I
+sudo sh install-pi.sh 192.168.31.50
+sudo systemctl status myxiaomi --no-pager
+sudo /opt/myxiaomi/venv/bin/python /opt/myxiaomi/pi_server.py pair
+~~~
+
+For direct admin sign-in, run the following from a private terminal. Enter the router password at the prompt. The default profile uses HTTP to 192.168.31.1. The phone connects to the Pi using HTTPS.
+
+~~~sh
+sudo /opt/myxiaomi/venv/bin/python /opt/myxiaomi/pi_server.py login
+~~~
+
+Verify the browser's certificate SHA-256 against the host before proceeding. Keep login QR codes private, including terminal scrollback. The first scan grants admin access for a session with a 15-minute idle timeout. Each login QR expires after 90 seconds or one use. A new login QR replaces the previous unused one.
+
+The service starts on boot and listens on the chosen IP on TCP 8443. Keep this port LAN-only. To change the address edit /etc/myxiaomi.conf and run `sudo systemctl restart myxiaomi`. Stop automatic sharing with `sudo systemctl disable --now myxiaomi`. Each restart changes the certificate and pairing code. Router profiles use /var/lib/myxiaomi/MyXiaomiRouter/routers.json with the Windows profile format. Linux route checks require iproute2. Adaptive measurements need permission for the service user to run ping. Pi support has been tested with Linux containers and a simulated router. Physical ARM hardware and boot startup remain unverified.

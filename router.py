@@ -1,7 +1,10 @@
 import hashlib, ipaddress, re, secrets, time
 import requests
-import win32cred
-import win32timezone  # noqa: F401 - CredRead dynamically imports this to decode LastWritten.
+import sys
+
+if sys.platform == "win32":
+    import win32cred
+    import win32timezone  # noqa: F401 - CredRead dynamically imports this to decode LastWritten.
 import ssl, os
 from pathlib import Path
 
@@ -21,6 +24,8 @@ def vault(host, password=None):
 
 
 def _credential(key, password=None):
+    if sys.platform != "win32":
+        raise RuntimeError("Credential Manager requires Windows.")
     try:
         if password is None:
             blob = win32cred.CredRead(key, 1)["CredentialBlob"]
@@ -77,7 +82,7 @@ def credential_self_test():
 
 def pin_path(host):
     return (
-        Path(os.environ["LOCALAPPDATA"])
+        Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".local" / "share")
         / "MyXiaomiRouter"
         / (address(host) + ".sha256")
     )

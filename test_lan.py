@@ -1,4 +1,5 @@
 import re
+import sys
 import unittest
 from unittest.mock import Mock, patch
 
@@ -8,6 +9,66 @@ import settings as s
 HOST = "192.168.31.50"
 IP = "192.168.31.1"
 URL = "https://" + HOST + ":8443"
+
+
+class LauncherTests(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "win32", "Windows launcher")
+    def test_copy_pairing_code(self):
+        import tkinter as tk
+        from tkinter import ttk
+
+        server = Mock(bind_addr=(HOST, 8443))
+        server.wsgi_app.shutdown.return_value = []
+
+        def check(root):
+            root.withdraw()
+            self.addCleanup(root.destroy)
+
+            def buttons(widget):
+                for child in widget.winfo_children():
+                    if isinstance(child, ttk.Button):
+                        yield child
+                    yield from buttons(child)
+
+            controls = {b.cget("text"): b for b in buttons(root)}
+            copy = controls["Copy pairing code"]
+            toggle = controls["Start HTTPS sharing"]
+            with (
+                patch.object(root, "clipboard_clear") as clear,
+                patch.object(root, "clipboard_append") as append,
+            ):
+                copy.invoke()
+                append.assert_not_called()
+                toggle.invoke()
+                copy.invoke()
+                clear.assert_called_once()
+                append.assert_called_once_with("test-code")
+                self.assertEqual(copy.cget("text"), "Copied!")
+                toggle.invoke()
+                self.assertFalse(copy.master.master.winfo_manager())
+
+        with (
+            patch.object(tk.Tk, "mainloop", check),
+            patch.object(lan, "lan_addresses", return_value=[HOST]),
+            patch.object(
+                lan, "start_service", return_value=(server, "test-code", "00" * 32)
+            ),
+        ):
+            lan.main()
+
+    def test_qr_only_encodes_selected_url(self):
+        with patch.object(lan.segno, "make_qr", wraps=lan.segno.make_qr) as make:
+            url, data = lan.pairing_qr(HOST)
+            self.assertEqual(url, URL)
+            make.assert_called_once_with(URL, error="m")
+            self.assertTrue(data.startswith("iVBOR"))
+            self.assertNotEqual(data, lan.pairing_qr(IP)[1])
+        with self.assertRaises(ValueError):
+            lan.pairing_qr(HOST + "/?code=example")
+
+    def test_windowed_server_survives_certificate_rejection(self):
+        with patch("sys.stderr", None):
+            lan.self_test()
 
 
 class Browser(unittest.TestCase):
@@ -45,6 +106,52 @@ class Browser(unittest.TestCase):
         self.assertEqual(response.status_code, 303)
         self.assertIn("HttpOnly", response.headers["Set-Cookie"])
         return re.search('name="csrf" value="([^"]+)"', self.get())[1]
+
+    def redeem(self, link):
+        return self.c.post(
+            "/signin",
+            base_url=URL,
+            headers={"Origin": URL},
+            data={"ticket": link.split("#")[1]},
+        )
+
+    def test_login_qr(self):
+        link = self.app.issue_login(IP, "dummy")
+        self.assertTrue(link.startswith(URL + "/signin#"))
+        self.assertNotIn("dummy", link)
+        page = self.c.get("/signin", base_url=URL)
+        self.assertIn(b"history.replaceState", page.data)
+        self.assertEqual(self.redeem(link).status_code, 303)
+        self.assertIn('name="csrf"', self.get())
+        self.assertEqual(self.redeem(link).status_code, 403)
+
+    def test_login_qr_expiry(self):
+        link = self.app.issue_login(IP, "dummy")
+        with patch("lan.time.monotonic", return_value=lan.time.monotonic() + 91):
+            self.assertEqual(self.redeem(link).status_code, 403)
+        self.r.session.close.assert_called_once()
+
+    def test_login_qr_cancel(self):
+        link = self.app.issue_login(IP, "dummy")
+        self.app.cancel_login()
+        self.assertEqual(self.redeem(link).status_code, 403)
+
+    def test_form_origin_and_resubmission(self):
+        self.assertEqual(
+            self.c.get("/", base_url=URL).headers["Referrer-Policy"], "same-origin"
+        )
+        self.assertEqual(
+            self.c.post(
+                "/",
+                base_url=URL,
+                headers={"Origin": "null"},
+                data={"action": "pair", "code": "sample"},
+            ).status_code,
+            403,
+        )
+        for _ in range(2):
+            self.assertEqual(self.post("pair", code="sample").status_code, 303)
+        self.assertIn("Router administrator password", self.get())
 
     def test_pairing(self):
         self.assertNotIn(IP, self.get())

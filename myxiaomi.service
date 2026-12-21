@@ -1,0 +1,27 @@
+[Unit]
+Description=MyXiaomiRouter LAN dashboard
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+User=myxiaomi
+WorkingDirectory=/opt/myxiaomi
+Environment=LOCALAPPDATA=/var/lib/myxiaomi
+EnvironmentFile=/etc/myxiaomi.conf
+ExecStart=/opt/myxiaomi/venv/bin/python /opt/myxiaomi/pi_server.py serve --address $LAN_ADDRESS
+RuntimeDirectory=myxiaomi
+RuntimeDirectoryMode=0700
+StateDirectory=myxiaomi
+StateDirectoryMode=0700
+UMask=0077
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+TimeoutStopSec=90
+
+[Install]
+WantedBy=multi-user.target

@@ -4,6 +4,8 @@ import datetime as dt
 import ipaddress
 import secrets
 import socket
+import sys
+import segno
 import threading
 import time
 from pathlib import Path
@@ -187,6 +189,9 @@ def change(r, form, peer):
 
 def create_app(host, code):
     app = Flask(__name__, static_folder=None)
+    app.jinja_env.globals["machine"] = (
+        "Windows PC" if sys.platform == "win32" else "LAN server"
+    )
     app.config["MAX_CONTENT_LENGTH"] = 4096
     from flask import g, send_file
     from werkzeug.datastructures import MultiDict
@@ -200,6 +205,71 @@ def create_app(host, code):
     messages = {}
     lock = threading.RLock()
     authority = f"{host}:8443"
+
+    ticket = None
+
+    def revoke():
+        nonlocal ticket
+        with lock:
+            if ticket:
+                ticket[2].session.close()
+                ticket = None
+
+    def issue(ip, password):
+        nonlocal ticket
+        ip = router.address(ip)
+        book = routers()
+        if not password or ip not in book:
+            raise ValueError("Choose a configured router and enter its password.")
+        client = router.Router(ip, book[ip][1])
+        try:
+            client.login(password)
+            client.api(s.STATUS)
+        except Exception:
+            client.session.close()
+            raise
+        with lock:
+            revoke()
+            secret = secrets.token_urlsafe(32)
+            ticket = (secret, time.monotonic() + 90, client)
+            return f"https://{authority}/signin#{secret}"
+
+    app.issue_login = issue
+    app.cancel_login = revoke
+    app.login_available = lambda: ticket is not None and time.monotonic() < ticket[1]
+
+    @app.route("/signin", methods=["GET", "POST"])
+    def signin():
+        nonlocal ticket
+        if request.method == "GET":
+            return render_template("signin.html")
+        with lock:
+            expire()
+            if not ticket or not secrets.compare_digest(
+                request.form.get("ticket", "").encode(), ticket[0].encode()
+            ):
+                return (
+                    "Login QR expired or already used. Generate another on the host.",
+                    403,
+                )
+            if len(sessions) >= 12 or request.cookies.get(COOKIE) in sessions:
+                return (
+                    "Sign out of the current dashboard or close an active session first.",
+                    409,
+                )
+            client = ticket[2]
+            ticket = None
+            token = secrets.token_urlsafe(32)
+            sessions[token] = (
+                client,
+                time.monotonic() + 900,
+                secrets.token_urlsafe(24),
+            )
+            response = redirect("/", 303)
+            response.set_cookie(
+                COOKIE, token, secure=True, httponly=True, samesite="Strict"
+            )
+            return response
 
     def discard(key):
         messages.pop(key, None)
@@ -218,6 +288,7 @@ def create_app(host, code):
 
     def shutdown():
         with lock:
+            revoke()
             for key in list(sessions):
                 discard(key)
             return list(issues)
@@ -226,6 +297,8 @@ def create_app(host, code):
 
     def expire():
         with lock:
+            if ticket and not app.login_available():
+                revoke()
             for token, deadline in list(pending.items()):
                 if deadline <= time.monotonic():
                     pending.pop(token)
@@ -240,24 +313,40 @@ def create_app(host, code):
         response.headers.update(
             {
                 "Cache-Control": "no-store",
-                "Referrer-Policy": "no-referrer",
+                # Browser form POSTs need the same-origin Origin header.
+                "Referrer-Policy": "same-origin",
                 "Content-Security-Policy": f"default-src 'none'; script-src 'nonce-{getattr(g, 'nonce', 'none')}'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
                 "X-Content-Type-Options": "nosniff",
             }
         )
         return response
 
+    @app.errorhandler(403)
+    def denied(_):
+        return (
+            "MyXiaomiRouter declined this request. Open the exact HTTPS address displayed on the host in your regular browser on the same LAN. Allow cookies and pair again.",
+            403,
+        )
+
     @app.before_request
     def check_request():
         g.nonce = secrets.token_hex(16)
-        if (
-            request.host != authority
-            or not ipaddress.ip_address(request.remote_addr).is_private
-        ):
-            abort(403)
+        if request.host != authority:
+            return (
+                "MyXiaomiRouter • Wrong address. Use the exact IP and port shown on the LAN host.",
+                403,
+            )
+        if not ipaddress.ip_address(request.remote_addr).is_private:
+            return (
+                "MyXiaomiRouter • Local access only. Connect to the same LAN and open the link directly.",
+                403,
+            )
         post = request.method == "POST"
         if post and request.headers.get("Origin") != "https://" + authority:
-            abort(403)
+            return (
+                "MyXiaomiRouter • Browser origin mismatch. Open the HTTPS address directly in a regular browser and retry.",
+                403,
+            )
 
     @app.route("/settings", methods=["GET", "POST"])
     def settings_page():
@@ -318,6 +407,10 @@ def create_app(host, code):
             expire()
             entry = sessions.get(key)
             action = request.form.get("action") if post else None
+            if action in ("pair", "connect") and (
+                entry or (key in pending and action == "pair")
+            ):
+                return redirect("/", 303)
             if not entry:
                 if key not in pending:
                     if (
@@ -356,7 +449,7 @@ def create_app(host, code):
                     except (RuntimeError, ValueError, KeyError, OSError):
                         if r:
                             r.session.close()
-                        error = "Connection failed. Check your password and the router certificate in the Windows app."
+                        error = "Connection failed. Check your password and the router certificate on the LAN host."
                     else:
                         token = secrets.token_urlsafe(32)
                         pending.pop(key, None)
@@ -500,7 +593,7 @@ def check_page(server):
     try:
         conn.request("GET", "/", headers={"Host": host + ":8443"})
         response = conn.getresponse()
-        if response.status != 200 or b"Pair with Windows PC" not in response.read():
+        if response.status != 200 or b"Pair with " not in response.read():
             raise RuntimeError("Pairing page unavailable.")
     finally:
         conn.close()
@@ -515,6 +608,10 @@ def start_service(host, port=8443):
     for template in ("lan.html", "manage.html"):
         service.jinja_env.get_template(template)
     server = Server((host, port), service)
+    # Windowed PyInstaller builds have no stderr. A browser declining the
+    # certificate must not kill Cheroot's accept loop while logging the alert.
+    if sys.stderr is None:
+        server.error_log = lambda *args, **kwargs: None
     with TemporaryDirectory() as folder:
         server.ssl_adapter, fingerprint = tls(host, folder)
         server.check_context = ssl.create_default_context(
@@ -531,7 +628,14 @@ def start_service(host, port=8443):
     return server, code, fingerprint
 
 
-def main():
+def pairing_qr(host):
+    url = f"https://{router.address(host)}:8443"
+    return url, segno.make_qr(url, error="m").png_data_uri(scale=5, border=4).split(
+        ",", 1
+    )[1]
+
+
+def main(share=None):
     import tkinter as tk
     from tkinter import messagebox, ttk
 
@@ -585,13 +689,27 @@ def main():
         else:
             messagebox.showinfo(
                 "Local HTTPS verified",
-                "The pairing page works on this PC. Phone access also requires the same LAN and inbound TCP 8443 on the Private firewall profile.",
+                "The pairing page works on this PC. Phone access also requires the same LAN and inbound TCP 8443 on the active firewall profile.",
             )
 
     def copy_url():
         if url.get():
             root.clipboard_clear()
             root.clipboard_append(url.get())
+
+    def copy_pairing():
+        if not server or not pairing.cget("text"):
+            return
+        try:
+            root.clipboard_clear()
+            root.clipboard_append(pairing.cget("text"))
+        except tk.TclError:
+            messagebox.showerror("Clipboard busy", "Try copying the code again.")
+            return
+        copy_code.config(text="Copied!", state="disabled")
+        root.after(
+            1800, lambda: copy_code.config(text="Copy pairing code", state="normal")
+        )
 
     def stop():
         nonlocal server
@@ -600,6 +718,10 @@ def main():
             for issue in server.wsgi_app.shutdown():
                 messagebox.showwarning("Router cleanup", issue)
             server = None
+        card.pack_forget()
+        qr.configure(image="")
+        qr.image = None
+        pairing.configure(text="")
         details.set("")
         url.set("")
         copy.config(state="disabled")
@@ -608,6 +730,91 @@ def main():
         address.config(state="normal")
         toggle.config(text="Start HTTPS sharing")
 
+    def normal_qr():
+        if not server:
+            return
+        server.wsgi_app.cancel_login()
+        _, png = pairing_qr(server.bind_addr[0])
+        qr.image = tk.PhotoImage(master=root, data=png)
+        qr.configure(image=qr.image)
+        hint.configure(text="The QR code opens the address only.", fg="#12396d")
+        login.config(text="Sign in by QR", state="normal", command=login_qr)
+
+    def login_qr():
+        from tkinter import simpledialog
+
+        srv = server
+        book = routers()
+        ip = next(iter(book))
+        if len(book) > 1:
+            ip = simpledialog.askstring(
+                "Router",
+                "Choose a router IP: " + ", ".join(book),
+                initialvalue=ip,
+                parent=root,
+            )
+        if not ip or ip not in book:
+            return
+        protocol = "HTTPS" if book[ip][1] else "HTTP (unencrypted router link)"
+        password = simpledialog.askstring(
+            "One-time admin QR",
+            f"{ip} • {protocol}\nAnyone who scans first gets admin access.\nRouter password",
+            show="*",
+            parent=root,
+        )
+        if not password:
+            return
+        login.config(state="disabled")
+        hint.configure(text="Signing in…")
+        result = []
+
+        def authenticate():
+            try:
+                link = srv.wsgi_app.issue_login(ip, password)
+                if not srv.ready:
+                    srv.wsgi_app.cancel_login()
+                result.append(
+                    segno.make_qr(link, error="m")
+                    .png_data_uri(scale=4, border=4)
+                    .split(",", 1)[1]
+                )
+            except Exception:
+                result.append(None)
+
+        def poll():
+            if server is not srv:
+                return
+            if not result:
+                root.after(150, poll)
+                return
+            if not result[0]:
+                normal_qr()
+                messagebox.showerror(
+                    "Login failed",
+                    "Check the router password, connection and certificate.",
+                )
+                return
+            qr.image = tk.PhotoImage(master=root, data=result[0])
+            qr.configure(image=qr.image)
+            login.config(text="Cancel login QR", state="normal", command=normal_qr)
+
+            def watch():
+                if server is not srv or qr.image is not image:
+                    return
+                if not srv.wsgi_app.login_available():
+                    normal_qr()
+                    return
+                hint.configure(
+                    text="Admin login • Single use • 90 seconds", fg="#a03616"
+                )
+                root.after(500, watch)
+
+            image = qr.image
+            watch()
+
+        threading.Thread(target=authenticate, daemon=True).start()
+        poll()
+
     def start():
         nonlocal server
         if server:
@@ -615,9 +822,14 @@ def main():
             return
         try:
             host = router.address(address.get())
+            link, _ = pairing_qr(host)
+
             server, code, fingerprint = start_service(host)
+            normal_qr()
+            pairing.configure(text=code)
+            card.pack(fill="x", pady=6, before=verification)
             srv = server
-            url.set(f"https://{host}:8443")
+            url.set(link)
             copy.config(state="normal")
             check.config(state="normal")
             rescan.config(state="disabled")
@@ -629,11 +841,11 @@ def main():
 
             cleanup()
             details.set(
-                f"Local HTTPS verified on this PC\n\nPairing code    {code}\n\nSelf-signed certificate • Verify SHA-256 before signing in\n{fingerprint}"
+                f"Verify certificate SHA-256 before pairing\n{fingerprint[:47]}\n{fingerprint[48:]}"
             )
             address.config(state="disabled")
             toggle.config(text="Stop sharing")
-        except (OSError, ValueError, RuntimeError) as e:
+        except (OSError, ValueError, RuntimeError, tk.TclError) as e:
             stop()
             advice = {
                 10048: "Port 8443 is already in use. Close any other LAN launcher first.",
@@ -653,10 +865,37 @@ def main():
     check = ttk.Button(tools, text="Check server", command=probe, state="disabled")
     check.pack(side="left")
     text(
-        "On another device, use the same private LAN and the full https:// address. If the local check passes but the phone cannot connect, check Wi-Fi isolation and the Private firewall profile. No firewall settings are changed.",
+        "Use the same trusted LAN. If only the phone fails, check Wi-Fi isolation and firewall access for TCP 8443.",
         10,
     )
-    tk.Label(
+    card = tk.Frame(root, bg="white")
+    qr = tk.Label(card, bg="white", borderwidth=0)
+    qr.pack(side="left", padx=5)
+
+    def caption(value, size, color="#12396d"):
+        label = tk.Label(
+            card,
+            text=value,
+            font=("Segoe UI", size),
+            fg=color,
+            bg="white",
+            justify="left",
+        )
+        label.pack(anchor="w", pady=2)
+        return label
+
+    caption("Local HTTPS verified on this PC", 10, "#086854")
+    caption("Scan with your phone", 14)
+    hint = caption("The QR code opens the address only.", 10)
+    caption("Pairing code", 10)
+    pairing = caption("", 14, "#1454be")
+    actions = tk.Frame(card, bg="white")
+    actions.pack(anchor="w", pady=4)
+    copy_code = ttk.Button(actions, text="Copy pairing code", command=copy_pairing)
+    copy_code.pack(side="left", padx=(0, 6))
+    login = ttk.Button(actions, text="Sign in by QR", command=login_qr)
+    login.pack(side="left")
+    verification = tk.Label(
         root,
         textvariable=details,
         bg="#eff5ff",
@@ -664,14 +903,29 @@ def main():
         font=("Consolas", 12),
         justify="left",
         wraplength=510,
-    ).pack(anchor="w")
+    )
+    verification.pack(anchor="w")
     root.protocol("WM_DELETE_WINDOW", lambda: (stop(), root.destroy()))
+    if share:
+        address.set(share)
+        root.after_idle(start)
     root.mainloop()
 
 
 def self_test():
     """Exercise the same startup and shutdown sequence as the Windows launcher."""
+    import ssl
+
+    pairing_qr("192.168.31.50")
     server, _, _ = start_service("127.0.0.1", 0)
+    try:
+        with socket.create_connection(server.bind_addr, timeout=3) as sock:
+            with ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT).wrap_socket(
+                sock, server_hostname="127.0.0.1"
+            ):
+                raise RuntimeError("Unexpected certificate trust")
+    except ssl.SSLCertVerificationError:
+        pass
     try:
         check_page(server)
     finally:
@@ -680,12 +934,12 @@ def self_test():
 
 
 if __name__ == "__main__":
-    import sys
-
     if sys.argv[1:] == ["--self-test"]:
         try:
             self_test()
         except Exception:
             sys.exit(1)
+    elif len(sys.argv) == 3 and sys.argv[1] == "--share":
+        main(sys.argv[2])
     else:
         main()

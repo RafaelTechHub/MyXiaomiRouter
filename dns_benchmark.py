@@ -110,6 +110,29 @@ def check_gateway(host, ips):
     import ctypes
     import sys
 
+    if sys.platform.startswith("linux"):
+        import json, subprocess
+
+        for ip in ips:
+            try:
+                reply = subprocess.run(
+                    ["/usr/sbin/ip", "-j", "route", "get", str(IPv4Address(ip))],
+                    timeout=4,
+                    capture_output=True,
+                    check=True,
+                )
+                gateway = json.loads(reply.stdout)[0].get("gateway")
+            except (
+                OSError,
+                subprocess.SubprocessError,
+                ValueError,
+                IndexError,
+                AttributeError,
+                KeyError,
+            ):
+                raise RuntimeError("Cannot verify the Linux route.") from None
+            require(gateway == host, f"Linux does not route {ip} through {host}.")
+        return
     for ip in ips:
         row = (ctypes.c_uint32 * 14)()
         destination = int.from_bytes(IPv4Address(ip).packed, sys.byteorder)

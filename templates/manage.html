@@ -50,7 +50,7 @@ svg{width:100%;min-width:480px;display:block}.notice{background:#fff4d9;color:#7
 </form></aside>
 <main>
 <div class="row"><h1>{{current}}</h1><form method="post">{{hidden()}}<button name="cmd" value="refresh" class="secondary" {% if busy or active %}disabled{% endif %}>Refresh</button></form></div>
-<small>Tests use the Windows host’s network connection. Keep sharing running until cleanup completes.</small>
+<small>Tests use the LAN host’s network connection. Keep sharing running until cleanup completes.</small>
 {% if active %}<p class="busy">Automatic balancing is active. Keep this tab open. Stop and restore before switching pages.</p>{% endif %}
 {% if status %}<p class="{{'busy' if busy}}">{{status}}</p>{% endif %}
 {% if notice %}<div class="notice">{{notice}}</div>{% endif %}

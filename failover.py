@@ -31,7 +31,11 @@ class Controls:
 
 def web_check():
     # Use a new IPv4 connection each time, without a proxy or curl configuration.
-    exe = os.path.join(os.environ["SystemRoot"], "System32", "curl.exe")
+    exe = (
+        "/usr/bin/curl"
+        if os.name == "posix"
+        else os.path.join(os.environ["SystemRoot"], "System32", "curl.exe")
+    )
     try:
         reply = subprocess.run(
             [
@@ -53,7 +57,7 @@ def web_check():
             check=False,
             capture_output=True,
             timeout=5,
-            creationflags=subprocess.CREATE_NO_WINDOW,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         return reply.returncode == 0 and reply.stdout[:1] in (b"2", b"3")
     except (OSError, subprocess.TimeoutExpired):

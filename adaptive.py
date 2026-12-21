@@ -35,9 +35,9 @@ def parse_ping(output, count):
     for line in output.splitlines():
         if b"TTL=" not in line.upper():
             continue
-        match = re.search(rb"([=<])\s*(\d+)\s*ms", line, re.IGNORECASE)
-        require(match, "Windows returned an unfamiliar ping format.")
-        values.append(0.5 if match[1] == b"<" else int(match[2]))
+        match = re.search(rb"([=<])\s*(\d+(?:\.\d+)?)\s*ms", line, re.IGNORECASE)
+        require(match, "The host returned an unfamiliar ping format.")
+        values.append(0.5 if match[1] == b"<" else float(match[2]))
     require(len(values) <= count, "Unexpected number of ping replies.")
     diffs = [abs(a - b) for a, b in itertools.pairwise(values)]
     return Sample(
@@ -50,6 +50,14 @@ def parse_ping(output, count):
 
 def system_tool(name, *args, timeout):
     try:
+        if os.name == "posix":
+            return subprocess.run(
+                ["/usr/bin/" + name.removesuffix(".exe"), *args],
+                env={**os.environ, "LC_ALL": "C"},
+                capture_output=True,
+                timeout=timeout,
+                check=False,
+            )
         return subprocess.run(
             [os.path.join(os.environ["SystemRoot"], "System32", name), *args],
             capture_output=True,
@@ -69,14 +77,15 @@ def ping(host, count, stop=None):
         result = system_tool(
             "ping.exe",
             "-4",
-            "-n",
-            str(min(count - i, 10)),
-            "-w",
-            "900",
+            *(
+                ["-n", str(min(count - i, 10)), "-w", "900"]
+                if os.name == "nt"
+                else ["-n", "-c", str(min(count - i, 10)), "-W", "1"]
+            ),
             host,
             timeout=25,
         )
-        require(result.returncode in (0, 1), "Windows ping failed.")
+        require(result.returncode in (0, 1), "Ping failed.")
         outputs.append(result.stdout)
     return parse_ping(b"\n".join(outputs), count)
 

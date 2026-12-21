@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MyXiaomiRouter sign-in</title>
+<p id="status">Open a fresh login QR from your LAN host. JavaScript is required.</p>
+<form method="post" action="/signin"><input type="hidden" name="ticket"></form>
+<script nonce="{{ g.nonce }}">
+const value = location.hash.slice(1);
+history.replaceState(null, "", "/signin");
+if (/^[A-Za-z0-9_-]{43}$/.test(value)) {
+  document.getElementById("status").textContent = "Signing in…";
+  document.forms[0].elements.ticket.value = value;
+  document.forms[0].submit();
+}
+</script></html>

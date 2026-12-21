@@ -29,14 +29,14 @@ details form{padding:12px 0}.pill{background:#dff7ec;color:#11684d;border-radius
 {% macro token() %}<input type="hidden" name="csrf" value="{{csrf}}">{% endmacro %}
 {% if not csrf %}
 <div class="login"><small>LOCAL NETWORK &nbsp; / &nbsp; SECURE BROWSER ACCESS</small><h1>MyXiaomiRouter</h1>
-<p class="muted">Verify the certificate fingerprint on your Windows PC before signing in.</p>
+<p class="muted">Verify the certificate fingerprint on your {{ machine }} before signing in.</p>
 {% if error %}<p class="notice">{{error}}</p>{% endif %}
-{% if pair %}<form method="post"><label>PC pairing code<input required name="code" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button name="action" value="pair">Pair with Windows PC</button></form>
+{% if pair %}<form method="post"><label>{{ machine }} pairing code<input required name="code" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button name="action" value="pair">Pair with {{ machine }}</button></form>
 {% else %}<form method="post"><input type="hidden" name="action" value="connect">
 <label>Router<select name="host">{% for ip,(title,secure) in book.items() %}<option value="{{ip}}">{{title}} · {{ip}} · {{'HTTPS' if secure else 'HTTP'}}</option>{% endfor %}</select></label>
 
 <label>Router administrator password<input type="password" name="password" required autocomplete="current-password"></label>
-<button>Connect</button><small>HTTP router profiles use an unencrypted connection between the PC and router. Manage profiles in the Windows app.</small></form>{% endif %}</div>
+<button>Connect</button><small>HTTP router profiles use an unencrypted connection between the {{ machine }} and router. Manage profiles on the host.</small></form>{% endif %}</div>
 {% else %}
 <header><strong>MyXiaomiRouter</strong><a href="/">Refresh</a><form method="post">{{token()}}<button class="secondary" name="action" value="logout">Sign out</button></form></header>
 {% if notice %}<p class="notice">{{notice}}</p>{% endif %}

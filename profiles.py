@@ -12,7 +12,11 @@ from router import address
 
 
 def location():
-    return Path(os.environ["LOCALAPPDATA"]) / "MyXiaomiRouter" / "routers.json"
+    return (
+        Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".local" / "share")
+        / "MyXiaomiRouter"
+        / "routers.json"
+    )
 
 
 def profile(name, https):

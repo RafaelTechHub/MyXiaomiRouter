@@ -1,10 +1,68 @@
-# MyXiaomiRouter for Windows 11
+# MyXiaomiRouter for Windows 11 and Raspberry Pi OS
 
 This independent English-language router manager includes a native Windows application and an optional HTTPS dashboard for phones and computers on a trusted LAN. Xiaomi BE6500 (RN02) China firmware 1.0.64 is the validated configuration target. Other compatible firmware opens in read-only mode.
 
 ### Download for Windows 11 x64
 
 Download [MyXiaomiRouter.exe](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/latest/download/MyXiaomiRouter.exe) for the desktop or [MyXiaomiRouter-LAN.exe](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/latest/download/MyXiaomiRouter-LAN.exe) for browser access. Both run on Windows without a separate Python installation. The [latest release](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/latest) includes SHA-256 checksums.
+
+### Download for Raspberry Pi OS (64-bit)
+
+Download [MyXiaomiRouter-Pi.tar.gz](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/latest/download/MyXiaomiRouter-Pi.tar.gz) and follow the [Pi installation guide](PI.md). The Pi runs the dashboard at boot without a Windows PC. Installation requires internet access. The package has been tested in a Linux container. Physical Pi hardware and boot startup still need verification.
+
+## Run the LAN browser app
+
+**Start on the Windows PC.** Download and double-click `MyXiaomiRouter-LAN.exe`. You only need a browser on your phone or second computer. You can also open the dashboard on the Windows PC itself. The desktop manager does not need to be running.
+
+### Sign in by QR
+
+The ordinary QR opens the pairing page. **Sign in by QR** creates a private link that opens the dashboard with administrator access. Anyone who scans it first can manage the router. Keep the login QR private and avoid screenshots.
+
+1. Connect your phone to the same trusted LAN. On Windows, select the PC’s LAN address and click **Start HTTPS sharing**. On a Pi, run the **pair** command in the [installation guide](PI.md).
+2. Scan the ordinary QR with your phone camera. Open it in a browser with cookies and JavaScript enabled. Compare the browser certificate’s SHA-256 fingerprint with the one shown on the host. Stop if you cannot verify it. Repeat this check after a server restart.
+3. On Windows, click **Sign in by QR**, choose the router if prompted, and enter its administrator password on the PC. On a Pi, run the following in a private terminal and enter the password when prompted.
+
+   ~~~sh
+   sudo /opt/myxiaomi/venv/bin/python /opt/myxiaomi/pi_server.py login
+   ~~~
+
+4. Scan the **new QR** in the same phone browser within **90 seconds**. The dashboard opens without a pairing code. The link works once. Generate another if it expires, or click **Cancel login QR** on Windows to revoke it.
+5. Sign out when finished. Sessions expire after 15 minutes of inactivity.
+
+### Pair manually on Windows
+
+1. **Choose the PC address.** Select the Ethernet or Wi-Fi address on the Xiaomi network. The launcher tries to select it automatically. Avoid WSL, Hyper-V and VPN adapters. The router address (usually `192.168.31.1`) belongs on the sign-in screen.
+2. **Start the server.** Click **Start HTTPS sharing** and wait for **Local HTTPS verified on this PC**. Keep the launcher open and the PC awake. The browser does not open automatically.
+3. **Open the address.** On the same trusted LAN, scan the launcher QR code with your phone camera. Windows generates it offline after the local check. It contains only the HTTPS address. You still need the separate pairing code. Alternatively, click **Copy URL** and paste it into a browser on the PC, or enter the displayed address on a phone connected to the same trusted LAN. Include `https://` and `:8443`. For example, if the launcher shows `192.168.31.50`, open `https://192.168.31.50:8443`. Always use the address shown by your own launcher.
+4. **Verify and pair.** Each start generates a self-signed certificate and a new pairing code. Compare the certificate's SHA-256 fingerprint in the browser with the launcher before entering anything. If the fingerprints differ or the browser cannot display one, stop and use the native desktop app. On Windows, click **Copy pairing code** in the launcher and paste it into the browser with **Ctrl+V**. On a phone, type the displayed code or use **Sign in by QR**.
+5. **Sign in.** Choose the default Xiaomi address or a profile previously saved in the desktop app. Enter the router administrator password. The browser cannot retrieve a saved Windows login. Browser-to-PC traffic uses HTTPS. The PC-to-router connection follows the selected profile.
+6. **Finish.** Stop automatic balancing and restore the baseline if active. Sign out of the dashboard and click **Stop sharing** to invalidate the pairing code. Closing a browser tab alone leaves the server running. Sessions expire after 15 minutes without requests.
+
+### Troubleshooting LAN access
+
+**Forbidden after submitting a form.** Close older launchers, start the updated build, and open the current HTTPS address in a fresh browser tab. Use the exact IP and port shown. Avoid embedded preview browsers. After a restart, verify the new certificate and use the new pairing code.
+
+| What happens | What to check |
+| --- | --- |
+| The launcher shows the wrong network | Click **Refresh addresses** after connecting to the Xiaomi network. Select the PC address on that network. |
+| Port 8443 is in use | Close any other running LAN launcher, then start sharing again. |
+| The page does not open on the Windows PC | Click **Check server**. If it fails, stop sharing, refresh addresses and restart. Copy the new URL. |
+| The PC works but the phone times out | **Check server** verifies only the PC. Check that the phone uses the same LAN, guest isolation is not separating the devices, and Windows Firewall permits inbound TCP 8443 for this executable on the active **Private** profile from the local subnet. A Public-only rule does not apply to a Private network. |
+| Pairing fails after a restart | Recheck the new certificate and use the current code. The pairing code and router password are separate. |
+
+Use a trusted private network. The launcher does not change firewall settings. Do not disable Windows Firewall or forward port 8443 to the internet.
+
+### Optional Windows self-test
+
+From PowerShell in the folder containing the downloaded executable, run the following command.
+
+```powershell
+(Start-Process -FilePath .\MyXiaomiRouter-LAN.exe -ArgumentList '--self-test' -Wait -PassThru).ExitCode
+```
+
+Exit code `0` means the packaged app started a temporary loopback HTTPS server, verified the certificate and pairing page, and stopped. This test leaves sharing off. To run normally, double-click the executable without arguments.
+
+## Desktop and routing
 
 Open Internet for the network diagram. A connected Ethernet link can still have no reported IPv4 address. IPv6 status is shown independently. In failover mode the router keeps its saved line capacities but does not use them as traffic weights. The app hides those fields until load balancing is selected. Under Multi-WAN, choose Prefer WAN1 or Prefer WAN2 to turn off load balancing while keeping the other connection as backup. The app verifies the policy and separately reports the active link. Disable dual WAN releases the second port.
 
@@ -20,14 +78,7 @@ The build installs dependencies into a virtual environment, runs tests, packages
 
 Open `dist/MyXiaomiRouter.exe` after building. The standalone build needs neither Python nor internet access. Sign in at 192.168.31.1 or enter another private LAN IPv4 address. The optional saved password lives in Windows Credential Manager under MyXiaomiRouter/<address>. Disconnect and select Forget saved login to remove it. Disconnect closes the local session. Xiaomi handles router-side expiration.
 
-## Browser access on a trusted LAN
-
-1. Open `dist/MyXiaomiRouter-LAN.exe` on the Windows PC. The launcher puts the Windows route to the default Xiaomi address first. Select your LAN address and click **Start HTTPS sharing**. Use **Refresh addresses** after changing networks. **Check server** verifies the pairing page and certificate from the host PC. **Copy URL** copies only the HTTPS address. Keep this window open. If Windows asks, allow access only on trusted private networks. Do not forward port 8443 on the router.
-2. Visit the displayed HTTPS address on a phone or PC on the same LAN. The launcher creates a new self-signed certificate each time sharing starts. Compare the certificate's SHA-256 fingerprint to the launcher before entering any information. If your browser cannot show the fingerprint or they differ, stop and use the native app.
-3. Enter the pairing code shown on the PC. Choose a router from the Windows profiles or the default Xiaomi address and enter the router administrator password. The browser companion does not read Credential Manager. Browser-to-PC traffic uses HTTPS. The PC-to-router connection follows the selected profile. Configure a trusted router certificate in the desktop app for HTTPS on both links.
-4. Refresh for a new snapshot. Sign out to switch routers. Sessions expire after 15 minutes without requests. Stop sharing to disconnect browsers and invalidate the pairing code.
-
-### Advanced browser controls
+## Advanced browser controls
 
 Select **All settings & tests** on the paired dashboard. Use the sidebar on a PC or choose a page and tap **Go** on a phone. Available sections follow the router response. The browser uses the same 27 configuration and diagnostic screens as the Windows app, including WAN, Wi-Fi, VPN, QoS, forwarding, schedules, recovery and firmware tools. Changes that need confirmation display a separate review page.
 
@@ -38,7 +89,7 @@ Select **All settings & tests** on the paired dashboard. Use the sidebar on a PC
 
 Only one browser session can manage a router at a time. Avoid simultaneous edits from other management tools. Profiles, Windows Credential Manager and certificate trust remain local Windows operations. The browser does not retrieve saved administrator passwords. Share the pairing code only with trusted administrators. Both executables are unsigned.
 
-The packaged self-test uses temporary loopback HTTPS and loads both page templates. The 27-screen browser regression uses simulated responses. Physical phone access and live browser configuration writes remain unverified.
+The 27-screen browser regression uses simulated responses. Physical phone access and live browser configuration writes remain unverified.
 
 ## Managing multiple routers
 

@@ -114,7 +114,7 @@ class BrowserScreens(app.App):
 
     def node_login(self, ip):
         self.last = app.transport.address(ip)
-        self.notice = f"Select {self.last} on sign-in. Save it in the Windows profiles first if missing."
+        self.notice = f"Select {self.last} on sign-in. Save it in the host profiles first if missing."
         self.login()
 
     def apply(self, title, read, write, data, check, get=False, *, both=False):

@@ -1426,7 +1426,7 @@ class App(tk.Tk):
         f = self.card("Compare IPv4 DNS resolvers")
         self.ui.label(
             f,
-            "Using this PC’s Windows route and the router’s reported active WAN. Each server receives the same five public hostname queries per round. No DNS settings change during testing.",
+            "Using the host’s network route and the router’s reported active WAN. Each server receives the same five public hostname queries per round. No DNS settings change during testing.",
             10,
             GRAY,
             wraplength=580,
@@ -1495,7 +1495,7 @@ class App(tk.Tk):
             self.run(
                 lambda: bench.benchmark(self.r, ips, rounds, both, updates.put),
                 done,
-                "Checking the Windows gateway and WAN…",
+                "Checking the host gateway and WAN…",
             )
             progress()
 

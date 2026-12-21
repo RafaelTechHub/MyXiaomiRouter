@@ -1,0 +1,17 @@
+services:
+  myxiaomi:
+    image: localhost/myxiaomirouter:arm64
+    pull_policy: never
+    network_mode: host
+    environment:
+      LAN_ADDRESS: "${LAN_ADDRESS:?Set LAN_ADDRESS to the Raspberry Pi LAN IPv4 address}"
+    restart: unless-stopped
+    stop_grace_period: 90s
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - myxiaomi-data:/var/lib/myxiaomi
+    tmpfs:
+      - /run/myxiaomi:mode=0700,uid=10001,gid=10001
+volumes:
+  myxiaomi-data:

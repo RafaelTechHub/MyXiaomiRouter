@@ -63,11 +63,35 @@ def run(host, state):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["serve", "pair", "login"])
-    parser.add_argument("--address", type=router.address)
+    parser.add_argument("action", choices=["serve", "pair", "login", "health"])
+    parser.add_argument(
+        "--address", type=router.address, default=os.environ.get("LAN_ADDRESS")
+    )
     parser.add_argument("--router", type=router.address, default="192.168.31.1")
     args = parser.parse_args()
     state = Path(os.environ.get("RUNTIME_DIRECTORY", "/run/myxiaomi")) / "pair.json"
+    if args.action == "health":
+        import ssl
+        import hashlib
+        import http.client
+
+        host, _, fingerprint = json.loads(state.read_text())
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        context.check_hostname = False
+        context.verify_mode = ssl.CERT_NONE
+        conn = http.client.HTTPSConnection(host, 8443, timeout=4, context=context)
+        try:
+            conn.connect()
+            cert = conn.sock.getpeercert(binary_form=True)
+            if hashlib.sha256(cert).hexdigest().upper() != fingerprint.replace(":", ""):
+                raise RuntimeError("Unexpected LAN certificate")
+            conn.request("GET", "/")
+            response = conn.getresponse()
+            if response.status != 200 or b"Pair with " not in response.read():
+                raise RuntimeError("Pairing page unavailable")
+        finally:
+            conn.close()
+        return
     if args.action in ("pair", "login"):
         if not state.exists():
             parser.error("Sharing is offline. Check systemctl status myxiaomi.")

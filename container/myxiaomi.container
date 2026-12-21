@@ -1,0 +1,25 @@
+[Unit]
+Description=MyXiaomiRouter LAN dashboard
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Container]
+Image=localhost/myxiaomirouter:arm64
+Pull=never
+CgroupsMode=enabled
+ContainerName=myxiaomi
+Network=host
+Environment=LAN_ADDRESS=192.168.31.50
+Volume=myxiaomi-data:/var/lib/myxiaomi
+DropCapability=all
+NoNewPrivileges=true
+StopTimeout=90
+
+[Service]
+Restart=always
+RestartSec=10
+TimeoutStopSec=110
+
+[Install]
+WantedBy=multi-user.target

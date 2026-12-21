@@ -8,7 +8,51 @@ Download [MyXiaomiRouter.exe](https://github.com/RafaelTechHub/MyXiaomiRouter/re
 
 ### Download for Raspberry Pi OS (64-bit)
 
-Download [MyXiaomiRouter-Pi.tar.gz](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/latest/download/MyXiaomiRouter-Pi.tar.gz) and follow the [Pi installation guide](PI.md). The Pi runs the dashboard at boot without a Windows PC. Installation requires internet access. The package has been tested in a Linux container. Physical Pi hardware and boot startup still need verification.
+Choose one deployment per Pi. Both run the dashboard without a Windows PC.
+
+- **Docker or Podman** — download the [complete ARM64 bundle](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/latest/download/MyXiaomiRouter-Pi-Docker-bundle.tar) for the image, checksum, Compose file, Podman Quadlet and instructions. If you already have a deployment configuration, the [standalone Docker image](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/latest/download/MyXiaomiRouter-linux-arm64.tar.gz) is also available.
+- **Native service** — download [MyXiaomiRouter-Pi.tar.gz](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/latest/download/MyXiaomiRouter-Pi.tar.gz) and follow the [Pi installation guide](PI.md). The installer needs internet access and enables the systemd service at boot.
+
+## Docker installation and automatic startup
+
+Use 64-bit Raspberry Pi OS with Docker Engine and the Docker Compose plugin installed. Reserve a LAN IPv4 address for the Pi. The dashboard uses host networking on TCP 8443. Keep this port on your trusted LAN and do not forward it to the internet. If switching from the native service, stop and disable that service first to prevent a port conflict at boot.
+
+1. Copy the bundle to the Pi. From the download directory, extract it and verify the image before loading it.
+
+   ```sh
+   mkdir -p myxiaomi-docker
+   tar -xf MyXiaomiRouter-Pi-Docker-bundle.tar -C myxiaomi-docker
+   cd myxiaomi-docker
+   sha256sum -c MyXiaomiRouter-linux-arm64.tar.gz.sha256
+   sudo systemctl enable --now docker
+   sudo docker load -i MyXiaomiRouter-linux-arm64.tar.gz
+   hostname -I
+   ```
+
+2. Replace the example below with **the Pi’s LAN address**. Run these commands in the extracted directory. The first command writes the Compose configuration variable to `.env`.
+
+   ```sh
+   printf 'LAN_ADDRESS=192.168.31.50\n' > .env
+   sudo docker compose up -d
+   sudo docker compose ps
+   sudo docker compose exec myxiaomi python pi_server.py pair
+   ```
+
+3. Scan the ordinary QR on the same LAN. Compare the browser certificate’s SHA-256 fingerprint with the terminal before entering anything. Stop if you cannot verify it. Use the displayed pairing code, or run the following in a private terminal for direct admin login.
+
+   ```sh
+   sudo docker compose exec myxiaomi python pi_server.py login
+   ```
+
+   Enter the router password at the prompt. Scan the new QR within 90 seconds. Anyone who scans it first gets administrator access. Keep it private.
+
+**Automatic startup.** Docker starts at boot. The supplied `restart: unless-stopped` policy restarts the dashboard after a process exit or Pi reboot unless you stopped it manually. Each restart changes the certificate and pairing code. Router profiles persist in a named volume. Check `sudo docker compose ps` after boot. An unhealthy status alone does not trigger a restart.
+
+- Pause automatic startup with `sudo docker compose stop`. Resume with `sudo docker compose up -d`.
+- If the Pi’s address changes, update `.env` and run `sudo docker compose up -d` again.
+- For Podman boot startup, follow the [Quadlet instructions](container/README.md#podman-with-systemd).
+
+The ARM64 image was tested under QEMU with Podman. Startup tests used a Linux VM. Physical Pi boot and Docker Engine startup remain unverified.
 
 ## Run the LAN browser app
 

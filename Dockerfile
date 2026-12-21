@@ -1,0 +1,16 @@
+FROM docker.io/library/python:3.12-slim-bookworm
+WORKDIR /opt/myxiaomi
+COPY requirements.txt .
+RUN apt-get update && apt-get install -y --no-install-recommends libtk8.6 curl iproute2 iputils-ping ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && python -m pip install --no-cache-dir --only-binary=:all: -r requirements.txt
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 HOME=/var/lib/myxiaomi LOCALAPPDATA=/var/lib/myxiaomi RUNTIME_DIRECTORY=/run/myxiaomi
+COPY --chown=10001:10001 container/empty/ /var/lib/myxiaomi/
+COPY --chown=10001:10001 container/empty/ /run/myxiaomi/
+COPY adaptive.py advanced.py app.py charts.py dns_benchmark.py failover.py lan.py management.py network_setup.py pi_server.py profiles.py router.py settings.py web_controls.py web_screens.py ./
+COPY templates/*.html ./templates/
+USER 10001:10001
+EXPOSE 8443
+HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 CMD ["python", "pi_server.py", "health"]
+ENTRYPOINT ["python", "pi_server.py"]
+CMD ["serve"]

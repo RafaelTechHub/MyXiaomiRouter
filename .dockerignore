@@ -1,0 +1,10 @@
+**
+!Dockerfile
+!requirements.txt
+!/*.py
+!templates/
+!templates/*.html
+!container/
+!container/empty/
+!container/empty/.keep
+test*.py

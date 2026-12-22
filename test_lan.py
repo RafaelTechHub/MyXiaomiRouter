@@ -186,6 +186,18 @@ class Browser(unittest.TestCase):
         self.r.session.close.assert_called_once()
         self.assertNotIn(IP, self.get())
 
+    def test_switch_router_requires_fresh_login(self):
+        csrf = self.login()
+        self.assertEqual(self.post("switch-router", csrf=csrf).status_code, 303)
+        self.r.session.close.assert_called_once()
+        self.assertIn("Router administrator password", self.get())
+        self.assertNotIn('name="csrf"', self.get())
+
+    def test_ticket_does_not_grant_router_picker(self):
+        self.redeem(self.app.issue_login(IP, "dummy"))
+        csrf = re.search('name="csrf" value="([^"]+)"', self.get())[1]
+        self.assertEqual(self.post("switch-router", csrf=csrf).status_code, 403)
+
     def test_readonly(self):
         self.data[s.STATUS]["hardware"]["version"] = "1.0.65"
         csrf = self.login()

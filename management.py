@@ -198,9 +198,17 @@ def policy_state(data):
     return {mac(x["mac"]): x["wan"] for x in policies(data)}
 
 
+def port_service(value):
+    return {"游戏网口": "game", "聚合口": "lag"}.get(value, str(value).lower())
+
+
+def port_label(value):
+    return next((name for name, key in SERVICES.items() if key == port_service(value)), value)
+
+
 def free_ports(d, service):
     return [
-        str(x["port"]) for x in d["ports"] if x["service"].lower() in ("lan", service)
+        str(x["port"]) for x in d["ports"] if port_service(x["service"]) in ("lan", service)
     ]
 
 
@@ -521,6 +529,145 @@ def power(r, action):
     )
 
 
+# RN02 location labels keyed by firmware index, not by shared POSIX rules.
+_ZONE_NAMES = {
+    "2.1": ("UTC-12", "International Date Line West"),
+    "2.2": ("UTC-11", "Midway, Pago Pago"),
+    "2.3": ("UTC-11", "Niue"),
+    "2.4": ("UTC-10", "Adak"),
+    "2.5": ("UTC-10", "Hawaii–Aleutian Standard Time"),
+    "2.6": ("UTC-10", "Honolulu"),
+    "2.7": ("UTC-10", "Rarotonga, Tahiti"),
+    "2.8": ("UTC-9:30", "Marquesas Islands"),
+    "2.9": ("UTC-9", "Anchorage, Juneau, Sitka"),
+    "2.10": ("UTC-9", "Alaska"),
+    "2.11": ("UTC-9", "Gambier Islands"),
+    "2.12": ("UTC-8", "Los Angeles, Vancouver, Tijuana"),
+    "2.13": ("UTC-8", "Pacific Time (US & Canada)"),
+    "2.14": ("UTC-8", "Pitcairn Islands"),
+    "2.15": ("UTC-7", "Denver, Boise, Edmonton"),
+    "2.16": ("UTC-7", "Mountain Time (US & Canada)"),
+    "2.17": ("UTC-7", "Chihuahua, Mazatlán"),
+    "2.18": ("UTC-7", "Phoenix, Hermosillo"),
+    "2.19": ("UTC-6", "Mexico City, Monterrey"),
+    "2.20": ("UTC-6", "Belize, Costa Rica, Guatemala"),
+    "2.21": ("UTC-6", "Chicago, Winnipeg"),
+    "2.22": ("UTC-6", "Central Time (US & Canada)"),
+    "2.23": ("UTC-6", "Easter Island"),
+    "2.24": ("UTC-6", "Galápagos"),
+    "2.25": ("UTC-5", "Cancún, Jamaica, Panama"),
+    "2.26": ("UTC-5", "Bogotá, Lima, Rio Branco"),
+    "2.27": ("UTC-5", "New York, Toronto, Detroit"),
+    "2.28": ("UTC-5", "Eastern Time (US & Canada)"),
+    "2.29": ("UTC-5", "Havana"),
+    "2.30": ("UTC-4", "Puerto Rico, Santo Domingo"),
+    "2.31": ("UTC-4", "Asunción"),
+    "2.32": ("UTC-4", "Campo Grande, Caracas, La Paz"),
+    "2.33": ("UTC-4", "Halifax, Bermuda"),
+    "2.34": ("UTC-4", "Atlantic Time (Canada)"),
+    "2.35": ("UTC-4", "Santiago"),
+    "2.36": ("UTC-4", "Cuiabá"),
+    "2.37": ("UTC-3:30", "St. John’s"),
+    "2.38": ("UTC-3:30", "Newfoundland"),
+    "2.39": ("UTC-3", "Buenos Aires, Maceió, Montevideo"),
+    "2.40": ("UTC-3", "Greenland"),
+    "2.41": ("UTC-3", "Nuuk"),
+    "2.42": ("UTC-3", "Miquelon"),
+    "2.43": ("UTC-3", "Brasília, São Paulo"),
+    "2.44": ("UTC-2", "Fernando de Noronha, South Georgia"),
+    "2.45": ("UTC-1", "Cape Verde"),
+    "2.46": ("UTC-1", "Azores, Scoresbysund"),
+    "2.47": ("UTC+0", "Dakar, Monrovia, Reykjavík"),
+    "2.48": ("UTC+0", "Coordinated Universal Time"),
+    "2.49": ("UTC+0", "Lisbon, Canary Islands"),
+    "2.50": ("UTC+0", "London, Jersey, Isle of Man"),
+    "2.51": ("UTC+1", "Abuja, Algiers, Tunis"),
+    "2.52": ("UTC+1", "Lagos, Kinshasa"),
+    "2.53": ("UTC+1", "Casablanca, Laayoune"),
+    "2.54": ("UTC+1", "Berlin, Madrid, Paris, Rome"),
+    "2.55": ("UTC+1", "Dublin"),
+    "2.56": ("UTC+2", "Amman"),
+    "2.57": ("UTC+2", "Beirut"),
+    "2.58": ("UTC+2", "Harare, Gaborone"),
+    "2.59": ("UTC+2", "Cairo, Tripoli, Kaliningrad"),
+    "2.60": ("UTC+2", "Chișinău"),
+    "2.61": ("UTC+2", "Damascus"),
+    "2.62": ("UTC+2", "Athens, Bucharest, Helsinki, Kyiv"),
+    "2.63": ("UTC+2", "Gaza, Hebron"),
+    "2.64": ("UTC+2", "Jerusalem"),
+    "2.65": ("UTC+2", "Johannesburg, Maseru"),
+    "2.66": ("UTC+2", "Troll Station"),
+    "2.67": ("UTC+3", "Addis Ababa, Nairobi"),
+    "2.68": ("UTC+3", "Moscow, Simferopol"),
+    "2.69": ("UTC+3", "Baghdad, Riyadh, Istanbul"),
+    "2.70": ("UTC+3:30", "Tehran"),
+    "2.71": ("UTC+4", "Dubai, Mauritius"),
+    "2.72": ("UTC+4", "Tbilisi"),
+    "2.73": ("UTC+4:30", "Kabul"),
+    "2.74": ("UTC+5", "Karachi"),
+    "2.75": ("UTC+5", "Tashkent, Yekaterinburg"),
+    "2.76": ("UTC+5:30", "Colombo"),
+    "2.77": ("UTC+5:30", "Mumbai, New Delhi, Kolkata"),
+    "2.78": ("UTC+5:45", "Kathmandu"),
+    "2.79": ("UTC+6", "Dhaka, Almaty, Omsk"),
+    "2.80": ("UTC+6:30", "Yangon, Cocos Islands"),
+    "2.81": ("UTC+7", "Bangkok, Hanoi, Ho Chi Minh City"),
+    "2.82": ("UTC+7", "Jakarta, Pontianak"),
+    "2.83": ("UTC+8", "Singapore, Kuala Lumpur"),
+    "2.84": ("UTC+8", "Beijing, Hong Kong, Chongqing"),
+    "2.85": ("UTC+8", "Shanghai, Taipei, Macau"),
+    "2.86": ("UTC+8", "Makassar"),
+    "2.87": ("UTC+8", "Manila"),
+    "2.88": ("UTC+8", "Perth"),
+    "2.89": ("UTC+8:45", "Eucla"),
+    "2.90": ("UTC+9", "Dili, Yakutsk, Palau"),
+    "2.91": ("UTC+9", "Jayapura"),
+    "2.92": ("UTC+9", "Seoul, Pyongyang"),
+    "2.93": ("UTC+9", "Tokyo, Osaka, Sapporo"),
+    "2.94": ("UTC+9:30", "Adelaide, Broken Hill"),
+    "2.95": ("UTC+9:30", "Darwin"),
+    "2.96": ("UTC+10", "Brisbane, Lindeman"),
+    "2.97": ("UTC+10", "Sydney, Melbourne, Hobart"),
+    "2.98": ("UTC+10", "Vladivostok, Port Moresby"),
+    "2.99": ("UTC+10", "Guam, Saipan"),
+    "2.100": ("UTC+10:30", "Australian Far Eastern Time"),
+    "2.101": ("UTC+11", "Lord Howe Island"),
+    "2.102": ("UTC+11", "Magadan, Sakhalin"),
+    "2.103": ("UTC+11", "Solomon Islands, New Caledonia"),
+    "2.104": ("UTC+11:30", "Norfolk Island"),
+    "2.105": ("UTC+12", "Funafuti, Nauru, Majuro"),
+    "2.106": ("UTC+12", "Fiji"),
+    "2.107": ("UTC+12", "Auckland, Wellington"),
+    "2.108": ("UTC+12:45", "Chatham Islands"),
+    "2.109": ("UTC+13", "Samoa"),
+    "2.110": ("UTC+13", "Tongatapu, Fakaofo"),
+    "2.111": ("UTC+14", "Kiritimati"),
+}
+
+
+def zone_label(index, offset=None):
+    expected, place = _ZONE_NAMES.get(str(index), (None, ""))
+    offset = offset or expected
+    if not offset:
+        return ""
+    if expected != offset:
+        place = f"Router option {index}"
+    match = re.fullmatch(r"UTC([+-]?)(\d{1,2})(?::(\d\d))?", offset)
+    if match:
+        sign, hour, minute = match.groups()
+        offset = f"UTC{sign or '+'}{int(hour):02d}:{minute or '00'}"
+    return f"{place} ({offset})"
+
+
+def current_zone(info):
+    label = zone_label(info.get("index"))
+    if label:
+        return label
+    if info.get("timezone") in ("UTC", "UTC0", "GMT0"):
+        return "Coordinated Universal Time (UTC+00:00)"
+    return "Time zone unavailable"
+
+
 def zones(page):
     part = page.split("TIMEZONEMAP = [")[-1]
     choices = {}
@@ -528,7 +675,7 @@ def zones(page):
         r'"index"\s*:\s*"([\d.]+)"\s*,\s*"name"\s*:\s*"\((UTC[^)]*)\)[^"]*"\s*,\s*"timezone"\s*:\s*"([^"]+)"',
         part,
     ):
-        choices[f"{utc}   {value}   ({idx})"] = (idx, value)
+        choices[zone_label(idx, utc)] = (idx, value)
     return choices
 
 

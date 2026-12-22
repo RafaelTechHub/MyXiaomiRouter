@@ -1,7 +1,15 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+{% import "theme.html" as theme with context %}
 <title>MyXiaomiRouter sign-in</title>
-<p id="status">Open a fresh login QR from your LAN host. JavaScript is required.</p>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef4fc;color:#112d54;font:16px/1.5 system-ui,sans-serif}
+main{max-width:490px;margin:8vh auto;padding:18px}
+section{background:white;border-radius:18px;padding:24px;margin-top:16px;border-top:5px solid #155bcb}
+h1{font-size:1.4rem;margin:0}select{font:inherit;border-radius:10px}
+</style>{{ theme.head() }}</head><body>
+<main><div class="theme-row">{{ theme.picker() }}</div><section><h1>MyXiaomiRouter</h1>
+<p id="status">Open a fresh login QR from your LAN host. JavaScript is required.</p></section></main>
 <form method="post" action="/signin"><input type="hidden" name="ticket"></form>
 <script nonce="{{ g.nonce }}">
 const value = location.hash.slice(1);
@@ -11,4 +19,4 @@ if (/^[A-Za-z0-9_-]{43}$/.test(value)) {
   document.forms[0].elements.ticket.value = value;
   document.forms[0].submit();
 }
-</script></html>
+</script></body></html>

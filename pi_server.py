@@ -1,18 +1,42 @@
 """Headless LAN service for Raspberry Pi OS."""
 
 import argparse
+import getpass
 import json
 import os
-from pathlib import Path
+import shutil
 import signal
 import socket
-import getpass
 import threading
+from pathlib import Path
 
 import segno
 
 import lan
 import router
+
+
+def control(app, action):
+    if action == "prepare-update":
+        return "ready" if app.prepare_update() else "busy"
+    if action == "cancel-login":
+        app.cancel_login()
+        return "Unused admin QR codes cancelled."
+    if action == "status":
+        return "Pending" if app.login_available() else "None"
+    raise ValueError("Unknown dashboard command")
+
+
+def command(state, action):
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
+        conn.settimeout(10)
+        conn.connect(str(state.with_suffix(".sock")))
+        conn.sendall(json.dumps(action).encode() + b"\n")
+        with conn.makefile("rb") as stream:
+            result = stream.read(128).decode()
+    if not result:
+        raise RuntimeError("Dashboard command failed.")
+    return result
 
 
 def run(host, state):
@@ -45,10 +69,8 @@ def run(host, state):
                 try:
                     with conn.makefile("rb") as stream:
                         payload = json.loads(stream.readline(4096))
-                    if payload == "prepare-update":
-                        conn.sendall(
-                            b"ready" if server.wsgi_app.prepare_update() else b"busy"
-                        )
+                    if isinstance(payload, str):
+                        conn.sendall(control(server.wsgi_app, payload).encode())
                         continue
                     ip, pw = payload
                     del payload
@@ -77,6 +99,9 @@ def main():
             "pair",
             "login",
             "health",
+            "status",
+            "addresses",
+            "cancel-login",
             "prepare-update",
             "profiles",
             "save-profile",
@@ -90,8 +115,22 @@ def main():
     parser.add_argument("--name")
     parser.add_argument("--https-fingerprint")
     args = parser.parse_args()
+    if args.action == "addresses":
+        addresses = lan.lan_addresses()
+        if not addresses:
+            parser.error("No private IPv4 address found. Check Ethernet or Wi-Fi.")
+        for ip in addresses:
+            print(ip)
+        return
     if args.action in ("profiles", "save-profile", "remove-profile"):
         import profiles
+
+        if Path(__file__).parent == Path("/opt/myxiaomi") and not os.environ.get(
+            "LOCALAPPDATA"
+        ):
+            if os.geteuid() == 0 and args.action != "profiles":
+                parser.error("Run profile changes as myxiaomi with sudo -u myxiaomi.")
+            os.environ["LOCALAPPDATA"] = "/var/lib/myxiaomi"
 
         if args.action == "remove-profile":
             if (
@@ -121,18 +160,21 @@ def main():
             print(ip, "HTTPS" if secure else "HTTP", name)
         return
     state = Path(os.environ.get("RUNTIME_DIRECTORY", "/run/myxiaomi")) / "pair.json"
-    if args.action == "prepare-update":
-        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
-            conn.settimeout(10)
-            conn.connect(str(state.with_suffix(".sock")))
-            conn.sendall(b'"prepare-update"\n')
-            print(conn.recv(16).decode())
+    if args.action in ("prepare-update", "cancel-login"):
+        try:
+            print(command(state, args.action))
+        except (OSError, RuntimeError):
+            parser.error(
+                "Dashboard control unavailable. Check service status and permissions."
+            )
         return
-    if args.action == "health":
-        import ssl
+    if args.action in ("status", "health"):
         import hashlib
         import http.client
+        import ssl
 
+        if not state.exists():
+            parser.error("Sharing is offline. Check the myxiaomi service or container.")
         host, _, fingerprint = json.loads(state.read_text())
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         context.check_hostname = False
@@ -149,6 +191,14 @@ def main():
                 raise RuntimeError("Pairing page unavailable")
         finally:
             conn.close()
+        if args.action == "status":
+            print(f"Dashboard reachable locally at https://{host}:8443")
+            print("Certificate SHA-256", fingerprint)
+            print("Unused admin login QR:", command(state, "status"))
+            for tool, label in (("ip", "Route checks"), ("ping", "Link quality tests")):
+                print(
+                    label, "—", tool, "installed" if shutil.which(tool) else "missing"
+                )
         return
     if args.action in ("pair", "login"):
         if not state.exists():
@@ -180,7 +230,9 @@ def main():
                     "Login failed. Check the router profile, password and certificate."
                 )
             segno.make_qr(link, error="m").terminal(compact=True)
-            print("Single use. Expires in 90 seconds.")
+            print(
+                "Single use. Expires in 90 seconds. Run cancel-login to revoke it sooner."
+            )
             return
         segno.make_qr(url, error="m").terminal(compact=True)
         print(

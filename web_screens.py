@@ -19,10 +19,11 @@ class BrowserScreens(app.App):
     def __getattr__(self, name):
         raise AttributeError(name)
 
-    def __init__(self, router, peer):
+    def __init__(self, router, peer, *, compatibility=False):
         self.ui = UI(self)
         self.r = router
         self.peer = peer
+        self.compatibility = compatibility
         self.last = router.host
         self.cv = threading.Condition()
         self.timers = set()
@@ -50,7 +51,7 @@ class BrowserScreens(app.App):
         self.notice = self.notice or "Reconnect to verify the new router settings."
 
     def loaded(self, data):
-        if not s.validated(data):
+        if self.compatibility == s.validated(data):
             self.login()
             return
         self.data = data

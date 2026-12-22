@@ -49,7 +49,7 @@ def web_check():
                 "--max-time",
                 "3",
                 "-o",
-                "NUL",
+                os.devnull,
                 "-w",
                 "%{http_code}",
                 "https://www.microsoft.com/",
@@ -113,7 +113,7 @@ def run(r, expected, control, emit):
     require(original[1] in (0, 1, 2), "Unsupported routing mode.")
     require(
         mg.mac(r.client_mac) not in mg.policy_state(r.api(mg.RULES)),
-        "This PC has a device routing rule. The test cannot isolate failover.",
+        "The app host has a device routing rule. The test cannot isolate failover.",
     )
     if original[1]:
         active = "WAN" + str(original[1])

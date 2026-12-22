@@ -2,13 +2,39 @@
 
 This independent English-language router manager includes a native Windows application and an optional HTTPS dashboard for phones and computers on a trusted LAN. Xiaomi BE6500 (RN02) China firmware 1.0.64 is the validated configuration target. Other compatible firmware opens in read-only mode.
 
+## Live monitoring and troubleshooting
+
+Select **Live traffic & health** on the LAN dashboard or **Overview** on Windows. The chart samples the router's aggregate upload and download speeds every five seconds, keeping up to 60 samples in memory. It is not a speed test. Switching pages or refreshing starts a new chart. Background browser tabs pause sampling. Graph updates do not extend the administrator session.
+
+**Network health** checks a snapshot of Xiaomi settings and suggests what to investigate. It does not change configuration or prove internet access. Select **Devices** for the five busiest clients at the last refresh. Client counters can include local traffic.
+
+The Pi dashboard shows the service's resident RAM, app files, stored profiles and certificate pins, and remaining shared storage. Use **Refresh** to update the readings. Native installations include the virtual environment in app storage. Docker measurements exclude base image layers and installed system packages. See [Pi controls](PI.md) for host diagnostics.
+
+Use **Light / dark** in the Windows manager or launcher. The browser supports **System**, **Light** and **Dark** and saves your choice locally.
+
+### Run a speed test
+
+Choose **Internet → Run speed test**. After confirmation the app uses four HTTPS connections to [Cloudflare's measurement service](https://github.com/cloudflare/speedtest). It times actual transfers, reports aggregate Mbps and measures median HTTPS latency and variation over five requests. The test uses up to about 560 MB of payload, plus protocol overhead. **Stop test** cancels outstanding work as connections return.
+
+The test runs on the Windows or Pi host. Its CPU, Wi-Fi, Ethernet and routing policy can limit the result. A phone viewing the LAN dashboard controls the host test. The result does not measure the phone's Wi-Fi speed or prove how traffic splits between WANs. No DNS or routing changes are made.
+
+## Wi-Fi pairing and English labels
+
+Open **Wireless → Pair devices · QR and WPS**. In the LAN dashboard, start with **All settings & tests**, or **Router details → Wireless** on compatible unvalidated models.
+
+- **Show Wi-Fi QR** asks before reading the saved Wi-Fi password on a validated router. Scan the code with a phone camera and choose **Hide QR code** afterward. Anyone who can see the code can recover the password.
+- **Enter Wi-Fi details** and **Guest Wi-Fi QR** generate a code locally from the existing network name, security and password. A guest code requires a separate guest network. Generating a code does not create that network or isolate visitors.
+- Opening the pairing screen checks the authenticated Wi-Fi page for a compatible WPS push-button form. The app offers **Start WPS pairing** only when it recognizes one. Confirm only with your device ready, as nearby devices could join during the pairing window. Check **Devices** afterward. RN02 firmware 1.0.64 did not advertise a compatible form. WPS support has been tested with simulated forms only.
+
+In **System → Load time zones**, the current zone is selected by default. Cities and offsets identify the router's options. The router supplies the seasonal rules. **Ethernet ports** translates built-in gaming and aggregation assignments while preserving custom names.
+
 ## Connected devices and connection history
 
 In the desktop app or the LAN dashboard's full settings, open **Overview** or **Devices**. Select a device under Ethernet, 2.4 GHz, 5 GHz or Other to see its addresses, internet permission, traffic rates and connection time when available. **Refresh** updates the snapshot. The branches represent connection types and do not identify physical switches or access points.
 
 Choose **Show disconnect history** for events matching the selected MAC address. For all devices, open **System → Read router logs** and filter by Wi-Fi, Channel or WAN. Times come from the router. The app reads supported events from retained logs in memory. Roaming, sleep and changes to a device's private MAC address can affect this history. Keep raw system log downloads private because they may contain passwords.
 
-## [Release v1.0.8](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/tag/v1.0.8)
+## [Release v1.0.9](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/tag/v1.0.9)
 
 **Upgrading from v1.0.6 or earlier on Windows?** Download each Windows app you use and replace the old executable once. Your profiles and saved logins stay in place. Future stable updates install automatically while the app is running and take effect when you reopen it.
 
@@ -102,13 +128,13 @@ For a new installation, use the commands below on a 64-bit Pi with Docker Engine
 
 ```sh
 sudo systemctl enable --now docker
-sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.8
+sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.9
 sudo docker run -d --name myxiaomi --network host --restart unless-stopped \
   --stop-timeout 90 --cap-drop ALL --security-opt no-new-privileges:true \
   -e LAN_ADDRESS=192.168.31.50 \
   -v myxiaomi-data:/var/lib/myxiaomi \
   --tmpfs /run/myxiaomi:mode=0700,uid=10001,gid=10001 \
-  ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.8
+  ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.9
 sudo docker ps --filter name=myxiaomi
 sudo docker exec -it myxiaomi python pi_server.py pair
 ```
@@ -130,8 +156,8 @@ Use the current [compose.yaml](compose.yaml) from this repository. In a new dire
 ```sh
 sudo systemctl enable --now docker
 curl -fsSLO https://raw.githubusercontent.com/RafaelTechHub/MyXiaomiRouter/main/compose.yaml
-printf 'LAN_ADDRESS=192.168.31.50\nMYXIAOMI_IMAGE=ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.8\n' > .env
-sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.8
+printf 'LAN_ADDRESS=192.168.31.50\nMYXIAOMI_IMAGE=ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.9\n' > .env
+sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.9
 sudo docker compose up -d
 sudo docker compose ps
 sudo docker compose exec myxiaomi python pi_server.py pair
@@ -203,7 +229,7 @@ The ordinary QR opens the pairing page. **Sign in by QR** creates a private link
 2. **Start the server.** Click **Start HTTPS sharing** and wait for **Local HTTPS verified on this PC**. Keep the launcher open and the PC awake. The browser does not open automatically.
 3. **Open the address.** On the same trusted LAN, scan the launcher QR code with your phone camera. Windows generates it offline after the local check. It contains only the HTTPS address. You still need the separate pairing code. Alternatively, click **Copy URL** and paste it into a browser on the PC, or enter the displayed address on a phone connected to the same trusted LAN. Include `https://` and `:8443`. For example, if the launcher shows `192.168.31.50`, open `https://192.168.31.50:8443`. Always use the address shown by your own launcher.
 4. **Verify and pair.** Each start generates a self-signed certificate and a new pairing code. Compare the certificate's SHA-256 fingerprint in the browser with the launcher before entering anything. If the fingerprints differ or the browser cannot display one, stop and use the native desktop app. On Windows, click **Copy pairing code** in the launcher and paste it into the browser with **Ctrl+V**. On a phone, type the displayed code or use **Sign in by QR**.
-5. **Sign in.** Choose the default Xiaomi address or a profile previously saved in the desktop app. Enter the router administrator password. The browser cannot retrieve a saved Windows login. Browser-to-PC traffic uses HTTPS. The PC-to-router connection follows the selected profile.
+5. **Sign in.** Choose the default Xiaomi address or a profile saved in the desktop app, the LAN launcher or the Pi service. Enter the router administrator password. The browser cannot retrieve a saved Windows login. Browser-to-PC traffic uses HTTPS. The PC-to-router connection follows the selected profile.
 6. **Finish.** Stop automatic balancing and restore the baseline if active. Sign out of the dashboard and click **Stop sharing** to invalidate the pairing code. Closing a browser tab alone leaves the server running. Sessions expire after 15 minutes without requests.
 
 ### Troubleshooting LAN access
@@ -250,12 +276,12 @@ Open `dist/MyXiaomiRouter.exe` after building. The standalone build needs neithe
 
 Select **All settings & tests** on the paired dashboard. Use the sidebar on a PC or choose a page and tap **Go** on a phone. Available sections follow the router response. The browser uses the same 27 configuration and diagnostic screens as the Windows app, including WAN, Wi-Fi, VPN, QoS, forwarding, schedules, recovery and firmware tools. Changes that need confirmation display a separate review page.
 
-- **DNS benchmark** runs probes from the Windows host. Testing both uplinks can switch the entire network temporarily. Review the individual WAN results before applying any DNS changes.
+- **DNS benchmark** runs probes from the Windows or Raspberry Pi host. Testing both uplinks can switch the entire network temporarily. Review the individual WAN results before applying any DNS changes.
 - **Adaptive balancing** uses the host's temporary routing rule. Automatic mode affects all clients. Keep the page open and the PC awake. The page refreshes while monitoring. Stop and restore the original weights before navigating away. Signing out, stopping the launcher or session expiry also attempts cleanup. Closing a tab alone does not stop the server immediately.
 - **Failover test** guides the operator through interrupting upstream internet and restoring service. Keep the Ethernet connection up for the upstream test.
-- **Backup and logs** produce session-specific downloads. Save them privately before leaving the page. Uploads are staged in a temporary folder on the Windows host. Automatic cleanup runs when leaving that screen or ending the session. Review the installed version after firmware operations.
+- **Backup and logs** produce session-specific downloads. Save them privately before leaving the page. Uploads are staged in a temporary folder on the dashboard host. Automatic cleanup runs when leaving that screen or ending the session. Review the installed version after firmware operations.
 
-Only one browser session can manage a router at a time. Avoid simultaneous edits from other management tools. Profiles, Windows Credential Manager and certificate trust remain local Windows operations. The browser does not retrieve saved administrator passwords. Share the pairing code only with trusted administrators. Both executables are unsigned.
+Only one browser session can manage a router at a time. Avoid simultaneous edits from other management tools. Manage profiles and certificate trust on the host. The Windows launcher has a **Router profiles** button. After pairing with a code, **Switch router** returns to the profile picker when multiple routers are saved. Each router requires a fresh login. A single-use login QR is restricted to one router. The browser does not retrieve saved administrator passwords. Share the pairing code only with trusted administrators. Both executables are unsigned.
 
 The 27-screen browser regression uses simulated responses. Physical phone access and live browser configuration writes remain unverified.
 

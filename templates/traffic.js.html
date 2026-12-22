@@ -1,0 +1,22 @@
+const chart = document.querySelector('.traffic');
+if(chart){
+ const status=document.createElement('small');
+ chart.after(status);
+ async function sampleTraffic(){
+  if(sent || !chart.isConnected)return;
+  if(!document.hidden){
+   try{
+    const fields=new URLSearchParams({csrf:form.elements.csrf.value,revision:form.elements.revision.value});
+    const response=await fetch('/traffic',{method:'POST',body:fields,redirect:'error',cache:'no-store'});
+    if([401,403,409].includes(response.status)){status.textContent='Monitoring paused. Refresh or sign in again.';return}
+    if(!response.ok)throw Error();
+    const svg=await response.text();
+    if(!svg.startsWith('<svg '))throw Error();
+    chart.innerHTML=svg;
+    status.textContent='';
+   }catch{status.textContent='Last reading shown. Waiting for the router…'}
+  }
+  setTimeout(sampleTraffic,5000);
+ }
+ setTimeout(sampleTraffic,5000);
+}

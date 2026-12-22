@@ -1,4 +1,4 @@
-"""Measure one Windows client on each RN02 uplink without changing global routing."""
+"""Measure the app host on each RN02 uplink without changing global routing."""
 
 import itertools
 import os
@@ -85,7 +85,10 @@ def ping(host, count, stop=None):
             host,
             timeout=25,
         )
-        require(result.returncode in (0, 1), "Ping failed.")
+        require(
+            result.returncode in (0, 1),
+            "Ping failed. Check that the app host can send IPv4 pings.",
+        )
         outputs.append(result.stdout)
     return parse_ping(b"\n".join(outputs), count)
 
@@ -160,7 +163,7 @@ def compare(r, expected, count=30, progress=lambda message: None, stop=None):
     original = mg.policy_state(r.api(mg.RULES))
     require(
         addr not in original,
-        "This PC already has a WAN preference. It was left untouched.",
+        "The app host already has a WAN preference. It was left untouched.",
     )
     manual = not any(x["mac"].upper() == addr for x in r.api(mg.CLIENTS)["info"])
     health = mg.diagnose(r)
@@ -168,6 +171,17 @@ def compare(r, expected, count=30, progress=lambda message: None, stop=None):
         all(health.get(k) == "Online" for k in bench.PATHS),
         "Both WANs must pass diagnostics.",
     )
+    if os.name == "posix":
+        # Pi services can lack permission for ICMP. Catch this before routing
+        # the dashboard host through a different WAN or creating a policy.
+        try:
+            sample = ping("127.0.0.1", 1, stop)
+        except (RuntimeError, ValueError):
+            sample = None
+        require(
+            sample and sample.received,
+            "Local ping failed. Check iputils-ping and the service user's ping permissions. No routing changes made.",
+        )
     reports = {}
     exits = []
     allowed = set()
@@ -185,7 +199,7 @@ def compare(r, expected, count=30, progress=lambda message: None, stop=None):
                 and configuration(r) == expected,
                 "Router configuration changed mid-test.",
             )
-            progress("Routing this PC through " + wan)
+            progress("Routing the app host through " + wan)
             set_rule(r, addr, wan, before, manual=manual, allowed=allowed)
             allowed = {wan}
             previous = wan
@@ -214,12 +228,12 @@ def compare(r, expected, count=30, progress=lambda message: None, stop=None):
             progress(wan + " complete")
     finally:
         if allowed:
-            progress("Removing temporary PC preference")
+            progress("Removing temporary host preference")
             try:
                 remove_temporary(r, addr, allowed)
             except Exception as exc:
                 raise RuntimeError(
-                    "Cleanup unconfirmed. Check Multi-WAN → Device routing policies for this PC."
+                    "Cleanup unconfirmed. Check Multi-WAN → Device routing policies for the app host."
                 ) from exc
     require(
         mg.policy_state(r.api(mg.RULES)) == original and configuration(r) == expected,
@@ -303,7 +317,7 @@ class Controller:
         )
         require(
             mg.mac(r.client_mac) not in mg.policy_state(r.api(mg.RULES)),
-            "Check this PC's routing rule first.",
+            "Check the app host's routing rule first.",
         )
         plan = mg.dual(
             state,

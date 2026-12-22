@@ -6,6 +6,9 @@ from router import Router, vault
 import router as transport
 import profiles
 import connections
+import wifi_qr
+import wifi_wps
+import monitoring
 from settings import *
 import advanced as adv
 import management as mg
@@ -193,6 +196,8 @@ class App(tk.Tk):
             "Treeview.Heading", background="#e5efff", foreground=INK, padding=7
         )
         style.configure("TEntry", padding=4)
+        import appearance
+        appearance.install(self)
         self.busy = False
         self.links = {}
         self.balance = None
@@ -226,6 +231,7 @@ class App(tk.Tk):
             width=min(820, max(570, int(self.winfo_fpixels("1i") * 5.9))),
         )
         label(box, "MI   /   LOCAL ADMINISTRATION", 10, BLUE, True)
+        button(panel(box), "Light / dark", self.toggle_theme, False)
         label(box, "MyXiaomiRouter", 25, INK, True)
         row = panel(box)
         self.selector = ttk.Combobox(row, state="readonly", width=24)
@@ -511,6 +517,7 @@ class App(tk.Tk):
         top = panel(main, BG)
         self.toolbar = top
         button(top, "Refresh", self.refresh, False)
+        button(top, "Light / dark", self.toggle_theme, False)
         self.titlebar = label(top, "", 21, INK, True, "left")
         self.note = label(
             main, "Connected  •  " + ("HTTPS" if self.r.https else "HTTP"), 10, BLUE
@@ -594,6 +601,10 @@ class App(tk.Tk):
 
         if t == "Overview":
             model, version = identity(self.data)
+            monitoring.live(self)
+            resources = monitoring.resource_rows()
+            if resources:
+                self.facts("Dashboard host resources", resources)
             self.facts(
                 "Detected router",
                 [
@@ -634,6 +645,7 @@ class App(tk.Tk):
                 ],
             )
         elif t == "Wireless":
+            self.pair_button()
             self.table(
                 ("Network", "Channel", "Security"),
                 rows(WIFI, "info", "ssid channel encryption"),
@@ -880,7 +892,7 @@ class App(tk.Tk):
             def begin(auto):
                 if self.busy:
                     return
-                message = "Each check temporarily routes this PC over each WAN, checks public IPv4 via ipify and pings three providers and your router. Connections on this PC may drop. Its temporary rule will be removed after testing."
+                message = "Each check temporarily routes the computer running MyXiaomiRouter through each WAN, checks public IPv4 via ipify and pings three providers and your router. The host may lose connectivity. Its temporary rule will be removed after testing."
                 if auto:
                     message += f"\n\nWhile signed in, repeat every {interval.get()}. After two poor rounds, halve the affected WAN’s configured capacity to reduce its weight for all devices. Restore after three healthy rounds. Changes may interrupt service. If interrupted, review Multi-WAN."
                 if not self.ui.messagebox.askokcancel(
@@ -1286,14 +1298,19 @@ class App(tk.Tk):
         row = self.ui.panel(self.body, BG)
         for k, v in [
             ("Online devices", d["count"]["online"]),
-            ("Download", rate(d["wan"]["downspeed"])),
-            ("Upload", rate(d["wan"]["upspeed"])),
+            ("CPU cores", h["cores"] if "cores" in h else d["cpu"]["core"]),
+            ("Uptime", f"{int(float(d['upTime'])) // 3600} hours"),
         ]:
             box = self.ui.tk.Frame(row, bg="white", padx=15, pady=15)
             box.pack(side="left", fill="both", expand=True, padx=3)
             self.ui.label(box, k, 10, GRAY)
             self.ui.label(box, str(v), 17, BLUE, True)
+        monitoring.live(self)
         self.uplink_summary()
+        monitoring.report(self)
+        resources = monitoring.resource_rows()
+        if resources:
+            self.facts("Dashboard host resources", resources)
         connections.diagram(self)
         self.topology()
         hours = int(float(d["upTime"])) // 3600
@@ -1365,6 +1382,7 @@ class App(tk.Tk):
 
     def devices(self):
         devices = self.data[DEV]["list"]
+        monitoring.top_clients(self, devices)
         connections.diagram(self)
         query = self.ui.field(
             self.ui.panel(self.body, padx=12), "Find by name, IP or MAC"
@@ -1666,22 +1684,8 @@ class App(tk.Tk):
 
         self.ui.button(row, "Suggest WAN type", detect, False)
 
-        def speed():
-            if self.ui.messagebox.askokcancel(
-                "Speed test",
-                "Contact Xiaomi’s test service and use available bandwidth?",
-                default="cancel",
-            ):
-                self.run(
-                    lambda: self.r.api(adv.MI + "bandwidth_test", {"new": 1}),
-                    lambda x: self.ui.messagebox.showinfo(
-                        "Speed test",
-                        f"Download {x.get('bandwidth', '—')} Mbps    Upload {x.get('bandwidth2', '—')} Mbps",
-                    ),
-                    "Testing speed…",
-                )
-
-        self.ui.button(row, "Speed test", speed, False)
+        import speed_test
+        speed_test.render(self, f)
         box = self.ui.panel(f)
         if int(self.data.get(mg.MULTI, {}).get("multiwan", {}).get("enable", 0)):
             self.ui.label(
@@ -2111,8 +2115,21 @@ class App(tk.Tk):
         self.ui.messagebox.showinfo("Request accepted", msg)
         self.login()
 
+    def pair_button(self):
+        self.ui.button(self.ui.panel(self.body), "Pair devices · QR and WPS", self.pair_devices)
+
+    def pair_devices(self):
+        if self.busy:
+            return
+        self.ui.clear(self.body)
+        self.canvas.yview_moveto(0)
+        self.ui.button(self.ui.panel(self.body), "Back to Wireless", lambda: self.show("Wireless"), False)
+        wifi_qr.render(self)
+        wifi_wps.render(self)
+
     def wifi(self, shared=None):
         d = self.data[WIFI]
+        self.pair_button()
         if shared is None:
             shared = int(d["bsd"])
 
@@ -3875,7 +3892,7 @@ class App(tk.Tk):
         d = self.data[mg.PORTS]
         self.table(
             ("Port", "Link speed", "Assignment"),
-            [(x["port"], x.get("speed", "—"), x["service"]) for x in d["ports"]],
+            [(x["port"], x.get("speed", "—"), mg.port_label(x["service"])) for x in d["ports"]],
         )
         f = self.card("Port assignments")
         services = [k for k, v in mg.SERVICES.items() if mg.PS + v in self.data]
@@ -4199,7 +4216,7 @@ class App(tk.Tk):
                 value = mg.mac(client.get())
                 require(
                     not remove or value != getattr(self.r, "client_mac", ""),
-                    "Keep this computer authorized.",
+                    "Keep the computer running MyXiaomiRouter authorized.",
                 )
                 self.apply(
                     ("Revoke " if remove else "Allow ") + value,
@@ -4217,7 +4234,7 @@ class App(tk.Tk):
         f = self.card("Router clock")
         d = self.data[mg.TIME]
         self.ui.label(
-            f, str(mg.router_time(d)) + "    " + str(d["time"]["timezone"]), 11, BLUE
+            f, str(mg.router_time(d)) + "    " + mg.current_zone(d["time"]), 11, BLUE
         )
         value = self.ui.field(f, "Local date and time", str(mg.router_time(d)))
 
@@ -4238,12 +4255,22 @@ class App(tk.Tk):
                 if not opts:
                     self.ui.messagebox.showinfo("Time zones", "No time zones returned.")
                     return
-                choice = self.ui.field(f, "Time zone", "", opts)
+                active = str(d["time"].get("index", ""))
+                current = next((k for k, (i, _) in opts.items() if i == active), "")
+                choice = self.ui.field(f, "Time zone", current, opts)
+                self.ui.label(
+                    f, "Offsets are from the router’s list. Seasonal rules may change the local time.",
+                    10, GRAY, wraplength=520,
+                )
 
                 def tz():
+                    require(choice.get() in opts, "Choose a time zone.")
                     idx, zone = opts[choice.get()]
+                    if idx == active:
+                        self.ui.messagebox.showinfo("Time zone", "This time zone is already selected.")
+                        return
                     self.apply(
-                        "Change time zone to " + zone,
+                        "Change time zone to " + choice.get(),
                         mg.TIME,
                         adv.MI + "set_sys_time",
                         dict(timezone=zone, index=idx),
@@ -4913,7 +4940,7 @@ class App(tk.Tk):
         if getattr(self.r, "client_mac", None):
             self.ui.button(
                 row,
-                "Use this computer",
+                "Use app host MAC",
                 lambda: address.set(self.r.client_mac),
                 False,
                 "left",

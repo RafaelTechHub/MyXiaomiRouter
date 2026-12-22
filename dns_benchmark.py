@@ -111,12 +111,14 @@ def check_gateway(host, ips):
     import sys
 
     if sys.platform.startswith("linux"):
-        import json, subprocess
+        import json, shutil, subprocess
 
+        tool = shutil.which("ip", path="/usr/sbin:/usr/bin:/sbin:/bin")
+        require(tool, "Install iproute2 on the app host to verify Linux routes.")
         for ip in ips:
             try:
                 reply = subprocess.run(
-                    ["/usr/sbin/ip", "-j", "route", "get", str(IPv4Address(ip))],
+                    [tool, "-j", "route", "get", str(IPv4Address(ip))],
                     timeout=4,
                     capture_output=True,
                     check=True,
@@ -127,6 +129,7 @@ def check_gateway(host, ips):
                 subprocess.SubprocessError,
                 ValueError,
                 IndexError,
+                TypeError,
                 AttributeError,
                 KeyError,
             ):

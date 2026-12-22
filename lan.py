@@ -14,6 +14,8 @@ from tempfile import TemporaryDirectory
 from flask import Flask, abort, redirect, render_template, request
 
 import management as mg
+import monitoring
+import traffic
 import profiles
 import router
 import settings as s
@@ -127,6 +129,7 @@ def view(r, d, peer):
 
     return {
         "model": " · ".join(s.identity(d)),
+        "resources": monitoring.resource_rows(),
         "editable": s.validated(d),
         "host": r.host,
         "name": d.get(s.NAME, {}).get("name") or r.host,
@@ -199,6 +202,9 @@ def create_app(host, code):
     from web_screens import BrowserScreens
 
     sessions = {}
+    # Only devices paired with the host code can return to the router picker.
+    # A single-use QR sign-in is limited to its original router.
+    paired_sessions = set()
     screens = {}
     issues = []
     pending = {}
@@ -275,6 +281,7 @@ def create_app(host, code):
             return response
 
     def discard(key):
+        paired_sessions.discard(key)
         messages.pop(key, None)
         item = sessions.pop(key, None)
         if item:
@@ -330,7 +337,7 @@ def create_app(host, code):
                 "Cache-Control": "no-store",
                 # Browser form POSTs need the same-origin Origin header.
                 "Referrer-Policy": "same-origin",
-                "Content-Security-Policy": f"default-src 'none'; script-src 'nonce-{getattr(g, 'nonce', 'none')}'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+                "Content-Security-Policy": f"default-src 'none'; connect-src 'self'; script-src 'nonce-{getattr(g, 'nonce', 'none')}'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
                 "X-Content-Type-Options": "nosniff",
             }
         )
@@ -363,6 +370,33 @@ def create_app(host, code):
                 403,
             )
 
+    @app.post("/traffic")
+    def sample_traffic():
+        # Polling must never prolong an idle administrator session.
+        key = request.cookies.get(COOKIE, "")
+        with lock:
+            expire()
+            screen = screens.get(key)
+            if not screen or key not in sessions or request.form.get("csrf") != sessions[key][2]:
+                abort(403)
+        with screen.cv:
+            samples = getattr(screen, "traffic_samples", None)
+            if (screen.closing or screen.signed_out or screen.current != "Overview"
+                    or not screen.revision or request.form.get("revision") != screen.revision
+                    or samples is None):
+                abort(409)
+            if screen.busy or screen.executing or screen.modal:
+                abort(503)
+            now = time.monotonic()
+            if now - getattr(screen, "last_sample", -10) >= 4:
+                screen.last_sample = now
+                try:
+                    if not monitoring.record(samples, screen.r.api(s.STATUS)):
+                        abort(503)
+                except (RuntimeError, ValueError, AttributeError):
+                    abort(503)
+            return traffic.svg(traffic.series(samples)), 200, {"Content-Type": "image/svg+xml"}
+
     @app.route("/settings", methods=["GET", "POST"])
     def settings_page():
         key = request.cookies.get(COOKIE, "")
@@ -386,10 +420,13 @@ def create_app(host, code):
                 except (RuntimeError, ValueError, TypeError, AttributeError):
                     discard(key)
                     return redirect("/", 303)
-                if request.method != "GET" or not supported:
+                if request.method != "GET":
                     abort(403)
-                screen = screens[key] = BrowserScreens(r, request.remote_addr)
+                screen = screens[key] = BrowserScreens(
+                    r, request.remote_addr, compatibility=not supported
+                )
                 with screen.cv:
+                    screen.current = request.args.get("page", "Overview")
                     screen.refresh()
             if request.method == "POST":
                 request.max_content_length = 128 * 1024
@@ -470,6 +507,7 @@ def create_app(host, code):
                     else:
                         token = secrets.token_urlsafe(32)
                         pending.pop(key, None)
+                        paired_sessions.add(token)
                         sessions[token] = (
                             r,
                             time.monotonic() + 900,
@@ -507,6 +545,17 @@ def create_app(host, code):
                 screens.pop(key)
             if post and any(other.r.host == r.host for other in screens.values()):
                 abort(409)
+            if action == "switch-router":
+                if key not in paired_sessions or len(pending) >= 50:
+                    abort(403)
+                discard(key)
+                token = secrets.token_urlsafe(32)
+                pending[token] = time.monotonic() + 300
+                response = redirect("/", 303)
+                response.set_cookie(
+                    COOKIE, token, secure=True, httponly=True, samesite="Strict"
+                )
+                return response
             sessions[key] = (r, time.monotonic() + 900, csrf)
             notice = messages.pop(key, "")
             if post:
@@ -522,7 +571,10 @@ def create_app(host, code):
             except (ValueError, TypeError, KeyError, RuntimeError, AttributeError):
                 discard(key)
                 return redirect("/", 303)
-            return render_template("lan.html", csrf=csrf, notice=notice, **data)
+            return render_template(
+                "lan.html", csrf=csrf, notice=notice,
+                switchable=key in paired_sessions and len(routers()) > 1, **data
+            )
 
     return app
 
@@ -657,8 +709,11 @@ def main(share=None):
     from tkinter import messagebox, ttk
 
     root = tk.Tk()
+    import appearance
+    import lan_profiles
     root.title("MyXiaomiRouter | LAN browser access")
     root.configure(bg="#eff5ff", padx=26, pady=24)
+    appearance.install(root)
 
     def text(value, size=11):
         tk.Label(
@@ -688,6 +743,10 @@ def main(share=None):
     refresh()
     rescan = ttk.Button(row, text="Refresh addresses", command=refresh)
     rescan.pack(side="left", padx=6)
+    controls = ttk.Frame(root)
+    controls.pack(anchor="w", pady=4)
+    ttk.Button(controls, text="Router profiles", command=lambda: lan_profiles.open_dialog(root)).pack(side="left")
+    ttk.Button(controls, text="Light / dark", command=root.toggle_theme).pack(side="left", padx=6)
     text("Only share with trusted administrators. Close this window to stop sharing.")
     details = tk.StringVar()
     url = tk.StringVar()

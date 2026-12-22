@@ -40,6 +40,8 @@ class Node:
         self.visible = True
         self.dead = False
         self.rows = {}
+        self.row_tags = {}
+        self.tag_colors = {}
         self.selected = []
         self.onselect = None
         self.var = props.get("variable", Var())
@@ -77,15 +79,19 @@ class Node:
     def ignore(self, *args, **kw):
         pass
 
-    yview = yview_moveto = set = heading = column = tag_configure = ignore
+    yview = yview_moveto = set = heading = column = ignore
+
+    def tag_configure(self, name, *, foreground):
+        self.tag_colors[name] = foreground
 
     def insert(self, *args, values=None, iid=None, **kw):
         if self.kind == "field":
             self.var.set(args[-1])
         else:
-            self.rows[str(iid) if iid is not None else str(len(self.rows))] = (
-                values if values is not None else (args[-1],)
-            )
+            key = str(iid) if iid is not None else str(len(self.rows))
+            self.rows[key] = values if values is not None else (args[-1],)
+            if kw.get("tags"):
+                self.row_tags[key] = kw["tags"]
 
     def get_children(self):
         return list(self.rows)
@@ -93,6 +99,7 @@ class Node:
     def delete(self, *keys):
         for key in keys:
             self.rows.pop(key, None)
+            self.row_tags.pop(key, None)
         self.selected = []
 
     def selection(self):
@@ -138,6 +145,12 @@ class UI:
 
     def panel(self, parent, *args, **kw):
         return Node(parent)
+
+    def wifi_code(self, parent, qr):
+        return Node(parent, "wifi_code", matrix=qr.matrix)
+
+    def traffic(self, parent, svg):
+        return Node(parent, "traffic", svg=svg)
 
     def clear(self, parent):
         for child in parent.winfo_children():
@@ -237,7 +250,25 @@ class Renderer:
             return f"<{tag}>{title}</{tag}>" if title else ""
         if k == "chart":
             return svg(p)
+        if k == "traffic":
+            return '<div class="traffic">' + p["svg"] + '</div>'
+        if k == "wifi_code":
+            matrix = p["matrix"]
+            size = len(matrix) + 8
+            path = "".join(
+                f"M{x + 4} {y + 4}h1v1h-1z"
+                for y, row in enumerate(matrix)
+                for x, bit in enumerate(row)
+                if bit
+            )
+            return (
+                f'<svg viewBox="0 0 {size} {size}" style="background:white;min-width:0;max-width:320px" '
+                'role="img" aria-label="Wi-Fi QR code" shape-rendering="crispEdges">'
+                f'<path fill="black" d="{path}"/></svg>'
+            )
         if k in ("check", "field", "table"):
+            if k == "field" and p.get("state") == "readonly" and not p.get("secret"):
+                return f'<code class="readonly">{esc(w.var.get())}</code>'
             attr = f'name="{key}"'
             if locked or self.busy:
                 attr += " disabled"
@@ -248,7 +279,7 @@ class Renderer:
             if k == "check":
                 return f'<label class="check"><input type="checkbox" {attr} {"checked" if w.var.get() else ""}>{title}</label>'
             if k == "table":
-                columns = p.get("columns", ())
+                columns = p.get("columns", ("Rule",))
                 select = p.get("selectmode") != "none"
                 header = ("<th>Pick</th>" if select else "") + "".join(
                     f"<th>{esc(c)}</th>" for c in columns
@@ -260,13 +291,22 @@ class Renderer:
                         if p.get("selectmode") == "browse" or w.onselect
                         else "checkbox"
                     )
+                    color = next(
+                        (
+                            w.tag_colors[t]
+                            for t in w.row_tags.get(i, ())
+                            if t in w.tag_colors
+                        ),
+                        None,
+                    )
+                    style = f' style="color:{esc(color)}"' if color else ""
                     item = (
-                        f'<td><input type="{mode}" {attr} value="{esc(i)}" {"checked" if i in w.selected else ""}></td>'
+                        f'<td><input type="{mode}" {attr} aria-label="Select {esc(row[0])}" value="{esc(i)}" {"checked" if i in w.selected else ""}></td>'
                         if select
                         else ""
                     )
                     body.append(
-                        "<tr>"
+                        f"<tr{style}>"
                         + item
                         + "".join(f"<td>{esc(c)}</td>" for c in row)
                         + "</tr>"
@@ -292,6 +332,12 @@ class Renderer:
                 control = f'<input type="password" {attr} autocomplete="new-password" placeholder="{placeholder}">'
             else:
                 control = f'<input {attr} value="{esc(value)}" autocomplete="off">'
+            if w.var.listeners and not p.get("choices") and not p.get("secret"):
+                return (
+                    f"<label>{title}{control}</label>"
+                    f'<button name="cmd" value="update" {"disabled" if locked or self.busy else ""}>'
+                    "Search devices</button>"
+                )
             return f"<label>{title}{control}</label>"
         body = "".join(self.node(child, depth + 1) for child in w.children)
         if not body:
@@ -306,6 +352,12 @@ class Renderer:
         for key, w in self.fields.items():
             values = form.getlist(key)
             if w.kind == "table":
+                if w.props.get("selectmode") == "none":
+                    continue
+                if (w.props.get("selectmode") == "browse" or w.onselect) and len(
+                    values
+                ) > 1:
+                    raise ValueError("Select one row.")
                 if not all(i in w.rows for i in values):
                     raise ValueError("Refresh the table.")
                 if values != w.selected:

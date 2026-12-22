@@ -129,6 +129,63 @@ class Screens(unittest.TestCase):
             self.assertIn("Excessive retries", html)
             self.assertNotIn("Channel 44 (5220 MHz)", html)
 
+    def test_port_translations(self):
+        ports = dict(ports=[
+            dict(port="1", service="聚合口"),
+            dict(port="2", service="游戏网口"),
+            dict(port="3", service="Custom name"),
+        ])
+        self.w.data[m.PORTS] = ports
+        self.w.show("Ethernet ports")
+        html = self.draw()
+        for label in ("Gaming port", "Link aggregation", "Custom name"):
+            self.assertIn(f"<td>{label}</td>", html)
+        self.assertNotIn("游戏网口", html)
+        self.assertEqual(m.free_ports(ports, "game"), ["2"])
+        self.assertEqual(m.free_ports(ports, "wan2"), [])
+
+    def test_pairing_view(self):
+        self.w.show("Wireless")
+        with patch("wifi_wps.detect", return_value=None):
+            self.click("Pair devices · QR and WPS")
+            html = self.draw()
+        self.assertIn("Guest Wi-Fi QR", html)
+        self.assertIn("Show Wi-Fi QR", html)
+        self.assertIn("does not advertise", html)
+        self.click("Back to Wireless")
+        self.assertIn("Save wireless settings", self.draw())
+        self.assertFalse(self.r.posts)
+
+    def test_compatibility_pages(self):
+        self.r.https = True
+        view = BrowserScreens(self.r, "192.168.31.22", compatibility=True)
+        self.addCleanup(view.close)
+        snapshot = data(self.r)
+        snapshot[s.STATUS] = {"hardware": {"platform": "Other", "version": "1"}}
+        view.loaded(snapshot)
+        self.assertEqual(set(view.links), {"Overview", "Devices", "Wireless", "DHCP", "Internet", "Reservations"})
+        for page in view.links:
+            view.show(page)
+            self.assertTrue(Renderer(False).node(view.body))
+        view.show("Wireless")
+        html = Renderer(False).node(view.body)
+        self.assertIn("Pair devices", html)
+        self.assertNotIn("Save wireless settings", html)
+        self.assertFalse(self.r.posts)
+
+    def test_speed_test_confirmation(self):
+        self.w.show("Internet")
+        result = {"Download": (80, 10000000, 1), "Upload": (16, 2000000, 1)}
+        with patch("speed_test.measure", return_value=result) as measure:
+            self.click("Run speed test")
+            measure.assert_not_called()
+            self.confirm()
+            markup = self.draw()
+            self.assertIn("80.00 Mbps", markup)
+            self.assertIn("16.00 Mbps", markup)
+            measure.assert_called_once()
+        self.assertFalse(self.r.posts)
+
     def test_screens(self):
         self.assertCountEqual(self.w.links, app.App.pages)
         for title in self.w.pages:

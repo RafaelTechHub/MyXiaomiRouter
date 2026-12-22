@@ -1,0 +1,86 @@
+{% macro picker() -%}
+<label class="appearance">Theme
+<select id="appearance" aria-label="Color theme">
+<option value="system">System</option>
+<option value="light">Light</option>
+<option value="dark">Dark</option>
+</select></label>
+{%- endmacro %}
+{% macro head() -%}
+<script nonce="{{ g.nonce }}">
+(()=>{
+ const key='myxiaomirouter.theme';
+ const system=window.matchMedia('(prefers-color-scheme: dark)');
+ let mode='system';
+ function apply(value){
+   mode=['light','dark'].includes(value)?value:'system';
+   document.documentElement.dataset.theme=mode==='system'?(system.matches?'dark':'light'):mode;
+   const picker=document.getElementById('appearance');
+   if(picker)picker.value=mode;
+ }
+ try{apply(localStorage.getItem(key))}catch{apply('system')}
+ document.addEventListener('DOMContentLoaded',()=>{
+   const picker=document.getElementById('appearance');
+   picker.value=mode;
+   picker.addEventListener('change',()=>{
+     apply(picker.value);
+     try{localStorage.setItem(key,mode)}catch{}
+   });
+ });
+ window.addEventListener('storage',e=>{if(e.key===key||e.key===null)apply(e.newValue)});
+ system.addEventListener?.('change',()=>apply(mode));
+})();
+</script>
+<style>
+:root{color-scheme:light;--panel:#fff;--muted:#496384;--edge:#c4d4ea;--accent:#1454b2;--soft:#e8f1ff}
+:root[data-theme=dark]{color-scheme:dark;--panel:#142238;--muted:#b3c7e3;--edge:#354d6b;--accent:#91c5ff;--soft:#213a5d}
+.appearance{display:inline-flex;align-items:center;gap:9px;font-size:.88rem;margin:0;font-weight:600;color:inherit}
+.appearance select{width:auto;margin:0;padding:7px 9px;cursor:pointer;background:var(--panel);color:var(--accent);border:1px solid var(--edge);font-weight:600}
+.theme-row{display:flex;justify-content:flex-end}
+:focus-visible{outline:3px solid #3799fe;outline-offset:3px}
+button,a,summary,select{touch-action:manipulation}
+section,.stat,.login,.dialog{box-shadow:0 4px 16px #0d2a5308}
+nav a.secondary{padding:9px 14px;border-radius:10px}
+.row>*{max-width:100%;overflow-wrap:anywhere}
+.scroll svg,svg[aria-label="Wi-Fi QR code"]{background:white;forced-color-adjust:none}
+svg[aria-label="Wi-Fi QR code"]{margin:12px auto}
+.scroll:has(svg){border-radius:9px;background:white}
+[data-theme=dark] body{background:#0a1424;color:#edf4ff}
+[data-theme=dark] :is(section,.login,.stat,.dialog){background:var(--panel);border-color:var(--edge)}
+[data-theme=dark] .hero{background:linear-gradient(110deg,#133668,#1553aa)}
+[data-theme=dark] :is(label,p,small,.muted,nav strong){color:var(--muted)}
+[data-theme=dark] :is(.hero small,header small,.hub p){color:#edf5ff}
+[data-theme=dark] :is(a,summary,.stat b,.path span){color:var(--accent)}
+[data-theme=dark] :is(input,select){background:#0e1b30;color:#edf4ff;border-color:#536c8e}
+[data-theme=dark] :is(input,select):disabled{opacity:.8}
+[data-theme=dark] :is(.secondary,.path b,.path div div,.busy,th,code.readonly){background:var(--soft);color:#cde6ff}
+[data-theme=dark] :is(td,th,.row){border-color:var(--edge)}
+[data-theme=dark] .branch strong{background:var(--panel);color:var(--accent)}
+[data-theme=dark] nav button{color:#deecff}
+[data-theme=dark] :is(button:hover,nav .chosen){background:#1b60c6;color:white}
+[data-theme=dark] .pill{background:#113f3c;color:#8bf0ce}
+[data-theme=dark] .notice{background:#422e13;border-color:#725629;color:#ffe1a3}
+[data-theme=dark] .warn{color:#ffd084}
+[data-theme=dark] tr[style*="#185bc4"]{color:#91c5ff!important}
+[data-theme=dark] tr[style*="#a03b18"]{color:#ffaf90!important}
+[data-theme=dark] tbody tr:has(input:enabled):hover{background:#1c324e}
+[data-theme=dark] tbody tr:has(input:checked){background:#224a79}
+@media(max-width:600px){
+ h1{font-size:1.45rem;overflow-wrap:anywhere}
+ header>div,header{gap:10px}
+ header strong{flex-basis:100%}
+ header button{margin:0}
+ .dialog{margin:16px 10px}
+ .login{padding:20px;margin:20px auto}
+ .mobile{position:sticky;top:0;background:var(--panel);border-radius:12px;padding:6px;align-items:center}
+ .mobile button{margin:0}
+ .row button{margin-right:0}
+ td,th{padding:9px}
+ td:has(input){position:sticky;left:0;background:var(--panel)}
+ .path{grid-template-columns:1fr;gap:0}
+ .path span{transform:rotate(90deg);justify-self:center}
+ button,select,input:not([type=checkbox]):not([type=radio]){min-height:44px}
+ .appearance select{font-size:16px}
+}
+</style>
+{%- endmacro %}

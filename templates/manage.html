@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+{% import "theme.html" as theme with context %}
 <title>{{current}} · MyXiaomiRouter</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#eef4fc;color:#112d54;font:16px/1.5 system-ui,sans-serif}
@@ -39,9 +40,14 @@ svg{width:100%;min-width:480px;display:block}.notice{background:#fff4d9;color:#7
 @media(max-width:650px){.branches{display:block;border-left:2px solid #83ace2;margin:0 0 12px 6px}
 .branch{padding:8px 0 0 16px;background:none}.branch:before,.hub:after{display:none}
 .branch strong{text-align:left}.branch button{margin-top:6px}.hub{margin:0}}
-</style></head><body>
+tbody tr:has(input:enabled){cursor:pointer}
+tbody tr:has(input:enabled):hover{background:#f2f7ff}
+tbody tr:has(input:checked){background:#deecff}
+code.readonly{display:block;padding:10px;background:#edf4ff;overflow-wrap:anywhere;user-select:all}
+.traffic svg{min-width:0}
+</style>{{ theme.head() }}</head><body>
 {% macro hidden() %}<input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="revision" value="{{revision}}">{% endmacro %}
-<header><div><strong>MyXiaomiRouter &nbsp; <small>{{host}}</small></strong>
+<header><div><strong>MyXiaomiRouter &nbsp; <small>{{host}}</small></strong>{{ theme.picker() }}
 {% if not busy and not modal and not active and not logout %}<a href="/">Dashboard</a>{% endif %}
 <form method="post" action="/">{{hidden()}}<button class="secondary" name="action" value="logout">Sign out</button></form></div></header>
 {% if logout or modal %}
@@ -72,20 +78,25 @@ svg{width:100%;min-width:480px;display:block}.notice{background:#fff4d9;color:#7
 <script nonce="{{g.nonce}}">
 const form=document.getElementById('controls');
 const memory='router-scroll-'+location.pathname;
-const y=sessionStorage.getItem(memory);
+let y;try{y=sessionStorage.getItem(memory);sessionStorage.removeItem(memory)}catch{}
+function remember(value){try{sessionStorage.setItem(memory,value)}catch{}}
 if(y)scrollTo(0,Number(y));
 if(y==="device")document.querySelector('.branches + div')?.scrollIntoView({block:'nearest'});
-sessionStorage.removeItem(memory);
 let sent=false;
 document.addEventListener('submit',e=>{
  if(sent){e.preventDefault();return}
  sent=true;
- if(!e.target.closest('aside'))sessionStorage.setItem(memory,e.submitter?.closest('.branch')?'device':scrollY);
+ if(!e.target.closest('aside'))remember(e.submitter?.closest('.branch')?'device':scrollY);
+});
+form.addEventListener('click',e=>{
+ if(e.target.closest('input,button,a,label')||window.getSelection()?.toString())return;
+ e.target.closest('tbody tr')?.querySelector('td:first-child input:enabled')?.click();
 });
 form.addEventListener('change',e=>{
  if(e.target.matches('select[data-change],input[type=checkbox][data-change],input[type=radio][data-change]'))form.requestSubmit(document.getElementById('update'));
 });
-{% if busy or active %}setTimeout(()=>{if(!sent){sessionStorage.setItem(memory,scrollY);location.reload()}},{{1200 if busy else 15000}});{% endif %}
+{% if busy or active %}setTimeout(()=>{if(!sent){remember(scrollY);location.reload()}},{{1200 if busy else 15000}});{% endif %}
+{% include 'traffic.js.html' %}
 </script>
 {% endif %}
 </body></html>

@@ -1,5 +1,7 @@
 # MyXiaomiRouter for Windows 11 and Raspberry Pi OS
 
+The [Android preview](android/README.md) connects directly to the router. It has its own version and a smaller feature set than the desktop and LAN apps.
+
 This independent English-language router manager includes a native Windows application and an optional HTTPS dashboard for phones and computers on a trusted LAN. Xiaomi BE6500 (RN02) China firmware 1.0.64 is the validated configuration target. Other compatible firmware opens in read-only mode.
 
 ## Live monitoring and troubleshooting

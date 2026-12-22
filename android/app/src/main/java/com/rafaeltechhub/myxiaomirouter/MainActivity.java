@@ -1,0 +1,342 @@
+package com.rafaeltechhub.myxiaomirouter;
+
+import android.app.*;
+import android.content.*;
+import android.graphics.*;
+import android.graphics.drawable.GradientDrawable;
+import android.os.*;
+import android.text.InputType;
+import android.view.*;
+import android.widget.*;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
+import org.json.JSONObject;
+
+public final class MainActivity extends Activity {
+    final ExecutorService io=Executors.newSingleThreadExecutor();
+    final Handler main=new Handler(Looper.getMainLooper());
+    final List<double[]> history=new ArrayList<>();
+    SharedPreferences prefs;
+    RouterClient router;
+    Snapshot data;
+    LinearLayout root,body;
+    TextView notice,download,upload;
+    Graph graph;
+    boolean dark,busy,visible,polling;
+    int bg,panel,ink,muted,accent,soft,tab;
+    int generation;
+    static final int BLUE=0xff185dcc;
+    long paused;
+    final AtomicBoolean cancel=new AtomicBoolean();
+    final String[] tabs={"Home","Devices","Internet","Router"};
+    int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
+    static String rate(double bytes){
+        if(bytes<0||!Double.isFinite(bytes))return "—";
+        return String.format(Locale.US,bytes>=125000?"%.2f Mbps":"%.1f kbps",bytes*8/(bytes>=125000?1e6:1e3));
+    }
+    static String duration(long s){return s<0?"—":String.format(Locale.US,"%dd %dh %dm",s/86400,s/3600%24,s/60%60);}
+    @Override public void onCreate(Bundle b){
+        super.onCreate(b);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        prefs=getSharedPreferences("routers",MODE_PRIVATE);
+        dark=prefs.getBoolean("dark",(getResources().getConfiguration().uiMode&48)==32);
+        draw();
+    }
+    @Override protected void onResume(){
+        super.onResume();visible=true;
+        if(router!=null&&paused>0&&SystemClock.elapsedRealtime()-paused>300000)logout();
+        schedule();
+    }
+    @Override protected void onPause(){
+        visible=false;paused=SystemClock.elapsedRealtime();main.removeCallbacks(tick);super.onPause();
+    }
+    @Override protected void onDestroy(){
+        generation++;cancel.set(true);io.shutdownNow();main.removeCallbacksAndMessages(null);super.onDestroy();
+    }
+    @Override public void onBackPressed(){
+        if(busy){cancel.set(true);return;}
+        if(data==null){finish();return;}
+        if(tab!=0){tab=0;draw();}else confirm("Disconnect?","Close this router session?",this::logout);
+    }
+    void logout(){
+        generation++;router=null;data=null;history.clear();tab=0;polling=false;busy=false;cancel.set(true);draw();
+    }
+    GradientDrawable tile(int color,int radius){
+        GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;
+    }
+    LinearLayout box(LinearLayout parent,boolean horizontal){
+        LinearLayout v=new LinearLayout(this);v.setOrientation(horizontal?0:1);
+        v.setGravity(Gravity.CENTER_VERTICAL);
+        if(parent!=null)parent.addView(v,new LinearLayout.LayoutParams(-1,-2));
+        return v;
+    }
+    void weight(View v){v.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));}
+    TextView text(LinearLayout p,String value,int size,int color,boolean bold){
+        TextView t=new TextView(this);
+        t.setText(value);t.setTextColor(color);t.setTextSize(size);t.setPadding(0,dp(4),0,dp(4));
+        t.setTypeface(Typeface.create("sans-serif",bold?Typeface.BOLD:Typeface.NORMAL));
+        p.addView(t);return t;
+    }
+    TextView button(LinearLayout p,String label,boolean primary,Runnable action){
+        TextView b=text(p,label,13,primary?Color.WHITE:accent,true);
+        b.setGravity(Gravity.CENTER);b.setMinHeight(dp(48));b.setPadding(dp(7),dp(7),dp(7),dp(7));
+        b.setBackground(tile(primary?BLUE:soft,13));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(p.getOrientation()==0?0:-1,-2,p.getOrientation()==0?1:0);
+        lp.setMargins(dp(2),dp(5),dp(2),dp(5));b.setLayoutParams(lp);
+        b.setOnClickListener(v->{if(!busy)action.run();});return b;
+    }
+    LinearLayout card(String title){
+        LinearLayout c=box(body,false);c.setBackground(tile(panel,20));c.setPadding(dp(17),dp(13),dp(17),dp(14));
+        ((LinearLayout.LayoutParams)c.getLayoutParams()).bottomMargin=dp(13);
+        text(c,title,17,ink,true);return c;
+    }
+    void field(LinearLayout p,String label,String value){
+        LinearLayout row=box(p,true);
+        weight(text(row,label,13,muted,false));
+        TextView v=text(row,value,14,ink,true);v.setGravity(Gravity.END);weight(v);
+    }
+    EditText input(LinearLayout p,String hint,String value,boolean secret){
+        EditText e=new EditText(this);e.setSingleLine();e.setTextSize(16);e.setTextColor(ink);e.setHintTextColor(muted);
+        e.setHint(hint);e.setInputType(InputType.TYPE_CLASS_TEXT|(secret?InputType.TYPE_TEXT_VARIATION_PASSWORD:InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS));
+        e.setSaveEnabled(false);e.setText(value);e.setBackground(tile(soft,10));e.setPadding(dp(12),dp(14),dp(12),dp(14));
+        p.addView(e,new LinearLayout.LayoutParams(-1,-2));return e;
+    }
+    void confirm(String title,String detail,Runnable ok){
+        new AlertDialog.Builder(this).setTitle(title).setMessage(detail).setNegativeButton("Cancel",null)
+            .setPositiveButton("Continue",(dialog,id)->{if(!busy)ok.run();}).show();
+    }
+    void draw(){
+        main.removeCallbacks(tick);
+        bg=dark?0xff0b1628:0xffeef4fc;panel=dark?0xff14243b:Color.WHITE;ink=dark?0xffedf5ff:0xff112e54;
+        muted=dark?0xffaec5e3:0xff486489;accent=dark?0xff94c6ff:0xff1556b7;soft=dark?0xff213858:0xffe3edfc;
+        root=box(null,false);root.setBackgroundColor(bg);
+        root.setOnApplyWindowInsetsListener((view,insets)->{
+            view.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
+            return insets;
+        });
+        setContentView(root);
+        getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        LinearLayout top=box(root,true);top.setPadding(dp(17),dp(5),dp(12),0);
+        weight(text(top,data==null?"MyXiaomiRouter":tabs[tab],21,ink,true));
+        TextView toggle=button(top,dark?"Light":"Dark",false,()->{
+            dark=!dark;prefs.edit().putBoolean("dark",dark).apply();draw();
+        });
+        toggle.setLayoutParams(new LinearLayout.LayoutParams(dp(70),-2));
+        if(data!=null){
+            TextView ref=button(top,"Refresh",false,()->load(router,null,null));
+            ref.setLayoutParams(new LinearLayout.LayoutParams(dp(82),-2));
+        }
+        notice=text(root,data==null?"DIRECT LAN ACCESS":router.host+"   /   "+(router.secure?"HTTPS":"HTTP")+"   /   "+data.model,12,muted,true);
+        notice.setPadding(dp(18),dp(4),dp(14),dp(10));
+        ScrollView scroll=new ScrollView(this);
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        body=box(null,false);body.setPadding(dp(13),dp(2),dp(13),dp(10));scroll.addView(body);
+        if(data==null){login();return;}
+        if(tab==0)overview();else if(tab==1)devices();else if(tab==2)internet();else settings();
+        LinearLayout nav=box(root,true);nav.setBackgroundColor(panel);nav.setPadding(dp(5),dp(3),dp(5),dp(3));
+        for(int i=0;i<tabs.length;i++){
+            final int n=i;button(nav,tabs[i],tab==i,()->{tab=n;draw();});
+        }
+        schedule();
+    }
+    void login(){
+        LinearLayout c=card("Connect to your Xiaomi router");
+        text(c,"Join your home network. Your password stays in memory only during sign-in.",14,muted,false);
+        String last=prefs.getString("last","192.168.31.1");
+        text(c,"Router address",13,ink,true);
+        EditText host=input(c,"Private IPv4 address",last,false);
+        text(c,"Administrator password",13,ink,true);
+        EditText pass=input(c,"Password","",true);
+        CheckBox https=new CheckBox(this);https.setText("Use HTTPS");https.setTextColor(ink);
+        https.setChecked(prefs.getBoolean("secure."+last,true));c.addView(https);
+        text(c,"HTTPS requires fingerprint approval. HTTP does not encrypt router settings.",12,muted,false);
+        button(c,"Connect",true,()->{
+            String ip;
+            try{ip=RouterClient.validateHost(host.getText().toString());}catch(Exception e){notice.setText("Enter a private IPv4 address.");return;}
+            String pw=pass.getText().toString();
+            if(pw.isEmpty()){pass.setError("Enter your router password.");return;}
+            boolean secure=https.isChecked();
+            String saved=prefs.getString("pin."+ip,null);
+            if(!secure&&saved!=null){notice.setText("This router has a trusted HTTPS certificate. Use HTTPS.");return;}
+            pass.setText("");
+            if(secure && saved==null){
+                run("Checking certificate…",()->RouterClient.fingerprint(ip),digest->{
+                    notice.setText("Verify the router certificate");
+                    confirm("Trust "+ip+"?","Compare this SHA-256 fingerprint with a trusted copy before saving it.\n\n"+digest,
+                        ()->connect(ip,pw,true,digest));
+                });
+            }else if(secure)connect(ip,pw,true,saved);
+            else confirm("Use HTTP?","The connection to "+ip+" is unencrypted. Use only on a trusted LAN.",()->connect(ip,pw,false,null));
+        });
+        Set<String> saved=prefs.getStringSet("profiles",Collections.emptySet());
+        if(!saved.isEmpty()){
+            LinearLayout profiles=card("Saved routers");
+            for(String ip:new TreeSet<>(saved)){
+                button(profiles,prefs.getString("name."+ip,ip)+"   ·   "+ip,false,()->{
+                    host.setText(ip);pass.setText("");https.setChecked(prefs.getBoolean("secure."+ip,true));
+                });
+                button(profiles,"Forget "+ip,false,()->confirm("Forget router?","Remove this address and its trusted certificate from the phone?",()->{
+                    Set<String> copy=new HashSet<>(saved);copy.remove(ip);
+                    prefs.edit().putStringSet("profiles",copy).remove("name."+ip).remove("secure."+ip).remove("pin."+ip).remove("last").apply();draw();
+                }));
+            }
+        }
+    }
+    void connect(String ip,String pw,boolean secure,String pin){
+        try{load(new RouterClient(ip,secure,pin),pw,pin);}catch(Exception ex){notice.setText("Unable to set up router connection.");}
+    }
+    void load(RouterClient client,String password,String pin){
+        run(password==null?"Updating router data…":"Signing in…",()->{
+            if(password!=null)client.login(password);
+            return Snapshot.read(client);
+        },fresh->{
+            router=client;data=fresh;
+            Set<String> saved=new HashSet<>(prefs.getStringSet("profiles",Collections.emptySet()));saved.add(client.host);
+            SharedPreferences.Editor editor=prefs.edit().putStringSet("profiles",saved).putString("last",client.host)
+                .putString("name."+client.host,data.name).putBoolean("secure."+client.host,client.secure);
+            if(pin!=null)editor.putString("pin."+client.host,pin);
+            editor.apply();sample();draw();
+        });
+    }
+    interface Done<T>{void accept(T t);}
+    <T> void run(String message,Callable<T> work,Done<T> done){
+        if(busy)return;
+        busy=true;notice.setText(message);final int id=generation;
+        io.execute(()->{
+            try{
+                T result=work.call();
+                main.post(()->{if(id==generation){busy=false;notice.setText("Ready");done.accept(result);}});
+            }catch(Exception ex){
+                main.post(()->{if(id==generation){
+                    busy=false;
+                    notice.setText(ex instanceof IllegalArgumentException?"Check the entered value.":ex instanceof RouterClient.Rejected?
+                        "Router declined the request. Check credentials or reconnect.":"Request unconfirmed. Check the LAN, address and certificate, then refresh.");
+                }});
+            }
+        });
+    }
+
+    void sample(){
+        if(data.down<0||data.up<0||!Double.isFinite(data.down)||!Double.isFinite(data.up))return;
+        long now=SystemClock.elapsedRealtime();
+        if(!history.isEmpty()&&now-history.get(history.size()-1)[0]>20000)history.clear();
+        history.add(new double[]{now,data.down,data.up});
+        if(history.size()>60)history.remove(0);
+    }
+    void schedule(){
+        main.removeCallbacks(tick);
+        if(visible&&tab==0&&data!=null)main.postDelayed(tick,5000);
+    }
+    final Runnable tick=new Runnable(){
+        public void run(){
+            if(!visible||tab!=0||router==null)return;
+            if(busy||polling){schedule();return;}
+            final int id=generation;
+            final RouterClient client=router;
+            polling=true;
+            io.execute(()->{
+                JSONObject status=client.optional(RouterClient.STATUS);
+                main.post(()->{
+                    if(id!=generation)return;
+                    polling=false;
+                    if(tab==0&&!busy){
+                        if(status.has("wan")){
+                            data.status(status);sample();
+                            download.setText(rate(data.down));upload.setText(rate(data.up));
+                            graph.invalidate();notice.setText(client.host+"   /   Live · 5 s samples");
+                        }else notice.setText("Last reading shown. Check your connection.");
+                    }
+                    schedule();
+                });
+            });
+        }
+    };
+    void overview(){
+        LinearLayout hero=card(data.name);
+        hero.setBackground(tile(BLUE,20));((TextView)hero.getChildAt(0)).setTextColor(Color.WHITE);
+        text(hero,data.policy,15,Color.WHITE,false);
+        text(hero,(data.hasClients?data.devices.size()+" online":"Clients unknown")+"    ·    Uptime "+duration(data.uptime),13,0xffe2efff,false);
+        LinearLayout c=card("Live internet traffic");
+        LinearLayout rates=box(c,true);
+        LinearLayout left=box(rates,false),right=box(rates,false);weight(left);weight(right);
+        text(left,"↓ Download",13,accent,true);text(right,"↑ Upload",13,dark?0xff5bdfc0:0xff017260,true);
+        download=text(left,rate(data.down),16,ink,true);upload=text(right,rate(data.up),16,ink,true);
+        graph=new Graph(this,dark,history,null);c.addView(graph,new LinearLayout.LayoutParams(-1,dp(142)));
+        LinearLayout map=card("Network map");
+        Graph tree=new Graph(this,dark,null,data);
+        map.addView(tree,new LinearLayout.LayoutParams(-1,dp(204)));
+        tree.setOnClickListener(v->{if(!busy){tab=1;draw();}});
+        button(map,"Explore connected devices",false,()->{tab=1;draw();});
+        LinearLayout check=card("Network health");
+        if(data.health.isEmpty())text(check,"No issues detected in the reported link settings. Internet access has not been tested.",14,muted,false);
+        for(String warning:data.health)text(check,warning,14,ink,false);
+    }
+    void devices(){
+        LinearLayout c=card(data.hasClients?data.devices.size()+" connected devices":"Device list unavailable");
+        text(c,"Sorted by combined traffic at last refresh",13,muted,false);
+        EditText search=input(c,"Search name, IP or MAC","",false);
+        LinearLayout list=box(body,false);
+        showClients(list,"");
+        search.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+            public void onTextChanged(CharSequence s,int start,int before,int count){showClients(list,s.toString().toLowerCase(Locale.ROOT));}
+            public void afterTextChanged(android.text.Editable value){}
+        });
+    }
+    void showClients(LinearLayout list,String query){
+        list.removeAllViews();
+        for(Snapshot.Device d:data.devices){
+            if(!(d.name+" "+d.ip+" "+d.mac).toLowerCase(Locale.ROOT).contains(query))continue;
+            LinearLayout row=box(list,false);row.setBackground(tile(panel,16));row.setPadding(dp(14),dp(9),dp(14),dp(10));
+            ((LinearLayout.LayoutParams)row.getLayoutParams()).bottomMargin=dp(9);
+            text(row,d.name,16,ink,true);text(row,d.link+"   ·   "+d.ip,13,muted,false);
+            text(row,"↓ "+rate(d.down)+"     ↑ "+rate(d.up),14,accent,true);
+            row.setOnClickListener(v->new AlertDialog.Builder(this).setTitle(d.name).setMessage(
+                d.link+"\nIP   "+d.ip+"\nMAC   "+d.mac+"\nInternet   "+d.access+"\nOnline   "+duration(d.seconds)+
+                "\n\nDownload   "+rate(d.down)+"\nUpload   "+rate(d.up)).setPositiveButton("Close",null).show());
+        }
+        if(list.getChildCount()==0)text(list,"No matching devices.",14,muted,false);
+    }
+    void facts(String title,Map<String,String> rows){
+        if(rows.isEmpty())return;
+        LinearLayout c=card(title);
+        for(Map.Entry<String,String> row:rows.entrySet())field(c,row.getKey(),row.getValue());
+    }
+    void internet(){
+        LinearLayout c=card("Phone speed test");
+        text(c,"Uses this phone’s current network. Turn off mobile data and VPN to test your home Wi-Fi alone.",14,muted,false);
+        TextView result=text(c,"",15,ink,true);
+        TextView start=button(c,"Run speed test",true,()->confirm("Run speed test?","Transfer up to 100 MB of synthetic test data using four HTTPS connections to Cloudflare? Your data plan may be charged.",()->{
+            cancel.set(false);result.setText("Measuring download and upload…");
+            run("Testing from your phone…",()->PhoneTest.measure(cancel),summary->{
+                result.setText(summary);notice.setText("Phone to Cloudflare");
+            });
+        }));
+        TextView stop=button(c,"Stop test",false,()->{});
+        stop.setOnClickListener(v->{if(busy){cancel.set(true);notice.setText("Stopping…");}});
+        text(c,data.policy,14,accent,true);
+        facts("WAN1",data.wan1);facts("WAN2",data.wan2);
+        facts("Wireless networks",data.wireless);
+    }
+    void settings(){
+        LinearLayout c=card("Router details");
+        field(c,"Model",data.model);field(c,"Firmware",data.firmware);field(c,"Uptime",duration(data.uptime));
+        field(c,"Transport",router.secure?"Pinned HTTPS":"HTTP");
+        if(data.editable){
+            LinearLayout form=card("Router name");
+            EditText name=input(form,"Name",data.name,false);
+            button(form,"Review name",true,()->{
+                String next=name.getText().toString();
+                if(next.equals(data.name))return;
+                RouterClient current=router;
+                confirm("Rename router?","Set "+current.host+" to “"+next+"”? This changes the router name only.",()->
+                    run("Saving and verifying…",()->{current.rename(next);return next;},saved->{
+                        data.name=saved;prefs.edit().putString("name."+current.host,saved).apply();draw();notice.setText("Name verified on router");
+                    }));
+            });
+        }else text(c,"Read-only compatibility mode",13,accent,true);
+        button(body,"Disconnect / switch router",true,this::logout);
+        text(body,"MyXiaomiRouter for Android   ·   0.1.0",12,muted,false);
+    }
+}

@@ -923,6 +923,10 @@ def main(share=None):
     )
     verification.pack(anchor="w")
     root.protocol("WM_DELETE_WINDOW", lambda: (stop(), root.destroy()))
+    if sys.platform == "win32":
+        import windows_updates
+
+        windows_updates.attach(root, "MyXiaomiRouter-LAN.exe")
     if share:
         address.set(share)
         root.after_idle(start)

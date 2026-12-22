@@ -2,9 +2,30 @@
 
 This independent English-language router manager includes a native Windows application and an optional HTTPS dashboard for phones and computers on a trusted LAN. Xiaomi BE6500 (RN02) China firmware 1.0.64 is the validated configuration target. Other compatible firmware opens in read-only mode.
 
+## [Release v1.0.7](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/tag/v1.0.7)
+
+**Upgrading from v1.0.6 or earlier on Windows?** Download each Windows app you use and replace the old executable once. Your profiles and saved logins stay in place. Future stable updates install automatically while the app is running and take effect when you reopen it.
+
+- [Windows update controls and rollback](#automatic-windows-application-updates)
+- [Raspberry Pi setup and nightly Docker updates](#raspberry-pi-automatic-image-updates)
+- [Direct GHCR pull](#pull-from-github-container-registry)
+
 ### Download for Windows 11 x64
 
 Download [MyXiaomiRouter.exe](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/latest/download/MyXiaomiRouter.exe) for the desktop or [MyXiaomiRouter-LAN.exe](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/latest/download/MyXiaomiRouter-LAN.exe) for browser access. Both run on Windows without a separate Python installation. The [latest release](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/latest) includes SHA-256 checksums.
+
+### Automatic Windows application updates
+
+Starting with **v1.0.7**, the desktop manager and LAN launcher each update their own executable. Keep each executable in a folder your Windows account can write to. The updater needs enough space for the download and a backup.
+
+- **Updates → Automatically download and install** is on by default. The packaged app checks the public GitHub release API shortly after launch and once every 24 hours while running. Disable this option separately in each app for offline-only use. The app still works if GitHub is unavailable.
+- **Updates → Check for updates now** runs a manual check even with automatic updates disabled. The first menu line shows the status. Only newer stable releases are eligible.
+- The updater verifies the matching Windows asset against GitHub's SHA-256 digest and the release checksum file, then runs its packaged self-test. These checks rely on the official GitHub repository. They are not an independent publisher signature.
+- The new file is installed in the background. The running version stays open, including ongoing router operations and LAN sessions. **Close and reopen** to use the new version. Restarting LAN sharing generates a new certificate and pairing code. Verify the fingerprint again.
+- Profiles, certificate pins and update preferences remain in **%LOCALAPPDATA%/MyXiaomiRouter**. Saved passwords remain in Windows Credential Manager. The updater sends no router address or password to GitHub and does not change router firmware.
+- If installation fails, check write access and free disk space, then retry. The previous executable is kept beside the application as **.previous.exe** or **.vX.Y.Z.previous.exe**. To roll back, close the app and run that backup. Automatic updates stay paused when running a backup. To restore the original filename, turn off automatic updates in the current build first, close it, then move it aside and rename the backup.
+
+For maintainers, set the VERSION constant in windows_updates.py to the exact stable release tag before packaging both apps. Publish both executables and SHA256SUMS.txt together, with one SHA-256 hash and filename per line.
 
 ### Download for Raspberry Pi OS (64-bit)
 
@@ -75,13 +96,13 @@ For a new installation, use the commands below on a 64-bit Pi with Docker Engine
 
 ```sh
 sudo systemctl enable --now docker
-sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.6
+sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.7
 sudo docker run -d --name myxiaomi --network host --restart unless-stopped \
   --stop-timeout 90 --cap-drop ALL --security-opt no-new-privileges:true \
   -e LAN_ADDRESS=192.168.31.50 \
   -v myxiaomi-data:/var/lib/myxiaomi \
   --tmpfs /run/myxiaomi:mode=0700,uid=10001,gid=10001 \
-  ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.6
+  ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.7
 sudo docker ps --filter name=myxiaomi
 sudo docker exec -it myxiaomi python pi_server.py pair
 ```
@@ -103,8 +124,8 @@ Use the current [compose.yaml](compose.yaml) from this repository. In a new dire
 ```sh
 sudo systemctl enable --now docker
 curl -fsSLO https://raw.githubusercontent.com/RafaelTechHub/MyXiaomiRouter/main/compose.yaml
-printf 'LAN_ADDRESS=192.168.31.50\nMYXIAOMI_IMAGE=ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.6\n' > .env
-sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.6
+printf 'LAN_ADDRESS=192.168.31.50\nMYXIAOMI_IMAGE=ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.7\n' > .env
+sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.7
 sudo docker compose up -d
 sudo docker compose ps
 sudo docker compose exec myxiaomi python pi_server.py pair

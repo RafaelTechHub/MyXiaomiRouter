@@ -74,7 +74,8 @@ def field(parent, title, value="", choices=None, secret=False):
 
 def clear(frame):
     for w in frame.winfo_children():
-        w.destroy()
+        if not isinstance(w, tk.Menu):
+            w.destroy()
 
 
 def inverse(mapping, value):
@@ -4925,4 +4926,8 @@ if __name__ == "__main__":
             sys.exit(1)
         sys.exit(0)
     ctypes.windll.shcore.SetProcessDpiAwareness(1)
-    App().mainloop()
+    import windows_updates
+
+    window = App()
+    windows_updates.attach(window, "MyXiaomiRouter.exe")
+    window.mainloop()

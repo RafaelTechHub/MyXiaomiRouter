@@ -493,12 +493,18 @@ def change_password(r, old, new):
         ) from None
 
 
-def system_log(r, path):
+def system_log_data(r):
     from advanced import transfer
 
     name = r.api(MI + "sys_log")["file"]
-    require(re.fullmatch(r"[\w.-]+\.gz", name), "Unexpected log archive.")
-    data = transfer(r, MI + "c_download/" + name)
+    require(isinstance(name, str) and ".." not in name and
+            re.fullmatch(r"(?:[\w.-]+|\d{4}-\d\d-\d\d--\d\d:\d\d:\d\d\.tar)\.gz", name),
+            "Unexpected log archive.")
+    return transfer(r, MI + "c_download/" + name)
+
+
+def system_log(r, path):
+    data = system_log_data(r)
     with open(path, "xb") as f:
         f.write(data)
 

@@ -109,6 +109,26 @@ class Screens(unittest.TestCase):
         self.w.dispatch(MultiDict({"revision": "fresh", "cmd": "accept"}))
         self.draw()
 
+    def test_device_map(self):
+        from test_connections import archive
+
+        self.w.data[s.DEV]["list"] = [
+            dict(name="<Tablet>", online="1", type=2, mac="AA:BB:CC:DD:EE:FF",
+                 ip=[dict(ip="192.168.31.50")], statistics=dict(online="60")),
+            dict(name="Sleeping", online=0),
+        ]
+        self.w.show("Overview")
+        html = self.draw()
+        self.assertIn("&lt;Tablet&gt;", html)
+        self.assertNotIn("Sleeping", html)
+        self.click("<Tablet>\n192.168.31.50")
+        self.assertIn("Online 0h 1m", self.draw())
+        with patch.object(m, "system_log_data", return_value=archive()):
+            self.click("Show disconnect history")
+            html = self.draw()
+            self.assertIn("Excessive retries", html)
+            self.assertNotIn("Channel 44 (5220 MHz)", html)
+
     def test_screens(self):
         self.assertCountEqual(self.w.links, app.App.pages)
         for title in self.w.pages:

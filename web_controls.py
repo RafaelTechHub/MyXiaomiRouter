@@ -296,6 +296,8 @@ class Renderer:
         body = "".join(self.node(child, depth + 1) for child in w.children)
         if not body:
             return ""
+        if p.get("network_class") in ("branches", "branch", "hub"):
+            return f'<div class="{p["network_class"]}">{body}</div>'
         tag = "section" if depth == 1 else "div"
         return f"<{tag}>{body}</{tag}>"
 

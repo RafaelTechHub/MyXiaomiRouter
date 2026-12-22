@@ -5,6 +5,7 @@ import queue, threading, ctypes
 from router import Router, vault
 import router as transport
 import profiles
+import connections
 from settings import *
 import advanced as adv
 import management as mg
@@ -1293,6 +1294,7 @@ class App(tk.Tk):
             self.ui.label(box, k, 10, GRAY)
             self.ui.label(box, str(v), 17, BLUE, True)
         self.uplink_summary()
+        connections.diagram(self)
         self.topology()
         hours = int(float(d["upTime"])) // 3600
         self.facts(
@@ -1345,8 +1347,8 @@ class App(tk.Tk):
 
         self.ui.button(self.ui.panel(f), title, action)
 
-    def table(self, titles, rows):
-        f = self.ui.panel(self.body, padx=8, pady=8)
+    def table(self, titles, rows, parent=None):
+        f = self.ui.panel(parent if parent is not None else self.body, padx=8, pady=8)
         tree = self.ui.ttk.Treeview(
             f, columns=titles, show="headings", height=min(13, max(3, len(rows)))
         )
@@ -1363,6 +1365,7 @@ class App(tk.Tk):
 
     def devices(self):
         devices = self.data[DEV]["list"]
+        connections.diagram(self)
         query = self.ui.field(
             self.ui.panel(self.body, padx=12), "Find by name, IP or MAC"
         )
@@ -4210,6 +4213,7 @@ class App(tk.Tk):
             self.submit(f, "Revoke client", lambda: modify(True))
 
     def system(self):
+        connections.history(self)
         f = self.card("Router clock")
         d = self.data[mg.TIME]
         self.ui.label(
@@ -4289,6 +4293,7 @@ class App(tk.Tk):
                     ),
                 )
 
+        self.ui.label(f, "Raw logs may contain passwords and private network data.", 10, GRAY)
         self.ui.button(self.ui.panel(f), "Save system log", logs, False)
         f = self.card("Administrator password")
         old = self.ui.field(f, "Current password", secret=True)

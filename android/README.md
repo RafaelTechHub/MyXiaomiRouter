@@ -4,7 +4,7 @@ This is a native Android app for Android 8.0 and later. It connects to a Xiaomi 
 
 ## Install
 
-1. Build 0.6.0 using the steps below or install the [previous published preview (0.5.0)](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/android-v0.5.0/MyXiaomiRouter-Android.apk). Version 0.5.0 does not include screen-lock authentication. The local 0.6.0 preview uses the same development signing key.
+1. [Download Android 0.6.0](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/android-v0.6.0/MyXiaomiRouter-Android.apk). This preview uses the same development signing key as 0.5.0.
 2. Open the APK in the phone's Files app. If Android asks, allow installation for that file manager only. Revoke that permission after installation.
 3. Join the router's Wi-Fi, open MyXiaomiRouter and enter the router address and administrator password. The default address is `192.168.31.1`.
 4. For HTTPS, compare the SHA-256 fingerprint with a trusted copy before accepting. You can compare it with **Review certificate** in the Windows app for the same router. If the certificate changes, verify it independently before forgetting and re-adding the profile. HTTP requires explicit confirmation and does not encrypt router traffic.

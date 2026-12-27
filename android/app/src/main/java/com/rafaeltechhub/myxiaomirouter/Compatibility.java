@@ -54,6 +54,11 @@ final class Compatibility {
         rows.put("Adaptive balancing",!d.editable?"Unavailable":"Load balancing".equals(d.policy)?"Available":"Needs load balancing");
         if(d.editable)rows.put("Performance assessment","Load balancing".equals(d.policy)?"Compare both WANs":"Active WAN");
         rows.put("DNS benchmark",d.editable&&!d.wan2.isEmpty()?"Phone and both WANs":"Phone route");
+        if(d.editable){
+            rows.put("LAN and forwarding","Router → Network services");
+            rows.put("Dynamic DNS","Router → Network services");
+            rows.put("VPN and QoS","Single WAN".equals(d.policy)?"Available":"Requires single WAN");
+        }
         rows.put("Firmware check",eligible(d)?"On request":"Unknown version or model");
         return rows;
     }

@@ -197,7 +197,7 @@ final class Advanced {
     }
     static final String[] SECURITY={"psk2","ccmp","psk2+ccmp"},POWER={"max","mid","min"};
     static final String[] SEC_LABEL={"WPA2","WPA3","WPA2 + WPA3"},PWR_LABEL={"High","Standard","Low"};
-    private static String decode(String s){
+    static String decode(String s){
         return s.replace("&lt;","<").replace("&gt;",">").replace("&quot;","\"").replace("&#39;","'").replace("&amp;","&");
     }
     static void band(Map<String,String> p,JSONObject x,int i,String name,String pw,String sec,String power,boolean hidden){
@@ -236,13 +236,6 @@ final class Advanced {
                 names[i]=edit(shared?"Unified Wi-Fi name":"Wi-Fi name",decode(x.optString("ssid")),false);
                 EditText key=edit("Wi-Fi password",saved.matches("[*•●]+")?"":saved,true);
                 pw[i]=key;
-                android.widget.CheckBox reveal=new android.widget.CheckBox(a);
-                reveal.setText("Show password");reveal.setTextColor(a.ink);pane.addView(reveal);
-                reveal.setOnCheckedChangeListener((v,checked)->{
-                    key.setTransformationMethod(checked?null:android.text.method.PasswordTransformationMethod.getInstance());
-                    key.setSelection(key.length());
-                    reveal.setText(checked?"Hide password":"Show password");
-                });
                 sec[i]=choose("Security",SEC_LABEL[Arrays.asList(SECURITY).indexOf(x.optString("encryption"))],SEC_LABEL);
                 hidden[i]=choose("Visibility",x.optInt("hidden")==1?"Hidden":"Visible","Visible","Hidden");
             }

@@ -14,7 +14,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 final class DeviceMap extends ViewGroup {
-    private static final int PAGE = 6;
+    private float zoom=1, dx, dy, lastX, lastY;
+    private int columns, rows;
     private final MainActivity a;
     private final Paint wire = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path line = new Path();
@@ -26,17 +27,17 @@ final class DeviceMap extends ViewGroup {
         card.setBackground(a.tile(a.panel, 16));
         card.setPadding(a.dp(10), a.dp(8), a.dp(10), a.dp(8));
         ((LinearLayout.LayoutParams) card.getLayoutParams()).bottomMargin = a.dp(10);
-        show(a, card, devices, "All", 0);
+        show(a, card, devices, "All");
     }
 
     private static void show(MainActivity a, LinearLayout card, List<Snapshot.Device> devices,
-                             String filter, int start) {
+                             String filter) {
         card.removeAllViews();
         LinearLayout bands = a.box(card, true);
         for (String band : new String[]{"All", "Ethernet", "2.4 GHz", "5 GHz", "Other"}) {
             if ("All".equals(band) || devices.stream().anyMatch(d -> band.equals(d.link))) {
                 TextView b = a.button(bands, band, band.equals(filter),
-                    () -> show(a, card, devices, band, 0));
+                    () -> show(a, card, devices, band));
                 b.setPadding(a.dp(1), 0, a.dp(1), 0);
                 b.setTextSize(12);
             }
@@ -45,21 +46,21 @@ final class DeviceMap extends ViewGroup {
         for (Snapshot.Device d : devices) {
             if ("All".equals(filter) || filter.equals(d.link)) filtered.add(d);
         }
-        int end = Math.min(start + PAGE, filtered.size());
-        a.text(card, "Tap a node for details or to name it.", 13, a.muted, false);
-        card.addView(new DeviceMap(a, filtered.subList(start, end)), new LinearLayout.LayoutParams(-1, -2));
-        if (filtered.size() > PAGE) {
-            LinearLayout nav = a.box(card, true);
-            TextView prev = a.button(nav, "Previous", false,
-                () -> show(a, card, devices, filter, start - PAGE));
-            prev.setEnabled(start > 0);
-            if (!prev.isEnabled()) prev.setAlpha(.45f);
-            a.text(nav, (start + 1) + "–" + end + " of " + filtered.size(), 12, a.muted, false);
-            TextView next = a.button(nav, "Next", false,
-                () -> show(a, card, devices, filter, end));
-            next.setEnabled(end < filtered.size());
-            if (!next.isEnabled()) next.setAlpha(.45f);
+        DeviceMap map=new DeviceMap(a,filtered);
+        LinearLayout nav=a.box(card,true);
+        a.weight(a.text(nav,filtered.size()+" devices",13,a.ink,true));
+        for(String symbol:new String[]{"−","⊡","+"}){
+            String action=symbol.equals("+")?"Zoom in":symbol.equals("−")?"Zoom out":"Fit all devices";
+            TextView b=a.button(nav,symbol,false,()->{
+                map.zoom=symbol.equals("⊡")?1:Math.max(1,Math.min(16,map.zoom*(symbol.equals("+")?1.5f:1/1.5f)));
+                if(map.zoom==1)map.dx=map.dy=0;
+                map.requestLayout();
+            });
+            b.setTextSize(20);b.setContentDescription(action);b.setTooltipText(action);
+            b.setLayoutParams(new LinearLayout.LayoutParams(a.dp(46),a.dp(46)));
         }
+        card.addView(map,new LinearLayout.LayoutParams(-1,-2));
+        a.text(card,"Tap a device for details. Drag when zoomed in.",12,a.muted,false);
     }
 
     private static int color(String link) {
@@ -109,40 +110,56 @@ final class DeviceMap extends ViewGroup {
 
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
         int width = MeasureSpec.getSize(widthSpec);
-        int hub = Math.min(a.dp(60), width / 4);
-        int nodeWidth = Math.max(1, (width - hub - a.dp(30)) / 2);
-        int row = a.dp(76);
-        for (int i = 0; i < nodes.size(); i++) {
-            View v = getChildAt(i);
-            v.measure(MeasureSpec.makeMeasureSpec(nodeWidth, MeasureSpec.EXACTLY),
-                      MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-            row = Math.max(row, v.getMeasuredHeight() + a.dp(12));
+        int height=Math.max(a.dp(175),Math.min(a.dp(420),a.getResources().getDisplayMetrics().heightPixels*43/100));
+        columns=Math.max(1,(int)Math.ceil(Math.sqrt(nodes.size()*width/(4.0*height))));
+        rows=(nodes.size()+2*columns-1)/(2*columns);
+        for(int i=0;i<=nodes.size();i++){
+            boolean hub=i==nodes.size();
+            getChildAt(i).measure(MeasureSpec.makeMeasureSpec(a.dp(hub?56:108),MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(a.dp(hub?56:64),MeasureSpec.EXACTLY));
         }
-        int spec = MeasureSpec.makeMeasureSpec(hub, MeasureSpec.EXACTLY);
-        getChildAt(nodes.size()).measure(spec, spec);
-        setMeasuredDimension(width, resolveSize(row * ((nodes.size() + 1) / 2), heightSpec));
+        setMeasuredDimension(width,height);
     }
 
-    @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
-        for (int i = 0; i <= nodes.size(); i++) {
-            View v = getChildAt(i);
-            int w = v.getMeasuredWidth(), h = v.getMeasuredHeight();
-            int x = (getWidth() - w) / 2, y = (getHeight() - h) / 2;
-            if (i < nodes.size()) {
-                int side = i % 2;
-                int rows = (nodes.size() + 1 - side) / 2;
-                x = side == 0 ? 0 : getWidth() - w;
-                y = (2 * (i / 2) + 1) * getHeight() / (2 * rows) - h / 2;
+    @Override protected void onLayout(boolean changed,int l,int t,int r,int b){
+        float w=getWidth(),h=getHeight(),hub=Math.min(w*.19f,a.dp(64));
+        float cell=(w-hub)/(2*columns),row=h/rows;
+        dx=Math.max(-w*(zoom-1)/2,Math.min(w*(zoom-1)/2,dx));
+        dy=Math.max(-h*(zoom-1)/2,Math.min(h*(zoom-1)/2,dy));
+        for(int i=0;i<=nodes.size();i++){
+            View v=getChildAt(i);
+            float x=w/2+dx,y=h/2+dy,scale=hub/a.dp(64);
+            if(i<nodes.size()){
+                x+=(i%2==0?-1:1)*(hub/2+cell*(.5f+(i/2)%columns))*zoom;
+                y+=((i/(2*columns)+.5f)*row-h/2)*zoom;
+                scale=Math.min(cell/a.dp(118),row/a.dp(74));
             }
-            v.layout(x, y, x + w, y + h);
+            int left=Math.round(x-v.getMeasuredWidth()/2f),top=Math.round(y-v.getMeasuredHeight()/2f);
+            v.layout(left,top,left+v.getMeasuredWidth(),top+v.getMeasuredHeight());
+            v.setScaleX(scale*zoom);v.setScaleY(scale*zoom);
         }
+    }
+    @Override public boolean onInterceptTouchEvent(android.view.MotionEvent e){
+        if(zoom<=1)return false;
+        if(e.getActionMasked()==0){
+            lastX=e.getX();lastY=e.getY();getParent().requestDisallowInterceptTouchEvent(true);
+        }
+        return e.getActionMasked()==2&&Math.hypot(lastX-e.getX(),lastY-e.getY())>a.dp(6);
+    }
+    @Override public boolean onTouchEvent(android.view.MotionEvent e){
+        if(zoom<=1)return false;
+        if(e.getActionMasked()==2){
+            dx+=e.getX()-lastX;dy+=e.getY()-lastY;
+            lastX=e.getX();lastY=e.getY();requestLayout();
+        }
+        return true;
     }
 
     @Override protected void dispatchDraw(Canvas canvas) {
-        float cx = getWidth() / 2f, cy = getHeight() / 2f;
+        float cx = getWidth() / 2f+dx, cy = getHeight() / 2f+dy;
         for (int i = 0; i < nodes.size(); i++) {
             View v = getChildAt(i);
-            float x = i % 2 == 0 ? v.getRight() : v.getLeft();
+            float x = (v.getLeft()+v.getRight())/2f;
             float y = (v.getTop() + v.getBottom()) / 2f;
             wire.setColor(color(nodes.get(i).link));
             line.reset();

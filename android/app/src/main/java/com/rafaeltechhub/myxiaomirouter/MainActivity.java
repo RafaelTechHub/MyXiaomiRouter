@@ -101,11 +101,76 @@ public final class MainActivity extends Activity {
         EditText e=new EditText(this);e.setSingleLine();e.setTextSize(16);e.setTextColor(ink);e.setHintTextColor(muted);
         e.setHint(hint);e.setInputType(InputType.TYPE_CLASS_TEXT|(secret?InputType.TYPE_TEXT_VARIATION_PASSWORD:InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS));
         e.setSaveEnabled(false);e.setText(value);e.setBackground(tile(soft,10));e.setPadding(dp(12),dp(14),dp(12),dp(14));
-        p.addView(e,new LinearLayout.LayoutParams(-1,-2));return e;
+        if(!secret)p.addView(e,new LinearLayout.LayoutParams(-1,-2));
+        else{
+            LinearLayout row=box(p,true);row.addView(e);weight(e);
+            ImageButton eye=new ImageButton(this);
+            eye.setBackground(tile(soft,10));
+            row.addView(eye,new LinearLayout.LayoutParams(dp(48),dp(48)));
+            visibilityIcon(eye,false);
+            eye.setOnClickListener(v->{
+                boolean show=e.getTransformationMethod()!=null;
+                e.setTransformationMethod(show?null:android.text.method.PasswordTransformationMethod.getInstance());
+                e.setSelection(e.length());
+                visibilityIcon(eye,show);
+            });
+        }
+        return e;
+    }
+    void visibilityIcon(ImageButton eye,boolean shown){
+        String action=shown?"Hide password":"Show password";
+        eye.setContentDescription(action);eye.setTooltipText(action);
+        Bitmap icon=Bitmap.createBitmap(dp(28),dp(28),Bitmap.Config.ARGB_8888);
+        Canvas c=new Canvas(icon);c.scale(icon.getWidth()/28f,icon.getHeight()/28f);
+        Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
+        pen.setColor(accent);pen.setStyle(Paint.Style.STROKE);pen.setStrokeWidth(2);
+        Path outline=new Path();outline.moveTo(2,14);outline.quadTo(14,-2,26,14);outline.quadTo(14,30,2,14);
+        c.drawPath(outline,pen);c.drawCircle(14,14,4,pen);
+        if(shown)c.drawLine(4,3,24,25,pen);
+        eye.setImageBitmap(icon);
     }
     void confirm(String title,String detail,Runnable ok){
         new AlertDialog.Builder(this).setTitle(title).setMessage(detail).setNegativeButton("Cancel",null)
             .setPositiveButton("Continue",(dialog,id)->{if(!busy)ok.run();}).show();
+    }
+    private Bitmap pendingImage;
+    void screenTools(){
+        new AlertDialog.Builder(this).setTitle("Screen controls")
+            .setItems(new String[]{"Save screenshot","Save and share screenshot","Print or save PDF","Scroll to top"},(dialog,i)->{
+                if(i==3){((ScrollView)body.getParent()).smoothScrollTo(0,0);return;}
+                confirm("Capture visible screen?","Network details may be visible. Password fields will be hidden.",()->{
+                    if(i==2){PrintScreen.open(this,root);return;}
+                    pendingImage=PrintScreen.capture(root);
+                    try{
+                        startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                            .setType("image/png").putExtra(Intent.EXTRA_TITLE,"Router-"+System.currentTimeMillis()+".png"),701+i);
+                    }catch(ActivityNotFoundException e){pendingImage.recycle();pendingImage=null;notice.setText("No file picker available.");}
+                });
+            }).show();
+    }
+    @Override protected void onActivityResult(int code,int status,Intent result){
+        super.onActivityResult(code,status,result);
+        if(code!=701&&code!=702)return;
+        Bitmap image=pendingImage;pendingImage=null;
+        if(image==null)return;
+        if(status!=RESULT_OK||result==null||result.getData()==null){image.recycle();return;}
+        android.net.Uri uri=result.getData();
+        io.execute(()->{
+            try(java.io.OutputStream out=getContentResolver().openOutputStream(uri,"w")){
+                if(out==null||!image.compress(Bitmap.CompressFormat.PNG,100,out))throw new java.io.IOException();
+            }catch(Exception e){main.post(()->notice.setText("Screenshot could not be saved."));return;}
+            finally{image.recycle();}
+            main.post(()->{
+                if(isDestroyed()||isFinishing())return;
+                notice.setText("Screenshot saved.");
+                if(code==702)try{
+                    Intent share=new Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM,uri)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    share.setClipData(ClipData.newRawUri("Screenshot",uri));
+                    startActivity(Intent.createChooser(share,"Share screenshot"));
+                }catch(RuntimeException e){notice.setText("Saved. Share from the Files app.");}
+            });
+        });
     }
     void draw(){
         main.removeCallbacks(tick);
@@ -120,13 +185,20 @@ public final class MainActivity extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         LinearLayout top=box(root,true);top.setPadding(dp(17),dp(5),dp(12),0);
         weight(text(top,data==null?"MyXiaomiRouter":tabs[tab],21,ink,true));
-        TextView toggle=button(top,dark?"Light":"Dark",false,()->{
+        TextView toggle=button(top,dark?"☀":"☾",false,()->{
             dark=!dark;prefs.edit().putBoolean("dark",dark).apply();draw();
         });
-        toggle.setLayoutParams(new LinearLayout.LayoutParams(dp(70),-2));
+        toggle.setContentDescription(dark?"Light theme":"Dark theme");toggle.setTextSize(21);
+        toggle.setLayoutParams(new LinearLayout.LayoutParams(dp(45),-2));
         if(data!=null){
-            TextView ref=button(top,"Refresh",false,()->load(router,null,null));
-            ref.setLayoutParams(new LinearLayout.LayoutParams(dp(82),-2));
+            TextView ref=button(top,"↻",false,()->load(router,null,null));
+            ref.setContentDescription("Refresh");ref.setTextSize(21);
+            ref.setLayoutParams(new LinearLayout.LayoutParams(dp(45),-2));
+        }
+        if(data!=null){
+            TextView tools=button(top,"⋮",false,this::screenTools);
+            tools.setContentDescription("Screen controls");
+            tools.setLayoutParams(new LinearLayout.LayoutParams(dp(42),-2));
         }
         notice=text(root,data==null?"DIRECT LAN ACCESS":router.host+"   /   "+(router.secure?"HTTPS":"HTTP")+"   /   "+data.model,12,muted,true);
         notice.setPadding(dp(18),dp(4),dp(14),dp(10));
@@ -144,7 +216,7 @@ public final class MainActivity extends Activity {
     }
     void login(){
         LinearLayout c=card("Connect to your Xiaomi router");
-        text(c,"Join your home network. Your password stays in memory only during sign-in.",14,muted,false);
+        text(c,"Passwords are saved on this phone only if you choose.",14,muted,false);
         String last=prefs.getString("last","192.168.31.1");
         text(c,"Router address",13,ink,true);
         EditText host=input(c,"Private IPv4 address",last,false);
@@ -152,13 +224,29 @@ public final class MainActivity extends Activity {
         EditText pass=input(c,"Password","",true);
         CheckBox https=new CheckBox(this);https.setText("Use HTTPS");https.setTextColor(ink);
         https.setChecked(prefs.getBoolean("secure."+last,true));c.addView(https);
+        Switch remember=new Switch(this);
+        remember.setText("Remember password");remember.setTextColor(ink);remember.setMinHeight(dp(44));c.addView(remember);
+        Runnable update=()->{
+            String ip=host.getText().toString().trim();
+            boolean known=prefs.contains("vault."+ip)&&https.isChecked()==prefs.getBoolean("secure."+ip,true);
+            remember.setChecked(known);pass.setHint(known?"Use saved password":"Password");
+        };
+        host.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int i,int n,int m){}
+            public void onTextChanged(CharSequence s,int i,int n,int m){pass.setText("");update.run();}
+            public void afterTextChanged(android.text.Editable s){}
+        });
+        https.setOnCheckedChangeListener((v,on)->update.run());
+        remember.setOnCheckedChangeListener((v,on)->{if(!on)pass.setHint("Password");});
+        update.run();
         text(c,"HTTPS requires fingerprint approval. HTTP does not encrypt router settings.",12,muted,false);
         Discovery.render(this,c,host,pass,https);
         button(c,"Connect",true,()->{
             String ip;
             try{ip=RouterClient.validateHost(host.getText().toString());}catch(Exception e){notice.setText("Enter a private IPv4 address.");return;}
             String pw=pass.getText().toString();
-            if(pw.isEmpty()){pass.setError("Enter your router password.");return;}
+            boolean keep=remember.isChecked();
+            if(pw.isEmpty()&&(!keep||!prefs.contains("vault."+ip))){pass.setError("Enter your router password.");return;}
             boolean secure=https.isChecked();
             String saved=prefs.getString("pin."+ip,null);
             if(!secure&&saved!=null){notice.setText("This router has a trusted HTTPS certificate. Use HTTPS.");return;}
@@ -167,10 +255,10 @@ public final class MainActivity extends Activity {
                 run("Checking certificate…",()->RouterClient.fingerprint(ip),digest->{
                     notice.setText("Verify the router certificate");
                     confirm("Trust "+ip+"?","Compare this SHA-256 fingerprint with a trusted copy before saving it.\n\n"+digest,
-                        ()->connect(ip,pw,true,digest));
+                        ()->connect(ip,pw,true,digest,keep));
                 });
-            }else if(secure)connect(ip,pw,true,saved);
-            else confirm("Use HTTP?","The connection to "+ip+" is unencrypted. Use only on a trusted LAN.",()->connect(ip,pw,false,null));
+            }else if(secure)connect(ip,pw,true,saved,keep);
+            else confirm("Use HTTP?","The connection to "+ip+" is unencrypted. Use only on a trusted LAN.",()->connect(ip,pw,false,null,keep));
         });
         Set<String> saved=prefs.getStringSet("profiles",Collections.emptySet());
         if(!saved.isEmpty()){
@@ -179,19 +267,30 @@ public final class MainActivity extends Activity {
                 button(profiles,prefs.getString("name."+ip,ip)+"   ·   "+ip,false,()->{
                     host.setText(ip);pass.setText("");https.setChecked(prefs.getBoolean("secure."+ip,true));
                 });
+                if(prefs.contains("vault."+ip))button(profiles,"Forget password · "+ip,false,()->confirm("Forget password?","Keep this router profile and remove its saved login.",()->{
+                    prefs.edit().remove("vault."+ip).apply();draw();
+                }));
                 button(profiles,"Forget "+ip,false,()->confirm("Forget router?","Remove this address and its trusted certificate from the phone?",()->{
                     Set<String> copy=new HashSet<>(saved);copy.remove(ip);
-                    prefs.edit().putStringSet("profiles",copy).remove("name."+ip).remove("secure."+ip).remove("pin."+ip).remove("last").apply();draw();
+                    prefs.edit().putStringSet("profiles",copy).remove("name."+ip).remove("secure."+ip).remove("vault."+ip).remove("pin."+ip).remove("last").apply();draw();
                 }));
             }
         }
     }
-    void connect(String ip,String pw,boolean secure,String pin){
-        try{load(new RouterClient(ip,secure,pin),pw,pin);}catch(Exception ex){notice.setText("Unable to set up router connection.");}
+    void connect(String ip,String pw,boolean secure,String pin,boolean keep){
+        try{load(new RouterClient(ip,secure,pin),pw,pin,keep);}catch(Exception ex){notice.setText("Unable to set up router connection.");}
     }
-    void load(RouterClient client,String password,String pin){
+    void load(RouterClient client,String password,String pin){load(client,password,pin,false);}
+    void load(RouterClient client,String password,String pin,boolean keep){
+        String[] sealed={null};
         run(password==null?"Updating router data…":"Signing in…",()->{
-            if(password!=null)client.login(password);
+            if(password!=null){
+                String plain=password;
+                if(plain.isEmpty())try{plain=Vault.open(client.host,pin,prefs.getString("vault."+client.host,""));}
+                catch(Exception ex){throw new WanSettings.Problem("Saved login unavailable. Enter your password again.");}
+                client.login(plain);
+                if(keep)try{sealed[0]=Vault.seal(client.host,pin,plain);}catch(Exception ignored){}
+            }
             return Snapshot.read(client);
         },fresh->{
             router=client;data=fresh;
@@ -199,7 +298,9 @@ public final class MainActivity extends Activity {
             SharedPreferences.Editor editor=prefs.edit().putStringSet("profiles",saved).putString("last",client.host)
                 .putString("name."+client.host,data.name).putBoolean("secure."+client.host,client.secure);
             if(pin!=null)editor.putString("pin."+client.host,pin);
+            if(password!=null)editor.putString("vault."+client.host,sealed[0]);
             editor.apply();sample();draw();
+            if(keep&&sealed[0]==null)Toast.makeText(this,"Password could not be saved.",Toast.LENGTH_LONG).show();
             if(password!=null)Compatibility.prompt(this);
         });
     }
@@ -277,25 +378,27 @@ public final class MainActivity extends Activity {
         for(String warning:data.health)text(check,warning,14,ink,false);
     }
     void devices(){
+        LinearLayout map=box(body,false);
         LinearLayout c=card(data.hasClients?data.devices.size()+" connected devices":"Device list unavailable");
         text(c,"Sorted by combined traffic at last refresh",13,muted,false);
         EditText search=input(c,"Search name, IP or MAC","",false);
         LinearLayout list=box(body,false);
-        showClients(list,"");
+        showClients(map,list,"");
         search.addTextChangedListener(new android.text.TextWatcher(){
             public void beforeTextChanged(CharSequence s,int start,int count,int after){}
-            public void onTextChanged(CharSequence s,int start,int before,int count){showClients(list,s.toString().toLowerCase(Locale.ROOT));}
+            public void onTextChanged(CharSequence s,int start,int before,int count){showClients(map,list,s.toString().toLowerCase(Locale.ROOT));}
             public void afterTextChanged(android.text.Editable value){}
         });
     }
-    void showClients(LinearLayout list,String query){
+    void showClients(LinearLayout map,LinearLayout list,String query){
         list.removeAllViews();
         List<Snapshot.Device> matches=new ArrayList<>();
         for(Snapshot.Device d:data.devices){
             if(!(display(d)+" "+d.link+" "+d.name+" "+d.ip+" "+d.mac).toLowerCase(Locale.ROOT).contains(query))continue;
             matches.add(d);
         }
-        if(!matches.isEmpty())DeviceMap.render(this,list,matches);
+        map.removeAllViews();
+        if(!matches.isEmpty())DeviceMap.render(this,map,matches);
         for(Snapshot.Device d:matches){
             LinearLayout row=box(list,false);row.setBackground(tile(panel,16));row.setPadding(dp(14),dp(9),dp(14),dp(10));
             ((LinearLayout.LayoutParams)row.getLayoutParams()).bottomMargin=dp(9);
@@ -354,7 +457,14 @@ public final class MainActivity extends Activity {
         facts("WAN1",data.wan1);facts("WAN2",data.wan2);
         facts("Wireless networks",data.wireless);
     }
+    void tool(Runnable show){
+        body.removeAllViews();
+        button(body,"All router settings",false,this::draw);
+        show.run();
+        ((ScrollView)body.getParent()).scrollTo(0,0);
+    }
     void settings(){
+        if(data.editable)new Services(this);
         LinearLayout c=card("Router details");
         field(c,"Model",data.model);field(c,"Firmware",data.firmware);field(c,"Uptime",duration(data.uptime));
         field(c,"Transport",router.secure?"Pinned HTTPS":"HTTP");
@@ -374,6 +484,6 @@ public final class MainActivity extends Activity {
         Compatibility.render(this);
         if(data.editable)Advanced.render(this);
         button(body,"Disconnect / switch router",true,this::logout);
-        text(body,"MyXiaomiRouter for Android   ·   0.2.0",12,muted,false);
+        text(body,"MyXiaomiRouter for Android   ·   0.4.0",12,muted,false);
     }
 }

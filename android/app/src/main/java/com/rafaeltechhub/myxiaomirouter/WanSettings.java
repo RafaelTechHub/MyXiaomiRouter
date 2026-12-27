@@ -26,7 +26,9 @@ final class WanSettings {
         Map<String,String> result=new TreeMap<>();
         for(int i=0;i<map.length();i++){
             JSONObject entry=map.getJSONObject(i);
-            result.put(entry.getString("name"),entry.getString("port"));
+            String port=entry.optString("port","");
+            check(port.matches("[1-9][0-9]?"),"Invalid port.");
+            result.put(entry.getString("name"),port);
         }
         check(result.containsKey("WAN1")&&result.containsKey("WAN2")&&!result.get("WAN1").equals(result.get("WAN2")),"Check WAN port assignments.");
         return result;

@@ -78,23 +78,41 @@ final class RouterClient {
     }
 
     static String read(InputStream stream,int limit) throws IOException {
+        return new String(bytes(stream,limit),UTF_8);
+    }
+    private static byte[] bytes(InputStream stream,int limit) throws IOException {
         try(InputStream in=stream; ByteArrayOutputStream data=new ByteArrayOutputStream()){
             byte[] buf=new byte[8192];
             for(int n;(n=in.read(buf))!=-1;){
                 if(data.size()+n>limit)throw new IOException();
                 data.write(buf,0,n);
             }
-            return data.toString("UTF-8");
+            return data.toByteArray();
         }
     }
     private String request(String path,String form) throws Exception {
+        return new String(fetch(path,form,4*1024*1024,6000),UTF_8);
+    }
+    private String settingsPage(String page)throws Exception{
+        if(session==null)throw new IOException();
+        return request(session.substring(0,session.length()-5)+"/web/setting/"+page,null);
+    }
+    String wifiPage()throws Exception{
+        return settingsPage("wifi").replace("__LOCAL_WIFI_API__/", "invalid/").replace("/cgi-bin/luci"+session+"xqnetwork/", "__LOCAL_WIFI_API__/");
+    }
+    String upgradePage()throws Exception{return settingsPage("upgrade");}
+    byte[] logArchive(String name)throws Exception{
+        if(session==null||!name.matches("[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,199}|[0-9-]{12}[0-9:]{8}[.]tar[.]gz"))throw new IOException();
+        return fetch(session+"misystem/c_download/"+name,null,16*1024*1024,30000);
+    }
+    private byte[] fetch(String path,String form,int limit,int timeout)throws Exception{
         URL url=new URL((secure?"https":"http")+"://"+host+"/cgi-bin/luci"+path);
         HttpURLConnection c=(HttpURLConnection)url.openConnection(Proxy.NO_PROXY);
         try{
             c.setInstanceFollowRedirects(false);
             c.setUseCaches(false);
             c.setConnectTimeout(4500);
-            c.setReadTimeout(6000);
+            c.setReadTimeout(timeout);
             if(secure){
                 HttpsURLConnection https=(HttpsURLConnection)c;
                 https.setSSLSocketFactory(tls);
@@ -112,7 +130,7 @@ final class RouterClient {
                 try(OutputStream out=c.getOutputStream()){out.write(body);}
             }
             if(c.getResponseCode()!=200)throw new IOException();
-            return read(c.getInputStream(),4*1024*1024);
+            return bytes(c.getInputStream(),limit);
         }finally{c.disconnect();}
     }
     static class Rejected extends IOException {}

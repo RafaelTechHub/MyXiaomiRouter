@@ -100,13 +100,29 @@ final class RouterClient {
     String wifiPage()throws Exception{
         return settingsPage("wifi").replace("__LOCAL_WIFI_API__/", "invalid/").replace("/cgi-bin/luci"+session+"xqnetwork/", "__LOCAL_WIFI_API__/");
     }
+    String wanPage()throws Exception{return settingsPage("wan");}
     String upgradePage()throws Exception{return settingsPage("upgrade");}
     byte[] logArchive(String name)throws Exception{
         if(session==null||!name.matches("[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,199}|[0-9-]{12}[0-9:]{8}[.]tar[.]gz"))throw new IOException();
         return fetch(session+"misystem/c_download/"+name,null,16*1024*1024,30000);
     }
     private byte[] fetch(String path,String form,int limit,int timeout)throws Exception{
-        URL url=new URL((secure?"https":"http")+"://"+host+"/cgi-bin/luci"+path);
+        return transfer(path,form,limit,timeout,null,false);
+    }
+    void supported()throws Exception{
+        if(!Snapshot.supported(get(STATUS)))throw new Rejected();
+    }
+    JSONObject upload(File file,boolean rom,String name)throws Exception{
+        supported();
+        if(!name.matches("[A-Za-z0-9_.-]{1,96}"))throw new IOException();
+        String endpoint=rom?"xqsystem/upload_rom":"misystem/c_upload";
+        byte[] data=transfer(session+endpoint,name,1024*1024,120000,file,rom);
+        JSONObject result=new JSONObject(new String(data,UTF_8));
+        if(result.optInt("code",-1)!=0)throw new Rejected();
+        return result;
+    }
+    private byte[] transfer(String path,String form,int limit,int timeout,File upload,boolean rom)throws Exception{
+        URL url=new URL((secure?"https":"http")+"://"+host+(rom?"/uploadfile":"")+"/cgi-bin/luci"+path);
         HttpURLConnection c=(HttpURLConnection)url.openConnection(Proxy.NO_PROXY);
         try{
             c.setInstanceFollowRedirects(false);
@@ -121,7 +137,22 @@ final class RouterClient {
                     catch(Exception e){return false;}
                 });
             }
-            if(form!=null){
+            if(upload!=null){
+                String boundary="mxr"+UUID.randomUUID().toString();
+                byte[] header=("--"+boundary+"\r\nContent-Disposition: form-data; name=\"image\"; filename=\""+form+
+                    "\"\r\nContent-Type: "+(rom?"application/octet-stream":"application/gzip")+"\r\n\r\n").getBytes(UTF_8);
+                byte[] end=("\r\n--"+boundary+"--\r\n").getBytes(UTF_8);
+                c.setRequestMethod("POST");
+                c.setDoOutput(true);
+                c.setRequestProperty("Content-Type","multipart/form-data; boundary="+boundary);
+                c.setFixedLengthStreamingMode(header.length+upload.length()+end.length);
+                try(InputStream in=new FileInputStream(upload);OutputStream out=c.getOutputStream()){
+                    out.write(header);
+                    byte[] chunk=new byte[65536];
+                    for(int n;(n=in.read(chunk))!=-1;)out.write(chunk,0,n);
+                    out.write(end);
+                }
+            }else if(form!=null){
                 byte[] body=form.getBytes(UTF_8);
                 c.setRequestMethod("POST");
                 c.setDoOutput(true);
@@ -160,6 +191,7 @@ final class RouterClient {
     JSONObject get(String path) throws Exception {
         if(session==null||Thread.currentThread().isInterrupted())throw new IOException();
         JSONObject reply=new JSONObject(request(session+path,null));
+        if(path.equals("xqnetwork/get_ipv6_firewall")&&reply.optInt("code",-1)==1)return reply;
         if(reply.optInt("code",-1)!=0)throw new Rejected();
         return reply;
     }

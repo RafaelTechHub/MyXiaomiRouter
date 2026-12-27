@@ -1,4 +1,4 @@
-# Android 0.4.0 compared with the Windows screens
+# Android 0.5.0 compared with the Windows screens
 
 Each row describes the Android preview's scope. A feature listed here can still be unavailable on a particular model. Writes are limited to RN02 1.0.64. The emulator fixture models a subset of this firmware.
 
@@ -7,8 +7,8 @@ Each row describes the Android preview's scope. A feature listed here can still 
 | Overview | Home, traffic chart, health checks and network overview | Detailed history and diagnostic reports |
 | Devices | Devices, search, traffic, nicknames and tappable map. Router → Access for internet permissions | Filtered history in System tools |
 | Internet | Internet, speed tests and active or dual assessment | Phone-only dual assessment needs load balancing. Full host troubleshooting remains on desktop |
-| WAN settings | Internet, WAN1 information and DHCP DNS | Router → WAN setup adds DHCP, static and PPPoE. Advanced options remain partial |
-| WAN2 settings | Internet, secondary status and DHCP DNS | Router → WAN setup adds DHCP, static and PPPoE. Advanced options remain partial |
+| WAN settings | Internet, WAN1 information and DHCP DNS | Router → WAN setup adds DHCP, static and PPPoE. Advanced networking adds MAC cloning, link negotiation and IPv6 where supported |
+| WAN2 settings | Internet, secondary status and DHCP DNS | Router → WAN setup adds DHCP, static and PPPoE. Advanced networking adds MAC cloning, link negotiation and IPv6 where supported |
 | Multi-WAN | Internet, switch modes and change ratio on an existing dual setup | Router → WAN setup adds enable, disable, port assignment and device policies |
 | Adaptive balancing | Internet, foreground two-link comparison and adjustment | Requires keeping the app visible |
 | Failover test | Router → Failover test | Start with balancing already enabled |
@@ -28,8 +28,8 @@ Each row describes the Android preview's scope. A feature listed here can still 
 | DMZ | Router, set or disable a DMZ host | Enter an IP directly |
 | Management | Router, rename and certificate trust at sign-in | HTTPS-only and NFC switches in System tools. Some controls remain desktop-only |
 | System | Router, firmware and uptime | System tools adds zones, scheduled restarts and filtered logs |
-| Maintenance | Unavailable | Backup, restore and reset |
-| Firmware | Router, installed version | Local package inspection and flashing |
-| Cloud updates | Router, optional check | Update installation and progress |
+| Maintenance | Router → Backup & firmware, verified archive export, selective restore, restart, shutdown and factory reset | Restore needs a trusted archive for this router |
+| Firmware | Router → Backup & firmware, local RN02 HDR1 inspection and firmware installation | No third-party plugin installation |
+| Cloud updates | Router → Backup & firmware, online check, download, status, cancellation and installation approval | Check progress manually |
 
 Emulator results do not establish real-world ISP, Wi-Fi roaming, hardware performance or provider compatibility.

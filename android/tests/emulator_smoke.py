@@ -101,6 +101,36 @@ def forwarding():
 if __name__=="__main__":
     assert shell("getprop ro.kernel.qemu").strip()=="1"
     assert any(text.startswith("10.0.2.2   /   HTTP") for text,_,_ in screen()), "Use only the loopback fixture"
+    if "--network" in sys.argv:
+        menu()
+        tap("Advanced networking")
+        tap("WAN1")
+        target="02:00:00:00:00:99"
+        if any(t==target for t,_,_ in screen()):
+            target="02:00:00:00:00:98"
+        fill("New MAC address",target)
+        tap("Clone MAC", True)
+        confirm()
+        locate(target,True)
+        print("MAC clone readback passed",flush=True)
+        menu()
+        tap("Backup & firmware")
+        for action in ("Restart","Shut down","Factory reset"):
+            tap(action,True)
+            tap("CONTINUE")
+            if action=="Factory reset":
+                locate("Erase all router settings?")
+                fill("Type RESET","RESET")
+                tap("ERASE")
+            locate(action+" requested.")
+            if action!="Factory reset":
+                tap("Connect",True)
+                tap("CONTINUE")
+                time.sleep(7)
+                menu()
+                tap("Backup & firmware")
+        print("Simulated power actions passed",flush=True)
+        sys.exit()
     if "--tools" in sys.argv:
         tap("Devices")
         locate("12 devices")
@@ -147,7 +177,7 @@ if __name__=="__main__":
         sys.exit()
     if "--single" in sys.argv:
         menu()
-        tap("QoS")
+        tap("QoS",True)
         tap("Enable QoS", True)
         confirm()
         tap("Disable QoS", True)
@@ -155,7 +185,7 @@ if __name__=="__main__":
         locate("Quality of service · Off")
         print("QoS enable and restore passed", flush=True)
         menu()
-        tap("VPN client")
+        tap("VPN client",True)
         tap("Connect VPN", True)
         confirm()
         tap("Disconnect VPN", True)
@@ -167,19 +197,19 @@ if __name__=="__main__":
         menu()
         test()
     menu()
-    tap("Wi-Fi QR")
+    tap("Wi-Fi QR",True)
     tap("Show QR")
     tap("CONTINUE")
     tap("HIDE")
     print("QR dialog opened and closed", flush=True)
     menu()
-    tap("Dynamic DNS")
+    tap("Dynamic DNS",True)
     tap("New profile", True)
     locate("Provider")
     print("DDNS editor opened", flush=True)
     menu()
-    tap("QoS")
+    tap("QoS",True)
     locate("QoS is unavailable in dual WAN mode.")
-    tap("VPN client")
+    tap("VPN client",True)
     locate("Router VPN requires single WAN.")
     print("Dual WAN restrictions passed", flush=True)

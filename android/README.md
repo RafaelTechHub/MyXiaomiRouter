@@ -1,10 +1,10 @@
-# MyXiaomiRouter for Android · 0.4.0 preview
+# MyXiaomiRouter for Android · 0.5.0 preview
 
 This is a native Android app for Android 8.0 and later. It connects to a Xiaomi router on the same private LAN without a Windows or Raspberry Pi host. The Android preview is separate from the Windows and Pi releases.
 
 ## Install
 
-1. [Download the Android preview APK](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/android-v0.4.0/MyXiaomiRouter-Android.apk). This preview uses the existing development signing key.
+1. [Download the Android preview APK](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/android-v0.5.0/MyXiaomiRouter-Android.apk). This preview uses the existing development signing key.
 2. Open the APK in the phone's Files app. If Android asks, allow installation for that file manager only. Revoke that permission after installation.
 3. Join the router's Wi-Fi, open MyXiaomiRouter and enter the router address and administrator password. The default address is `192.168.31.1`.
 4. For HTTPS, compare the SHA-256 fingerprint with a trusted copy before accepting. You can compare it with **Review certificate** in the Windows app for the same router. If the certificate changes, verify it independently before forgetting and re-adding the profile. HTTP requires explicit confirmation and does not encrypt router traffic.
@@ -42,15 +42,32 @@ Use HTTPS to protect credentials in transit. QR codes are generated locally with
 - **Router → WAN setup** handles DHCP, static IPv4, PPPoE, port assignments and device policies. **Failover test** monitors an existing balanced connection and requires manual intervention upstream.
 - **Radio settings** reads channel options and detects compatible WPS forms. **System tools** covers router time, schedules, NFC, forced HTTPS and local connection events. **VPN client → Smart VPN** manages domain and device routing in single WAN mode. **Admin access** and **Wi-Fi filter** have separate lists.
 
+### Router maintenance
+
+Open **Router → Backup & firmware** on RN02 1.0.64. Keep the app open during transfers. Prefer a verified HTTPS connection. An HTTP connection can expose settings and credentials.
+
+1. **Create backup** writes a gzip archive to the location you choose and reads it back for a byte-for-byte comparison. Use private storage. A failed export can leave an empty or incomplete file.
+2. **Review backup** sends a trusted archive from this router (up to 16 MiB) to the router. Check only the sections you intend to replace. The app checks the archive again before restoring. Avoid concurrent administration. You may need the old Wi-Fi or admin password afterward.
+3. **Inspect firmware** reads a local RN02 release image up to 128 MiB. Verify the displayed SHA-256 against a trusted source. The app checks layout, model, version and file consistency but cannot establish publisher authenticity. It blocks older versions. Approve installation only after backing up.
+4. **Check online** asks the router for an update. Use **Update status** to refresh download progress, stop a download or approve installation. Only approve a download you initiated.
+5. Leave power connected throughout installation. After reboot, reconnect and check firmware and settings. An accepted request does not guarantee successful installation. If a transfer times out, check router state before trying again. Unrecognized firmware opens in read-only mode.
+
+**Router → Advanced networking** includes MAC cloning, Ethernet negotiation, IPv6 firewall, WAN IPv6 modes and LAN client addressing. Keep a record of existing values. A change can interrupt access.
+
 ### Remaining differences from Windows
 
 See the [screen-by-screen comparison](PARITY.md) for all 27 Windows screens.
 
-Remaining gaps include backup and restore, firmware installation, some advanced WAN settings and Windows-specific host tools. Firmware checks report available versions. Physical phones and live router writes remain unverified.
+Remaining gaps include detailed historical reports, bulk reservation selection, LAN subnet changes, automatic factory MAC lookup and Windows-specific host tools. Physical phones and live router writes remain unverified.
 
 For the additional Android 15 checks, run the fixture with `--many`, sign in to the emulator host at `10.0.2.2` over HTTP, open Devices and run `python3 tests/emulator_smoke.py --tools` on the emulator host.
 
 ### Emulator testing
+
+For maintenance testing, launch the isolated fixture with `--maintenance`. The synthetic cloud update and power endpoints only record requests. Sign in with a dummy remembered password at `10.0.2.2` over HTTP, select Devices and run `python3 tests/emulator_smoke.py --network` from the emulator host. Use a dedicated emulator with no real router credentials. The script checks MAC readback and the restart, shutdown and factory-reset confirmation paths.
+
+To test file handling manually in this fixture, create a backup in Downloads, open it again and restore only LAN and DHCP. The fixture logs the selected section. Copy a known RN02 release to emulator storage, inspect the file, and compare its SHA-256 with the local original and the simulated upload log. The fixture records the install request without flashing hardware. No ROM is distributed in this repository.
+
 
 The Android 15 x86_64 smoke tests use an isolated emulator and the loopback-only fixture in `tests/emulator_router.py`. It has synthetic data and no real authentication. Use dummy credentials only. From the signed-in Home screen, run `python3 tests/emulator_smoke.py` on the emulator host with adb available. The script checks the emulator and fixture address before exercising controls. Restart the fixture between runs. To exercise the single-WAN QoS and VPN flows, start the fixture with --single, sign in again, then run the smoke script with --single.
 

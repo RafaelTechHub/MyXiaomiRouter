@@ -21,6 +21,8 @@ final class Services {
         this.a=a;r=a.router;
         LinearLayout menu=a.card("Network services");
         options=a.box(menu,false);
+        a.button(options,"Backup & firmware",false,()->a.tool(()->new Maintenance(a)));
+        a.button(options,"Advanced networking",false,()->a.tool(()->new NetworkOptions(a)));
         LinearLayout row=a.box(options,true);
         a.button(row,"Reservations",false,()->load(0));
         a.button(row,"Access",false,()->load(1));

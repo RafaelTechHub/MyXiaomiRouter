@@ -7,7 +7,7 @@ Open **Internet → WAN performance assessment** for throughput, loss, jitter an
 | Platform | Download |
 | --- | --- |
 | Windows 11 | [Desktop](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.10/MyXiaomiRouter.exe) · [LAN dashboard](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.10/MyXiaomiRouter-LAN.exe) |
-| Android 8+ | [APK · 0.4.0 preview](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/android-v0.4.0/MyXiaomiRouter-Android.apk) |
+| Android 8+ | [APK · 0.5.0 preview](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/android-v0.5.0/MyXiaomiRouter-Android.apk) |
 | Raspberry Pi | [Native package](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.10/MyXiaomiRouter-Pi.tar.gz) · [Docker bundle](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.10/MyXiaomiRouter-Pi-Docker-bundle.tar) |
 | Docker ARM64 | [Image archive](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.10/MyXiaomiRouter-linux-arm64.tar.gz) · [SHA-256 checksums](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.10/SHA256SUMS.txt) |
 

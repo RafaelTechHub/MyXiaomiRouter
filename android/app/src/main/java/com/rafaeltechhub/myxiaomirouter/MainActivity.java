@@ -61,7 +61,7 @@ public final class MainActivity extends Activity {
         if(tab!=0){tab=0;draw();}else confirm("Disconnect?","Close this router session?",this::logout);
     }
     void logout(){
-        generation++;router=null;data=null;history.clear();tab=0;polling=false;busy=false;cancel.set(true);draw();
+        generation++;picker=null;router=null;data=null;history.clear();tab=0;polling=false;busy=false;cancel.set(true);draw();
     }
     GradientDrawable tile(int color,int radius){
         GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;
@@ -133,6 +133,7 @@ public final class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle(title).setMessage(detail).setNegativeButton("Cancel",null)
             .setPositiveButton("Continue",(dialog,id)->{if(!busy)ok.run();}).show();
     }
+    Maintenance picker;
     private Bitmap pendingImage;
     void screenTools(){
         new AlertDialog.Builder(this).setTitle("Screen controls")
@@ -150,6 +151,11 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int code,int status,Intent result){
         super.onActivityResult(code,status,result);
+        if(code>=710&&code<=712){
+            Maintenance current=picker;picker=null;
+            if(current!=null&&status==RESULT_OK&&result!=null)current.selected(code,result.getData());
+            return;
+        }
         if(code!=701&&code!=702)return;
         Bitmap image=pendingImage;pendingImage=null;
         if(image==null)return;
@@ -484,6 +490,6 @@ public final class MainActivity extends Activity {
         Compatibility.render(this);
         if(data.editable)Advanced.render(this);
         button(body,"Disconnect / switch router",true,this::logout);
-        text(body,"MyXiaomiRouter for Android   ·   0.4.0",12,muted,false);
+        text(body,"MyXiaomiRouter for Android   ·   0.5.0",12,muted,false);
     }
 }

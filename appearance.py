@@ -23,6 +23,7 @@ FORE = {
     "#12396d": INK,
     "#103971": INK,
     "#185bc4": "#89beff",
+    "#116ec7": "#89beff",
     "#476183": MUTED,
     "#107959": "#69e6b3",
     "#bb4628": "#ffa08a",
@@ -101,7 +102,7 @@ def install(root):
                 fieldbackground=[("readonly", head)],
                 foreground=[("readonly", ink)],
             )
-        for control in ("TButton", "TCheckbutton", "Treeview.Heading"):
+        for control in ("TButton", "TCheckbutton", "TRadiobutton", "Treeview.Heading"):
             style.map(
                 control, background=[("active", head)], foreground=[("active", ink)]
             )

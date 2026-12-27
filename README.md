@@ -327,7 +327,7 @@ The 27-screen browser regression uses simulated responses. Physical phone access
 
 1. Enter a router's private LAN IPv4 address, choose the transport and click **Save profile**. Give it a name such as Home or Office. Saving the same address updates the label and HTTPS preference.
 2. Choose a saved router or **New router** in the sign-in list. Check the address before connecting. Changing the address clears the password field and the save-login checkbox.
-3. Click **Connect**. After authentication the sidebar displays the hardware identifier and firmware version reported by the router. **Refresh** repeats detection and updates the menu when capabilities change.
+3. Click **Connect**. After authentication the Windows header displays the hardware identifier and firmware version reported by the router. **Refresh** repeats detection and updates the menu when capabilities change.
 4. Use **Switch / disconnect** to close the session before choosing another router. Only one router is connected at a time. Wait for adaptive balancing to finish restoring its baseline.
 
 Profiles are stored in %LOCALAPPDATA%/MyXiaomiRouter/routers.json with an address, display name and HTTPS preference. **Remove** deletes the profile only. **Forget saved login** deletes the address's Credential Manager entry separately. Certificate pins continue to select HTTPS. Routers on different networks using the same IP share one profile, credential target and pin. Avoid saving a login for a reused address.
@@ -382,7 +382,7 @@ Use Stop and restore before changing the policy manually. After a crash or faile
 
 ## Guided load-balancing test
 
-Open **Internet → Failover test** in the sidebar, or use **Overview → Failover test**. This optional Windows test checks a WAN1 internet outage while Ethernet stays connected. The app only runs it after confirmation. Other devices may briefly lose access.
+Open **Internet → Failover test** in the Windows navigation bar, or use **Overview → Failover test**. This optional Windows test checks a WAN1 internet outage while Ethernet stays connected. The app only runs it after confirmation. Other devices may briefly lose access.
 
 1. Start with both uplinks healthy, the PC connected through the Xiaomi gateway and no routing override on the PC. Confirm that you can pause and resume internet service on the WAN1 modem using its own controls. Keep the modem powered and both Ethernet cables connected.
 2. Choose **Start guided test**. The app reads the current routing policy and checks both lines. If necessary it temporarily selects load balancing with the saved capacities. DNS and physical port assignments stay unchanged.
@@ -393,7 +393,7 @@ The result is evidence about new IPv4 connections from this PC. It cannot establ
 
 ## DNS benchmark
 
-Open **DNS benchmark** from the sidebar, Internet, WAN settings or WAN2 settings. The default candidates are the IPv4 resolver pairs from Google, Cloudflare and Quad9. Edit the list to compare up to ten servers. Private addresses are diagnostic only. Testing public servers requires connectivity and sends the same five public website names to each selected resolver. No browsing history or router credentials go to DNS providers.
+Open **Internet → DNS benchmark** or use the shortcut on WAN settings or WAN2 settings. The default candidates are the IPv4 resolver pairs from Google, Cloudflare and Quad9. Edit the list to compare up to ten servers. Private addresses are diagnostic only. Testing public servers requires connectivity and sends the same five public website names to each selected resolver. No browsing history or router credentials go to DNS providers.
 
 - **Test active WAN** is read-only. For every round, the app checks the Windows next hop and Xiaomi's reported uplink. It rejects ambiguous load balancing or a changed path. Opening the page reads the router’s current policy and active uplink directly. Failover runs use the router’s active WAN and preserve the saved preference. A transparent DNS proxy upstream can still affect results.
 - **Test both WANs** requires explicit confirmation, stable failover and successful Xiaomi diagnostics on both lines. It measures the current line, temporarily changes the network-wide WAN preference, verifies the backup is active and measures it. It attempts to restore the original preference even if the second test fails. Keep the app running. This may interrupt all clients. A power loss or unreachable router can prevent restoration. If interrupted or restoration is unconfirmed, check Multi-WAN and restore the original preference once healthy.
@@ -409,7 +409,7 @@ Open **DNS benchmark** from the sidebar, Internet, WAN settings or WAN2 settings
 
 ## Additional RN02 controls
 
-The sidebar groups pages under Dashboard, Internet, Wireless, Local network, Traffic and security, and Administration. Scroll over the sidebar for additional pages. Sign-in and refresh read the local router only.
+The Windows app groups pages under **Status**, **Internet**, **Wi-Fi**, **Local network**, **Security & QoS** and **System**. Choose a section in the blue bar and then a page underneath. The **Theme** button switches between light and dark without clearing the current form. Sign-in and refresh read the local router only.
 
 - Dynamic DNS supports Oray, No-IP, 3322.org, Alibaba Cloud, Tencent DNSPod, Huawei Cloud, Baidu Cloud, Cloudflare and DynDNS. Creating a profile enables updates. WAN2 is IPv4 only. For edits, load existing non-secret settings and reenter credentials. Cloudflare uses a token. Credentials use the selected management connection. Prefer verified HTTPS. A successful read-back verifies non-secret profile fields, not successful DNS propagation.
 - Multi-WAN sets the secondary Ethernet port, load balancing or primary and backup order, reminders, and preferences for listed or manually entered devices. Capacity is in Mbps. Use a ratio no greater than 100 to 1. Select a policy to edit it. WAN2 settings handles IPv4 access and speed. Ethernet ports manages gaming, link aggregation and IPTV. Use a separate management connection before reassigning your current port.

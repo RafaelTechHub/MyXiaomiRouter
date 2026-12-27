@@ -229,20 +229,17 @@ class App(tk.Tk):
         if self.r:
             self.r.session.close()
         self.r = None
+        self.__dict__.pop("navigation", None)
+        self.links = {}
         self.data = {}
         clear(self)
-        box = tk.Frame(self, bg="white", padx=40, pady=35)
-        box.place(
-            relx=0.5,
-            rely=0.5,
-            anchor="center",
-            width=min(820, max(570, int(self.winfo_fpixels("1i") * 5.9))),
-        )
-        label(box, "MI   /   LOCAL ADMINISTRATION", 10, BLUE, True)
+        import desktop_navigation
+        box = desktop_navigation.login_panel(self)
+        desktop_navigation.login_header(box)
         tools = panel(box)
         button(tools, "Light / dark", self.toggle_theme, False)
         button(tools, "Find routers", self.find_routers, False)
-        label(box, "MyXiaomiRouter", 25, INK, True)
+        label(tools, "Router sign-in", 14, INK, True, "left")
         row = panel(box)
         self.selector = ttk.Combobox(row, state="readonly", width=24)
         self.selector.pack(side="left", expand=True, fill="x")
@@ -488,69 +485,19 @@ class App(tk.Tk):
             self.pending = None
         self.unbind("<Return>")
         clear(self)
-        nav = tk.Frame(self, bg=INK, width=220, padx=14, pady=24)
-        nav.pack(side="left", fill="y")
-        label(nav, "MyXiaomiRouter", 15, "white", True)
+        import desktop_navigation
         model, version = identity(self.data)
-        name = self.book.get(self.last, {}).get("name", "")
-        if name:
-            label(nav, name, 11, "white", True, wraplength=180)
-        label(nav, self.last, 10, "#abcfff")
-        label(nav, f"{model}  ·  {version}", 10, "#abcfff", wraplength=180)
-        if not validated(self.data):
-            label(nav, "READ ONLY", 10, "#ffdb85", True)
         self.available = profiles.menu(self.data)
-        self.links = {}
-        button(nav, "Switch / disconnect", self.login, False, "bottom")
-        area = tk.Canvas(nav, bg=INK, width=190, highlightthickness=0)
-        bar = ttk.Scrollbar(nav, command=area.yview)
-        bar.pack(side="right", fill="y")
-        area.pack(side="left", fill="both", expand=True)
-        area.configure(yscrollcommand=bar.set)
-        stack = tk.Frame(area, bg=INK)
-        region = area.create_window(0, 0, anchor="nw", window=stack)
-        area.bind("<Configure>", lambda e: area.itemconfigure(region, width=e.width))
-        stack.bind("<Configure>", lambda e: area.config(scrollregion=area.bbox("all")))
-
-        def scroll_nav(e):
-            if stack.winfo_height() > area.winfo_height():
-                area.yview_scroll(-int(e.delta / 120), "units")
-            return "break"
-
-        area.bind("<MouseWheel>", scroll_nav)
-        for section, titles in self.sections:
-            titles = [
-                t
-                for t in titles
-                if t in self.available or (self.balance and t == "Adaptive balancing")
-            ]
-            if not titles:
-                continue
-            heading = label(stack, section.upper(), 9, "#9dc6ff", True)
-            heading.pack_configure(pady=(16, 3), padx=6)
-            heading.bind("<MouseWheel>", scroll_nav)
-            for title in titles:
-                b = button(stack, title, lambda t=title: self.show(t), side="top")
-                b.pack_configure(fill="x", pady=1)
-                b.config(
-                    anchor="w",
-                    bg=INK,
-                    pady=4,
-                    font=("Segoe UI", 10, "bold"),
-                    activebackground="#21477d",
-                )
-                b.bind("<MouseWheel>", scroll_nav)
-                self.links[title] = b
-        main = tk.Frame(self, bg=BG, padx=25, pady=18)
+        self.navigation = desktop_navigation.Navigation(self, model, version, validated(self.data))
+        main = tk.Frame(self, bg=BG, padx=20, pady=6)
         main.pack(fill="both", expand=True)
         top = panel(main, BG)
         self.toolbar = top
         button(top, "Refresh", self.refresh, False)
-        button(top, "Light / dark", self.toggle_theme, False)
-        self.titlebar = label(top, "", 21, INK, True, "left")
-        self.note = label(
-            main, "Connected  •  " + ("HTTPS" if self.r.https else "HTTP"), 10, BLUE
-        )
+        self.titlebar = label(top, "", 16, INK, True, "left")
+        self.note = label(top, "Connected  •  " + ("HTTPS" if self.r.https else "HTTP"),
+                          10, BLUE, side="left", wraplength=440)
+        self.note.pack_configure(padx=16)
         self.canvas = tk.Canvas(main, bg=BG, highlightthickness=0)
         scroll = ttk.Scrollbar(main, command=self.canvas.yview)
         scroll.pack(side="right", fill="y")
@@ -602,7 +549,11 @@ class App(tk.Tk):
 
     def card(self, title):
         f = self.ui.panel(self.body, padx=22, pady=14)
-        self.ui.label(f, title, 13, INK, True)
+        if self.ui is sys.modules[__name__]:
+            label(f, title, 13, "#116ec7", True)
+            ttk.Separator(f, orient="horizontal").pack(fill="x", pady=(4, 9))
+        else:
+            self.ui.label(f, title, 13, INK, True)
         return f
 
     def facts(self, title, pairs):
@@ -653,7 +604,7 @@ class App(tk.Tk):
             )
             self.ui.label(
                 self.card("Read-only compatibility mode"),
-                "This model or firmware has not been validated for changes. The sidebar shows the information available from this router. Refresh to check again.",
+                "This model or firmware has not been validated for changes. The tabs show the information available from this router. Refresh to check again.",
                 11,
                 GRAY,
                 wraplength=510,
@@ -717,8 +668,8 @@ class App(tk.Tk):
         self.ui.clear(self.body)
         self.canvas.yview_moveto(0)
         self.titlebar.config(text=t)
-        for k, b in self.links.items():
-            b.config(bg=BLUE if k == t else INK)
+        if "navigation" in vars(self):
+            self.navigation.select(t)
         if not validated(self.data):
             self.readonly(t if t in self.available else "Overview")
             return
@@ -1325,7 +1276,11 @@ class App(tk.Tk):
         self.ui.button(actions, "Start guided test", begin)
 
     def overview(self):
-        compatibility.render(self)
+        desktop = self.ui is sys.modules[__name__]
+        if desktop:
+            self.uplink_summary()
+        else:
+            compatibility.render(self)
         d = self.data[STATUS]
         h = d["hardware"]
         row = self.ui.panel(self.body, BG)
@@ -1339,7 +1294,10 @@ class App(tk.Tk):
             self.ui.label(box, k, 10, GRAY)
             self.ui.label(box, str(v), 17, BLUE, True)
         monitoring.live(self)
-        self.uplink_summary()
+        if desktop:
+            compatibility.render(self)
+        else:
+            self.uplink_summary()
         monitoring.report(self)
         resources = monitoring.resource_rows()
         if resources:
@@ -2505,22 +2463,26 @@ class App(tk.Tk):
         d = w.get("details") if isinstance(w, dict) else None
         name = "WAN2" if secondary else "WAN1"
         current = inverse(adv.MODES, str(summary["Type"]).strip().lower())
-        self.facts(
-            name + " • Current connection",
-            [
-                ("IPv4 type", current or "Not reported"),
-                *[
-                    (key, summary[key])
-                    for key in (
-                        "IPv4 address",
-                        "Subnet mask",
-                        "Gateway",
-                        "DNS",
-                        "IPv6 mode",
-                    )
+        if self.ui is sys.modules[__name__]:
+            import desktop_navigation
+            desktop_navigation.wan_info(self, name, summary, w, current)
+        else:
+            self.facts(
+                name + " • Current connection",
+                [
+                    ("IPv4 type", current or "Not reported"),
+                    *[
+                        (key, summary[key])
+                        for key in (
+                            "IPv4 address",
+                            "Subnet mask",
+                            "Gateway",
+                            "DNS",
+                            "IPv6 mode",
+                        )
+                    ],
                 ],
-            ],
-        )
+            )
         if not isinstance(d, dict):
             self.ui.label(
                 self.body, "WAN configuration unavailable. Refresh to retry.", 11, GRAY
@@ -2545,9 +2507,20 @@ class App(tk.Tk):
                 wraplength=510,
             )
         f = self.card("IPv4 connection")
-        self.ui.button(
-            self.ui.panel(f), "DNS benchmark", lambda: self.show("DNS benchmark"), False
-        )
+        if self.ui is sys.modules[__name__]:
+            heading = f.winfo_children()[0]
+            benchmark = button(f, "DNS benchmark", lambda: self.show("DNS benchmark"), False)
+            benchmark.pack_forget()
+            benchmark.place(relx=1, y=0, anchor="ne")
+            benchmark.config(pady=3, font=("Segoe UI", 10))
+            heading.pack_configure(pady=(4, 6))
+            form = tk.Frame(f, bg="white")
+            form.pack(anchor="w", fill="x", padx=12)
+            f = form
+        else:
+            self.ui.button(
+                self.ui.panel(f), "DNS benchmark", lambda: self.show("DNS benchmark"), False
+            )
         mode = self.ui.field(f, "Connection type", selected, adv.MODES)
         box = self.ui.panel(f)
         values = {}
@@ -2589,12 +2562,20 @@ class App(tk.Tk):
                 manual = str(d.get("peerdns")) == "0" or (
                     d.get("peerdns") is None and bool(addresses)
                 )
-                dns_mode = self.ui.field(
-                    box,
-                    "DNS configuration",
-                    "Manual" if manual else "Automatic",
-                    ["Automatic", "Manual"],
-                )
+                if self.ui is sys.modules[__name__]:
+                    dns_mode = tk.StringVar(value="Manual" if manual else "Automatic")
+                    row = panel(box)
+                    label(row, "DNS configuration", 10, GRAY, side="left", width=24)
+                    for choice in ("Automatic", "Manual"):
+                        ttk.Radiobutton(row, text=choice, value=choice, variable=dns_mode).pack(
+                            side="left", padx=(0, 18))
+                else:
+                    dns_mode = self.ui.field(
+                        box,
+                        "DNS configuration",
+                        "Manual" if manual else "Automatic",
+                        ["Automatic", "Manual"],
+                    )
                 values["dns_mode"] = dns_mode
                 dns_box = self.ui.panel(box)
 

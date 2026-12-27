@@ -53,6 +53,7 @@ public final class MainActivity extends Activity {
         visible=false;paused=SystemClock.elapsedRealtime();main.removeCallbacks(tick);super.onPause();
     }
     @Override protected void onDestroy(){
+        afterUnlock=null;if(authSignal!=null)authSignal.cancel();
         generation++;cancel.set(true);io.shutdown();main.removeCallbacksAndMessages(null);super.onDestroy();
     }
     @Override public void onBackPressed(){
@@ -133,6 +134,8 @@ public final class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle(title).setMessage(detail).setNegativeButton("Cancel",null)
             .setPositiveButton("Continue",(dialog,id)->{if(!busy)ok.run();}).show();
     }
+    private Runnable afterUnlock;
+    private CancellationSignal authSignal;
     Maintenance picker;
     private Bitmap pendingImage;
     void screenTools(){
@@ -151,6 +154,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int code,int status,Intent result){
         super.onActivityResult(code,status,result);
+        if(code==703){finishUnlock(status==RESULT_OK);return;}
         if(code>=710&&code<=712){
             Maintenance current=picker;picker=null;
             if(current!=null&&status==RESULT_OK&&result!=null)current.selected(code,result.getData());
@@ -222,7 +226,7 @@ public final class MainActivity extends Activity {
     }
     void login(){
         LinearLayout c=card("Connect to your Xiaomi router");
-        text(c,"Passwords are saved on this phone only if you choose.",14,muted,false);
+        text(c,"Use your Android pattern, PIN or password for saved logins.",14,muted,false);
         String last=prefs.getString("last","192.168.31.1");
         text(c,"Router address",13,ink,true);
         EditText host=input(c,"Private IPv4 address",last,false);
@@ -284,7 +288,46 @@ public final class MainActivity extends Activity {
         }
     }
     void connect(String ip,String pw,boolean secure,String pin,boolean keep){
-        try{load(new RouterClient(ip,secure,pin),pw,pin,keep);}catch(Exception ex){notice.setText("Unable to set up router connection.");}
+        if(afterUnlock!=null||busy)return;
+        Runnable login=()->{
+            try{load(new RouterClient(ip,secure,pin),pw,pin,keep);}
+            catch(Exception ex){notice.setText("Unable to set up router connection.");}
+        };
+        if(!keep&&!pw.isEmpty()){login.run();return;}
+        KeyguardManager manager=getSystemService(KeyguardManager.class);
+        if(manager==null||!manager.isDeviceSecure()){
+            notice.setText("Set a screen lock in Android Settings or turn off Remember password and sign in manually.");
+            return;
+        }
+        afterUnlock=login;
+        notice.setText("Unlock to continue…");
+        try{
+            if(Build.VERSION.SDK_INT>=30)promptUnlock(ip);
+            else{
+                Intent prompt=manager.createConfirmDeviceCredentialIntent("Unlock MyXiaomiRouter","Router "+ip);
+                if(prompt==null){finishUnlock(false);return;}
+                startActivityForResult(prompt,703);
+            }
+        }catch(RuntimeException unavailable){finishUnlock(false);}
+    }
+    @android.annotation.TargetApi(30)
+    private void promptUnlock(String ip){
+        authSignal=new CancellationSignal();
+        new android.hardware.biometrics.BiometricPrompt.Builder(this)
+            .setTitle("Unlock MyXiaomiRouter").setSubtitle("Router "+ip)
+            .setAllowedAuthenticators(android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+            .build().authenticate(authSignal,getMainExecutor(),new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback(){
+                @Override public void onAuthenticationSucceeded(android.hardware.biometrics.BiometricPrompt.AuthenticationResult result){
+                    finishUnlock(result.getAuthenticationType()==android.hardware.biometrics.BiometricPrompt.AUTHENTICATION_RESULT_TYPE_DEVICE_CREDENTIAL);
+                }
+                @Override public void onAuthenticationError(int code,CharSequence message){finishUnlock(false);}
+            });
+    }
+    private void finishUnlock(boolean success){
+        Runnable approved=afterUnlock;afterUnlock=null;authSignal=null;
+        if(approved==null||isDestroyed()||isFinishing())return;
+        if(success&&router==null&&!busy)approved.run();
+        else notice.setText("Unlock cancelled. No sign-in request sent.");
     }
     void load(RouterClient client,String password,String pin){load(client,password,pin,false);}
     void load(RouterClient client,String password,String pin,boolean keep){
@@ -294,8 +337,13 @@ public final class MainActivity extends Activity {
                 String plain=password;
                 if(plain.isEmpty())try{plain=Vault.open(client.host,pin,prefs.getString("vault."+client.host,""));}
                 catch(Exception ex){throw new WanSettings.Problem("Saved login unavailable. Enter your password again.");}
+                if(keep){
+                    String saved=prefs.getString("vault."+client.host,"");
+                    if(password.isEmpty()&&saved.startsWith("v2:"))sealed[0]=saved;
+                    else try{sealed[0]=Vault.seal(client.host,pin,plain);}
+                    catch(Exception ex){throw new WanSettings.Problem("Could not protect this login. Check your screen lock or sign in without saving.");}
+                }
                 client.login(plain);
-                if(keep)try{sealed[0]=Vault.seal(client.host,pin,plain);}catch(Exception ignored){}
             }
             return Snapshot.read(client);
         },fresh->{
@@ -304,9 +352,9 @@ public final class MainActivity extends Activity {
             SharedPreferences.Editor editor=prefs.edit().putStringSet("profiles",saved).putString("last",client.host)
                 .putString("name."+client.host,data.name).putBoolean("secure."+client.host,client.secure);
             if(pin!=null)editor.putString("pin."+client.host,pin);
-            if(password!=null)editor.putString("vault."+client.host,sealed[0]);
+            if(password!=null&&keep)editor.putString("vault."+client.host,sealed[0]);
             editor.apply();sample();draw();
-            if(keep&&sealed[0]==null)Toast.makeText(this,"Password could not be saved.",Toast.LENGTH_LONG).show();
+
             if(password!=null)Compatibility.prompt(this);
         });
     }
@@ -490,6 +538,6 @@ public final class MainActivity extends Activity {
         Compatibility.render(this);
         if(data.editable)Advanced.render(this);
         button(body,"Disconnect / switch router",true,this::logout);
-        text(body,"MyXiaomiRouter for Android   ·   0.5.0",12,muted,false);
+        text(body,"MyXiaomiRouter for Android   ·   0.6.0",12,muted,false);
     }
 }

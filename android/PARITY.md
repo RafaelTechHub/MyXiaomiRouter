@@ -1,4 +1,4 @@
-# Android 0.5.0 compared with the Windows screens
+# Android 0.6.0 compared with the Windows screens
 
 Each row describes the Android preview's scope. A feature listed here can still be unavailable on a particular model. Writes are limited to RN02 1.0.64. The emulator fixture models a subset of this firmware.
 
@@ -7,8 +7,8 @@ Each row describes the Android preview's scope. A feature listed here can still 
 | Overview | Home, traffic chart, health checks and network overview | Detailed history and diagnostic reports |
 | Devices | Devices, search, traffic, nicknames and tappable map. Router → Access for internet permissions | Filtered history in System tools |
 | Internet | Internet, speed tests and active or dual assessment | Phone-only dual assessment needs load balancing. Full host troubleshooting remains on desktop |
-| WAN settings | Internet, WAN1 information and DHCP DNS | Router → WAN setup adds DHCP, static and PPPoE. Advanced networking adds MAC cloning, link negotiation and IPv6 where supported |
-| WAN2 settings | Internet, secondary status and DHCP DNS | Router → WAN setup adds DHCP, static and PPPoE. Advanced networking adds MAC cloning, link negotiation and IPv6 where supported |
+| WAN settings | Internet, WAN1 information and DHCP DNS | Router → WAN setup adds DHCP, static and PPPoE. Advanced networking adds MAC cloning and conditional factory address recovery, link negotiation and IPv6 where supported |
+| WAN2 settings | Internet, secondary status and DHCP DNS | Router → WAN setup adds DHCP, static and PPPoE. Advanced networking adds MAC cloning and conditional factory address recovery, link negotiation and IPv6 where supported |
 | Multi-WAN | Internet, switch modes and change ratio on an existing dual setup | Router → WAN setup adds enable, disable, port assignment and device policies |
 | Adaptive balancing | Internet, foreground two-link comparison and adjustment | Requires keeping the app visible |
 | Failover test | Router → Failover test | Start with balancing already enabled |
@@ -18,8 +18,8 @@ Each row describes the Android preview's scope. A feature listed here can still 
 | Wi-Fi features | Router, supported feature switches | Additional model-specific options |
 | Wi-Fi radios | Router → Radio settings, channels, bandwidth and region | Firmware dependent |
 | Ethernet ports | Router → Advanced settings | Some firmware-specific assignments |
-| DHCP | Router → Advanced settings, pool and DNS controls | LAN subnet changes |
-| Reservations | Router → Reservations, add and release | Bulk selection |
+| DHCP | Router → Advanced settings, pool and DNS controls | LAN IPv4 changes require manual reconnection |
+| Reservations | Router → Reservations, add and release | Batch reservation uses current client addresses |
 | Services | Router → Advanced settings, UPnP | More service details |
 | Access control | Router → Access, client internet permissions | Wi-Fi filter and admin lists added. Lockout safeguards limit changes |
 | VPN | Router → VPN client, connect, disconnect, auto-connect and profile management | Smart VPN domain and device lists require single WAN |

@@ -163,6 +163,47 @@ final class Services {
         }
         return new JSONObject().put("mac",id).put("ip",ip).put("name",device.optString("name"));
     }
+    static JSONArray batch(JSONObject data,List<String> ids)throws Exception{
+        check(!ids.isEmpty(),"Select clients to reserve.");
+        JSONArray rows=new JSONArray();
+        Set<String> seen=new HashSet<>();
+        for(String id:ids){
+            JSONObject current=find(data.getJSONArray("devicelist"),id);
+            check(current!=null&&seen.add(id),"Refresh the client list.");
+            rows.put(reservation(data,id,current.optString("ip")));
+        }
+        return rows;
+    }
+    static boolean saved(JSONArray rows,JSONArray requested)throws Exception{
+        for(int i=0;i<requested.length();i++){
+            JSONObject item=requested.getJSONObject(i),found=find(rows,mac(item));
+            if(found==null||!item.getString("ip").equals(found.optString("ip")))return false;
+        }
+        return true;
+    }
+    void bulk(JSONObject data,List<JSONObject> available)throws Exception{
+        String[] labels=new String[available.size()];
+        for(int i=0;i<labels.length;i++){
+            JSONObject x=available.get(i);
+            labels[i]=x.optString("name")+" · "+x.optString("ip")+"\n"+mac(x);
+        }
+        boolean[] selected=new boolean[labels.length];
+        new AlertDialog.Builder(a).setTitle("Reserve current addresses")
+            .setMultiChoiceItems(labels,selected,(dialog,i,checked)->selected[i]=checked)
+            .setNegativeButton("Cancel",null).setPositiveButton("Review",(dialog,which)->{
+                try{
+                    List<String> ids=new ArrayList<>(),details=new ArrayList<>();
+                    for(int i=0;i<selected.length;i++)if(selected[i]){
+                        ids.add(mac(available.get(i)));details.add(labels[i]);
+                    }
+                    JSONArray rows=batch(data,ids);
+                    save(0,"Reserve these addresses?\n\n"+String.join("\n",details),NET+"mac_bind",
+                        Collections.singletonMap("data",rows.toString()),false,
+                        ()->rows.toString().equals(batch(read(0),ids).toString()),
+                        ()->saved(r.get(BIND).getJSONArray("list"),rows));
+                }catch(Exception e){a.notice.setText(e instanceof IllegalArgumentException?e.getMessage():"Check the selected clients.");}
+            }).show();
+    }
     void reservations(JSONObject data)throws Exception{
         title("Reserved addresses");
         JSONArray list=data.getJSONArray("list"),clients=data.getJSONArray("devicelist");
@@ -183,6 +224,7 @@ final class Services {
             if(find(list,mac(x))==null){available.add(x);labels.add(x.optString("name")+" · "+mac(x));}
         }
         if(available.isEmpty()){note("No unreserved clients.");return;}
+        button("Reserve multiple devices",()->bulk(data,available));
         String[] selected={null};
         TextView selectedLabel=a.text(pane,"Choose a client below",14,a.muted,false);
         EditText ip=field("IPv4 address","");

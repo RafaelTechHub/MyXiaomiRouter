@@ -101,6 +101,18 @@ def forwarding():
 if __name__=="__main__":
     assert shell("getprop ro.kernel.qemu").strip()=="1"
     assert any(text.startswith("10.0.2.2   /   HTTP") for text,_,_ in screen()), "Use only the loopback fixture"
+    if "--batch" in sys.argv:
+        menu()
+        tap("Reservations")
+        tap("Reserve multiple devices", True)
+        for device in ("Tablet","Phone"):
+            tap(device)
+        tap("REVIEW")
+        confirm()
+        locate("Remove 192.168.31.20", True)
+        locate("Remove 192.168.31.21", True)
+        print("Bulk reservation readback passed",flush=True)
+        sys.exit()
     if "--network" in sys.argv:
         menu()
         tap("Advanced networking")
@@ -126,7 +138,13 @@ if __name__=="__main__":
             if action!="Factory reset":
                 tap("Connect",True)
                 tap("CONTINUE")
-                time.sleep(7)
+                print("Unlock the emulator using its Android screen lock",flush=True)
+                for _ in range(20):
+                    if any(t=="Lab router" for t,_,_ in screen()):
+                        break
+                    time.sleep(.5)
+                else:
+                    raise AssertionError("Fixture dashboard not reached")
                 menu()
                 tap("Backup & firmware")
         print("Simulated power actions passed",flush=True)

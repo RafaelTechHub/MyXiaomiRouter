@@ -61,8 +61,14 @@ class Fixture(BaseHTTPRequestHandler):
         params = {k: v[0] for k, v in parse_qs(body or request.query).items()}
         if key == "set_router_name":
             name = params["name"]
+        if key=="set_lan_ip":
+            lan.update(ip=params["ip"],mask=params["mask"])
+            print("LAN changed",flush=True)
+        if key=="login":
+            print("Login requested",flush=True)
         if key == "mac_bind":
             bindings.extend(json.loads(params["data"]))
+            print("Reservations",len(bindings),flush=True)
         if key == "mac_unbind":
             bindings[:] = [x for x in bindings if x["mac"] != params["mac"]]
         if key == "set_mac_filter":
@@ -154,14 +160,14 @@ class Fixture(BaseHTTPRequestHandler):
                            wan=dict(downspeed=125000, upspeed=12000)),
             "router_name": dict(name=name, locale="zh"),
             "devicelist": dict(list=[dict(client, type=2, online=1, authority=dict(wan=permission), ip=[dict(ip=client["ip"])])]),
-            "macbind_info": dict(list=bindings, devicelist=[client]),
+            "macbind_info": dict(list=bindings, devicelist=[client,dict(name="Phone",ip="192.168.31.21",mac="02:00:00:00:00:21")] if "--batch" in sys.argv else [client]),
             "lan_dhcp": dict(info=dict(lanIp=[lan])),
             "portforward": dict(list=rules.get(int(params.get("ftype", 1)), [])),
             "dmz": dmz,
             "ddns": dict(list=list(profiles.values())),
             "get_ps_service": dict(multiwan=dict(enable=int(not single), policy=dict(mode=1, currwan="wan"))),
             "get_wan_status": dict(ipv4=dict(code=0, proto="dhcp", ip=dict(ip="192.168.15.3"))),
-            "wan_info": dict(info=dict(mac=address,link=1, details=dict(wanType="dhcp"), dns=["8.8.8.8"])),
+            "wan_info": dict(info=dict(mac=address,link=1,ipv4=[dict(ip="192.168.15.3",mask="255.255.255.0")], details=dict(wanType="dhcp"), dns=["8.8.8.8"])),
             "wifi_detail_all": dict(info=[dict(ssid="Lab", status=1, password="fixture-only", channel=11, bandwidth=0, hidden=0,txpwr="max",available_channels=[dict(c=11,b=[20,40])], encryption="psk2")]),
             "check_rom_update": dict(needUpdate=1,version="1.0.65",fileSize=33000000) if "--maintenance" in sys.argv else dict(needUpdate=0)
         }
@@ -177,7 +183,7 @@ class Fixture(BaseHTTPRequestHandler):
             progress=5
         if key=="wan":
             options="".join(f'<option value="{n}" {"selected" if n==speed else ""}>' for n in ("0","1000"))
-            data=('<select id="speedselect">'+options+'</select>').encode()
+            data=b"#btnMacRecover mac:'02:00:00:00:00:90'"+('<select id="speedselect">'+options+'</select>').encode()
         if key == "upgrade":
             data = b"""{"nfc":"1","infileupload":"1"} xqsystem/upload_rom <div id="nfcSwitch"></div> if('false'=='true'){ $('#nfcSwitch') }""" + b'TIMEZONEMAP = [{"index":"2.6","name":"(UTC-10) Honolulu","timezone":"HST10"}];'
         if key == "wifi":

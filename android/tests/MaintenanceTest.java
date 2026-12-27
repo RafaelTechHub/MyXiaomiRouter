@@ -48,6 +48,26 @@ public class MaintenanceTest {
         rejects(()->Internet6.address("::1"));
         rejects(()->Internet6.address("ff00::1"));
         assert NetworkOptions.speeds("<select id=\"wan2_speedselect\"><option value=\"2500\" selected></select>",2).get("2500").equals("yes");
+        JSONArray wan=new JSONArray().put(new JSONObject().put("ip","192.168.15.3").put("mask","255.255.255.0"));
+        NetworkOptions.validateLan("192.168.31.1","255.255.255.0",wan);
+        rejects(()->NetworkOptions.validateLan("192.168.15.1","255.255.255.0",wan));
+        rejects(()->NetworkOptions.validateLan("192.168.31.1","255.255.0.0",wan));
+        rejects(()->NetworkOptions.validateLan("192.168.31.255","255.255.255.0",wan));
+        String page="#btnMacRecover mac:'02:00:00:00:00:90' #wan2_btnMacRecover mac:'02:00:00:00:00:91'";
+        assert NetworkOptions.factory(page,1).endsWith(":90");
+        assert NetworkOptions.factory(page,2).endsWith(":91");
+        JSONArray clients=new JSONArray();List<String> ids=new ArrayList<>();
+        for(int i=2;i<5;i++){
+            String id="02:00:00:00:00:0"+i;ids.add(id);
+            clients.put(new JSONObject().put("mac",id).put("ip","192.168.31."+i));
+        }
+        JSONObject data=new JSONObject().put("devicelist",clients).put("list",new JSONArray())
+            .put("lan",new JSONObject().put("ip","192.168.31.1").put("mask","255.255.255.0"));
+        JSONArray rows=Services.batch(data,ids);
+        assert rows.length()==3&&Services.saved(clients,rows);
+        clients.getJSONObject(2).put("ip","192.168.31.2");
+        assert !Services.saved(clients,rows);
+        try{Services.batch(data,ids);throw new AssertionError();}catch(IllegalArgumentException ok){}
         System.out.println("Backup, firmware, IPv6 and negotiation checks passed");
     }
 }

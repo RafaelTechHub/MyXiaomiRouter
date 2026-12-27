@@ -1,15 +1,23 @@
-# MyXiaomiRouter for Android · 0.5.0 preview
+# MyXiaomiRouter for Android · 0.6.0 preview
 
 This is a native Android app for Android 8.0 and later. It connects to a Xiaomi router on the same private LAN without a Windows or Raspberry Pi host. The Android preview is separate from the Windows and Pi releases.
 
 ## Install
 
-1. [Download the Android preview APK](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/android-v0.5.0/MyXiaomiRouter-Android.apk). This preview uses the existing development signing key.
+1. Build 0.6.0 using the steps below or install the [previous published preview (0.5.0)](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/android-v0.5.0/MyXiaomiRouter-Android.apk). Version 0.5.0 does not include screen-lock authentication. The local 0.6.0 preview uses the same development signing key.
 2. Open the APK in the phone's Files app. If Android asks, allow installation for that file manager only. Revoke that permission after installation.
 3. Join the router's Wi-Fi, open MyXiaomiRouter and enter the router address and administrator password. The default address is `192.168.31.1`.
 4. For HTTPS, compare the SHA-256 fingerprint with a trusted copy before accepting. You can compare it with **Review certificate** in the Windows app for the same router. If the certificate changes, verify it independently before forgetting and re-adding the profile. HTTP requires explicit confirmation and does not encrypt router traffic.
 
-The app stores router addresses, labels, protocol choice, certificate pins and theme locally. Enable **Remember password** to save the router password using Android Keystore encryption. Anyone with access to the unlocked phone can use it. Leave the password blank when signing back in. **Forget password** keeps the profile. Forgetting the router also deletes its saved login. Login tokens stay in memory. Disconnect from **Router** to switch routers. Sign-in is required after activity recreation and after five minutes in the background.
+### Unlock a saved login
+
+1. Set a secure lock in Android Settings. Choose **Pattern** if you prefer drawing a pattern. Android uses your existing screen lock, so a PIN or password works too.
+2. Enter the router password, turn on **Remember password**, tap **Connect** and confirm the system unlock prompt.
+3. On later visits, leave the password blank and connect. Complete Android’s screen-lock prompt each time. Cancelling stops sign-in. You can sign in manually without saving if no lock is configured.
+
+Android verifies the screen lock. MyXiaomiRouter does not receive or store your pattern. The Android 11+ prompt uses the platform biometric API with only the device credential enabled. The app does not request fingerprint or face recognition. Android 8–10 use the system credential confirmation screen.
+
+Saved passwords are encrypted with Android Keystore. Older entries are re-encrypted on their first successful saved sign-in. Removing or resetting your device lock can make stored passwords unreadable. Enter your router password again to save a replacement. **Forget password** deletes the saved login and retains the profile. Router login tokens stay in memory. Sign out under **Router** before handing the phone to someone else. The prompt protects saved sign-ins, not an already open dashboard.
 
 ## Features
 
@@ -42,6 +50,12 @@ Use HTTPS to protect credentials in transit. QR codes are generated locally with
 - **Router → WAN setup** handles DHCP, static IPv4, PPPoE, port assignments and device policies. **Failover test** monitors an existing balanced connection and requires manual intervention upstream.
 - **Radio settings** reads channel options and detects compatible WPS forms. **System tools** covers router time, schedules, NFC, forced HTTPS and local connection events. **VPN client → Smart VPN** manages domain and device routing in single WAN mode. **Admin access** and **Wi-Fi filter** have separate lists.
 
+### Address management
+
+- In **Router → Reservations → Reserve multiple devices**, select connected clients and review their current IPs. The app checks for conflicts and reads back every saved entry.
+- **Router → Advanced networking → LAN IPv4 address** supports private /24 networks and eligible /16 networks. The app checks for overlap with WAN subnets. Changing the LAN may disconnect every device. Reconnect to the new address to verify it.
+- In **Advanced networking**, open WAN1 or WAN2. **Use factory MAC** appears when the firmware supplies a different original address. It fills the input. Review and confirm **Clone MAC** separately to save.
+
 ### Router maintenance
 
 Open **Router → Backup & firmware** on RN02 1.0.64. Keep the app open during transfers. Prefer a verified HTTPS connection. An HTTP connection can expose settings and credentials.
@@ -58,11 +72,13 @@ Open **Router → Backup & firmware** on RN02 1.0.64. Keep the app open during t
 
 See the [screen-by-screen comparison](PARITY.md) for all 27 Windows screens.
 
-Remaining gaps include detailed historical reports, bulk reservation selection, LAN subnet changes, automatic factory MAC lookup and Windows-specific host tools. Physical phones and live router writes remain unverified.
+Remaining gaps include detailed historical reports and Windows-specific host tools. Physical phones and live router writes remain unverified.
 
 For the additional Android 15 checks, run the fixture with `--many`, sign in to the emulator host at `10.0.2.2` over HTTP, open Devices and run `python3 tests/emulator_smoke.py --tools` on the emulator host.
 
 ### Emulator testing
+
+For reservation testing, start the fixture with `--batch`, sign in to the emulator fixture, open Devices and run `python3 tests/emulator_smoke.py --batch`. For saved sign-in testing, set a pattern on a disposable emulator, save a dummy login and restart the app. Cancel the unlock dialog and verify the fixture login count stays unchanged. Repeat with the correct pattern and verify the dashboard opens.
 
 For maintenance testing, launch the isolated fixture with `--maintenance`. The synthetic cloud update and power endpoints only record requests. Sign in with a dummy remembered password at `10.0.2.2` over HTTP, select Devices and run `python3 tests/emulator_smoke.py --network` from the emulator host. Use a dedicated emulator with no real router credentials. The script checks MAC readback and the restart, shutdown and factory-reset confirmation paths.
 

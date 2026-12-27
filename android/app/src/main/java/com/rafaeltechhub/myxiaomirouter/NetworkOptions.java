@@ -20,6 +20,7 @@ final class NetworkOptions {
         a.button(row,"WAN1",false,()->load(1));
         if(!a.data.wan2.isEmpty())a.button(row,"WAN2",false,()->load(2));
         a.button(card,"LAN IPv6",false,()->a.run("Reading IPv6…",this::ipv6,this::edit6));
+        a.button(card,"LAN IPv4 address",false,()->a.run("Reading LAN…",()->Services.lan(r),this::lan));
         pane=a.box(card,false);
         Internet6 internet=new Internet6(a,pane);
         a.button(row,"IPv6",false,internet::open);
@@ -32,6 +33,53 @@ final class NetworkOptions {
                     check(firewall()!=mode,"Save unconfirmed. Refresh first.");return true;
                 },ok->a.notice.setText("IPv6 firewall verified.")));
         }));
+    }
+    static String factory(String page,int wan){
+        String selector=wan==1?"btnMacRecover":"wan2_btnMacRecover";
+        Matcher match=Pattern.compile("(?s)#"+selector+".{0,240}?mac:\\s*'([a-fA-F0-9:]{17})'").matcher(page);
+        if(match.find())try{return Filters.address(match.group(1));}catch(Exception ignored){}
+        return "";
+    }
+    static void validateLan(String ip,String mask,JSONArray wan)throws Exception{
+        RouterClient.validateHost(ip);
+        long host=Uplinks.ip(ip),bits=Uplinks.mask(mask);
+        check(mask.equals("255.255.255.0")||mask.equals("255.255.0.0")&&!ip.startsWith("192.168."),"Use /24 for 192.168 networks.");
+        check((host&~bits)!=0&&(host|bits)!=0xffffffffL,"Choose a host address.");
+        for(int i=0;i<wan.length();i++){
+            JSONObject row=wan.getJSONObject(i);
+            if(row.getString("ip").equals("0.0.0.0"))continue;
+            long common=bits&Uplinks.mask(row.getString("mask"));
+            check((host&common)!=(Uplinks.ip(row.getString("ip"))&common),"LAN overlaps a WAN subnet.");
+        }
+    }
+    void lan(JSONObject before){
+        pane.removeAllViews();
+        a.text(pane,"Router address",14,a.ink,true);
+        EditText addr=a.input(pane,"LAN IPv4",before.optString("ip"),false);
+        Switch wide=new Switch(a);wide.setText("Use /16 instead of /24");wide.setTextColor(a.ink);wide.setMinHeight(a.dp(48));
+        wide.setChecked("255.255.0.0".equals(before.optString("mask")));pane.addView(wide);
+        a.button(pane,"Review LAN change",true,()->{
+            String ip=addr.getText().toString().trim(),mask=wide.isChecked()?"255.255.0.0":"255.255.255.0";
+            try{validateLan(ip,mask,new JSONArray());}
+            catch(Exception e){a.notice.setText(e instanceof WanSettings.Problem?e.getMessage():"Enter a valid private LAN address.");return;}
+            if(ip.equals(before.optString("ip"))&&mask.equals(before.optString("mask"))){a.notice.setText("Already configured.");return;}
+            a.confirm("Move LAN to "+ip+"?",mask+" · All clients may disconnect. Check DHCP and reservations. Reconnect manually at the new address.",()->
+                a.run("Checking for subnet conflicts…",()->{
+                    JSONObject now=Services.lan(r);
+                    check(now.getString("ip").equals(before.optString("ip"))&&now.getString("mask").equals(before.optString("mask")),"LAN settings changed. Refresh first.");
+                    int dual=WanSettings.state(r).getInt("enable");
+                    check(dual==0||dual==1,"Unknown WAN configuration.");
+                    for(int i=0;i<=dual;i++){
+                        JSONObject info=r.get(NET+"wan_info"+(i==0?"":"?wan_name=WAN2")).getJSONObject("info");
+                        JSONArray links=info.optJSONArray("ipv4");
+                        check(links!=null&&links.length()>0,"Cannot check all WAN subnets.");
+                        validateLan(ip,mask,links);
+                    }
+                    Map<String,String> params=new HashMap<>();params.put("ip",ip);params.put("mask",mask);
+                    r.change(NET+"set_lan_ip",params,true);
+                    return ip;
+                },next->{a.logout();a.notice.setText("Request accepted. Reconnect at "+next+" and verify the LAN.");}));
+        });
     }
     int firewall()throws Exception{
         int value=r.get(NET+"get_ipv6_firewall").getInt("code");
@@ -52,13 +100,18 @@ final class NetworkOptions {
     }
     void load(int wan){
         a.run("Reading WAN settings…",()->{
-            Map<String,String> options=speeds(r.wanPage(),wan);
+            String page=r.wanPage();
+            Map<String,String> options=speeds(page,wan);
+            options.put("factory",factory(page,wan));
             options.put("mac",mac(wan));return options;
         },options->{
             pane.removeAllViews();
             String old=options.remove("mac");
             a.field(pane,"WAN"+wan+" MAC",old);
             EditText value=a.input(pane,"New MAC address","",false);
+            String factory=options.remove("factory");
+            if(!factory.isEmpty()&&!factory.equals(old))
+                a.button(pane,"Use factory MAC · "+factory,false,()->value.setText(factory));
             a.button(pane,"Clone MAC",false,()->{
                 try{
                     String next=Filters.address(value.getText().toString());

@@ -1,8 +1,35 @@
-# MyXiaomiRouter for Windows 11 and Raspberry Pi OS
+# MyXiaomiRouter for Windows 11, Raspberry Pi OS and Android
+
+## Downloads · v1.0.10
+
+Open **Internet → WAN performance assessment** for throughput, loss, jitter and bufferbloat graphs. The active test leaves routing alone. Comparing links in failover mode temporarily switches the network on Windows and Pi.
+
+| Platform | Download |
+| --- | --- |
+| Windows 11 | [Desktop](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.10/MyXiaomiRouter.exe) · [LAN dashboard](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.10/MyXiaomiRouter-LAN.exe) |
+| Android 8+ | [APK · 0.2.0 preview](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.10/MyXiaomiRouter-Android.apk) |
+| Raspberry Pi | [Native package](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.10/MyXiaomiRouter-Pi.tar.gz) · [Docker bundle](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.10/MyXiaomiRouter-Pi-Docker-bundle.tar) |
+| Docker ARM64 | [Image archive](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.10/MyXiaomiRouter-linux-arm64.tar.gz) · [SHA-256 checksums](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.10/SHA256SUMS.txt) |
+
+```sh
+docker pull ghcr.io/rafaeltechhub/myxiaomirouter:latest
+```
 
 The [Android preview](android/README.md) connects directly to the router. It has its own version and a smaller feature set than the desktop and LAN apps.
 
 This independent English-language router manager includes a native Windows application and an optional HTTPS dashboard for phones and computers on a trusted LAN. Xiaomi BE6500 (RN02) China firmware 1.0.64 is the validated configuration target. Other compatible firmware opens in read-only mode.
+
+## Connecting to your router
+
+Use the firmware already running on your router. No local ROM file, flashing, SSH or custom firmware is required. The app signs in through Xiaomi’s built-in web management service and reads its local APIs and selected management pages. Compatibility depends on that service. A router that uses another login flow may not connect.
+
+1. Choose **Find routers** on Windows or Android. On LAN/Pi, pair first, then use **Find routers** on the profile screen. Discovery asks nearby UPnP gateways to advertise themselves. It sends no passwords. Verify the address independently before signing in. If no advertisement arrives, use the address manually. The browser only permits profiles saved on its host.
+2. After signing in, use **Overview → Show feature table** (Android **Router**) to check support. Firmware checks contact Xiaomi only when requested. A newer firmware version can put the app into read-only mode.
+3. Open **Devices**. Filter by connection type, select a node and edit its name. Names follow the MAC address within one router IP. Desktop and LAN share names when running under the same local data directory. Android saves names on the phone. A randomized MAC address may need another nickname.
+4. On Windows and LAN/Pi, use **Wireless → Pair devices** to show a QR code for a particular network. A shared network name leaves band choice to the router and client. To choose a band, set distinct names first. This can disconnect existing clients. Filtering the map never moves a device.
+
+   **Keep one SSID on Windows.** Go to **Wireless → Pair devices → Read Windows band preference**. On supported adapters, choose Automatic, Prefer 2.4 GHz or Prefer 5 GHz and apply to this PC. This driver preference affects every Wi-Fi network on the PC and can restart Wi-Fi. It cannot lock a phone or smart device to a band. Use the same menu to restore Automatic.
+5. On Wireless, use **Show** only in private. The app fills a password only when the router supplies one. On LAN, a masked placeholder keeps the saved value on the host until you explicitly reveal it. Use trusted HTTPS when handling credentials.
 
 ## Live monitoring and troubleshooting
 
@@ -13,6 +40,15 @@ Select **Live traffic & health** on the LAN dashboard or **Overview** on Windows
 The Pi dashboard shows the service's resident RAM, app files, stored profiles and certificate pins, and remaining shared storage. Use **Refresh** to update the readings. Native installations include the virtual environment in app storage. Docker measurements exclude base image layers and installed system packages. See [Pi controls](PI.md) for host diagnostics.
 
 Use **Light / dark** in the Windows manager or launcher. The browser supports **System**, **Light** and **Dark** and saves your choice locally.
+
+### WAN performance assessment
+
+On Windows or LAN/Pi use **Internet → WAN performance assessment**. Test from a wired host to minimize Wi-Fi effects. The LAN dashboard measures the host connection, even when viewed on a phone.
+
+* **Assess active WAN** checks the current failover or single-WAN route without changing router settings.
+* **Compare WAN1 and WAN2** tests sequentially after confirmation. In failover mode, it temporarily changes the preferred link for **all devices**. In load balancing, it temporarily routes the host through each WAN and verifies distinct exits with ipify. Existing host rules block the latter test. Both modes attempt cleanup and check routing afterward. Keep the app open. If restoration is unconfirmed, inspect Multi-WAN and device policies before retrying.
+* Each WAN uses up to about 560 MB of synthetic Cloudflare HTTPS payload. The report compares a single connection with four simultaneous connections. It samples IPv4 ping to the router, Cloudflare and Google at idle and under download/upload load. P95 is the 95th percentile round-trip time. Jitter is the mean absolute change between adjacent successful replies. Bufferbloat is estimated as the change in median delay under load. Fewer than five replies yields no delay estimate. A positive delta can include Wi-Fi or server congestion. Recommendations are heuristics and never change settings.
+* Android runs from the phone’s Wi-Fi. In failover it assesses the active link. In load balancing it can compare both links via temporary phone policies. See the Android guide.
 
 ### Run a speed test
 
@@ -36,7 +72,7 @@ In the desktop app or the LAN dashboard's full settings, open **Overview** or **
 
 Choose **Show disconnect history** for events matching the selected MAC address. For all devices, open **System → Read router logs** and filter by Wi-Fi, Channel or WAN. Times come from the router. The app reads supported events from retained logs in memory. Roaming, sleep and changes to a device's private MAC address can affect this history. Keep raw system log downloads private because they may contain passwords.
 
-## [Release v1.0.9](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/tag/v1.0.9)
+## [Release v1.0.10](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/tag/v1.0.10)
 
 **Upgrading from v1.0.6 or earlier on Windows?** Download each Windows app you use and replace the old executable once. Your profiles and saved logins stay in place. Future stable updates install automatically while the app is running and take effect when you reopen it.
 
@@ -130,13 +166,13 @@ For a new installation, use the commands below on a 64-bit Pi with Docker Engine
 
 ```sh
 sudo systemctl enable --now docker
-sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.9
+sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.10
 sudo docker run -d --name myxiaomi --network host --restart unless-stopped \
   --stop-timeout 90 --cap-drop ALL --security-opt no-new-privileges:true \
   -e LAN_ADDRESS=192.168.31.50 \
   -v myxiaomi-data:/var/lib/myxiaomi \
   --tmpfs /run/myxiaomi:mode=0700,uid=10001,gid=10001 \
-  ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.9
+  ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.10
 sudo docker ps --filter name=myxiaomi
 sudo docker exec -it myxiaomi python pi_server.py pair
 ```
@@ -158,8 +194,8 @@ Use the current [compose.yaml](compose.yaml) from this repository. In a new dire
 ```sh
 sudo systemctl enable --now docker
 curl -fsSLO https://raw.githubusercontent.com/RafaelTechHub/MyXiaomiRouter/main/compose.yaml
-printf 'LAN_ADDRESS=192.168.31.50\nMYXIAOMI_IMAGE=ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.9\n' > .env
-sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.9
+printf 'LAN_ADDRESS=192.168.31.50\nMYXIAOMI_IMAGE=ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.10\n' > .env
+sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.10
 sudo docker compose up -d
 sudo docker compose ps
 sudo docker compose exec myxiaomi python pi_server.py pair

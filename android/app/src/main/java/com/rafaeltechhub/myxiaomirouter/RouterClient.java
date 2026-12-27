@@ -18,6 +18,7 @@ final class RouterClient {
     private final String pin;
     private final SSLSocketFactory tls;
     private String session;
+    String clientMac;
 
     static String validateHost(String host) {
         String[] parts=host.trim().split("\\.",-1);
@@ -131,6 +132,7 @@ final class RouterClient {
     }
     void login(String pw) throws Exception {
         String page=request("/web",null);
+        clientMac=match(page,"var deviceId = '([a-fA-F0-9:]{17})'").toUpperCase(Locale.ROOT);
         String form=challenge(page,pw,System.currentTimeMillis()/1000,new SecureRandom().nextInt(10000));
         JSONObject reply=new JSONObject(request("/api/xqsystem/login",form));
         String token=reply.optString("token","");
@@ -145,6 +147,22 @@ final class RouterClient {
     }
     JSONObject optional(String path){
         try{return get(path);}catch(Exception e){return new JSONObject();}
+    }
+    JSONObject post(String path,Map<String,String> fields) throws Exception {
+        return change(path,fields,false);
+    }
+    JSONObject change(String path,Map<String,String> fields,boolean query)throws Exception{
+        if(!Snapshot.supported(get(STATUS)))throw new Rejected();
+        StringBuilder form=new StringBuilder();
+        for(Map.Entry<String,String> e:fields.entrySet()){
+            if(form.length()>0)form.append('&');
+            form.append(URLEncoder.encode(e.getKey(),"UTF-8")).append('=')
+                .append(URLEncoder.encode(e.getValue(),"UTF-8"));
+        }
+        if(query)return get(path+(path.contains("?")?"&":"?")+form);
+        JSONObject reply=new JSONObject(request(session+path,form.toString()));
+        if(reply.optInt("code",-1)!=0)throw new Rejected();
+        return reply;
     }
     void rename(String name) throws Exception {
         if(!name.equals(name.trim())||name.isEmpty()||name.getBytes(UTF_8).length>31||

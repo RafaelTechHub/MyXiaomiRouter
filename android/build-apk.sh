@@ -9,7 +9,7 @@ trap 'rm -rf "$out"' EXIT
 mkdir -p "$out/classes" "$out/dex" out
 "$tools/aapt2" compile --dir "$src/res" -o "$out/res.zip"
 sed 's/<manifest /<manifest package="com.rafaeltechhub.myxiaomirouter" /' "$src/AndroidManifest.xml" > "$out/AndroidManifest.xml"
-"$tools/aapt2" link -I "$android" --manifest "$out/AndroidManifest.xml" --min-sdk-version 26 --target-sdk-version 35 --version-code 1 --version-name 0.1.0 -o "$out/app.apk" "$out/res.zip"
+"$tools/aapt2" link -I "$android" --manifest "$out/AndroidManifest.xml" --min-sdk-version 26 --target-sdk-version 35 --version-code 2 --version-name 0.2.0 -o "$out/app.apk" "$out/res.zip"
 javac --release 8 -encoding UTF-8 -cp "$android" -d "$out/classes" $(find "$src/java" -name '*.java')
 jar cf "$out/app.jar" -C "$out/classes" .
 "$tools/d8" --min-api 26 --lib "$android" --output "$out/dex" "$out/app.jar"

@@ -23,7 +23,8 @@ public final class MainActivity extends Activity {
     LinearLayout root,body;
     TextView notice,download,upload;
     Graph graph;
-    boolean dark,busy,visible,polling;
+    boolean dark,busy,polling;
+    volatile boolean visible;
     int bg,panel,ink,muted,accent,soft,tab;
     int generation;
     static final int BLUE=0xff185dcc;
@@ -38,7 +39,7 @@ public final class MainActivity extends Activity {
     static String duration(long s){return s<0?"—":String.format(Locale.US,"%dd %dh %dm",s/86400,s/3600%24,s/60%60);}
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+
         prefs=getSharedPreferences("routers",MODE_PRIVATE);
         dark=prefs.getBoolean("dark",(getResources().getConfiguration().uiMode&48)==32);
         draw();
@@ -52,7 +53,7 @@ public final class MainActivity extends Activity {
         visible=false;paused=SystemClock.elapsedRealtime();main.removeCallbacks(tick);super.onPause();
     }
     @Override protected void onDestroy(){
-        generation++;cancel.set(true);io.shutdownNow();main.removeCallbacksAndMessages(null);super.onDestroy();
+        generation++;cancel.set(true);io.shutdown();main.removeCallbacksAndMessages(null);super.onDestroy();
     }
     @Override public void onBackPressed(){
         if(busy){cancel.set(true);return;}
@@ -134,6 +135,7 @@ public final class MainActivity extends Activity {
         body=box(null,false);body.setPadding(dp(13),dp(2),dp(13),dp(10));scroll.addView(body);
         if(data==null){login();return;}
         if(tab==0)overview();else if(tab==1)devices();else if(tab==2)internet();else settings();
+        button(body,"Print screen",false,()->confirm("Print visible screen?","The printout includes visible network information.",()->PrintScreen.open(this,root)));
         LinearLayout nav=box(root,true);nav.setBackgroundColor(panel);nav.setPadding(dp(5),dp(3),dp(5),dp(3));
         for(int i=0;i<tabs.length;i++){
             final int n=i;button(nav,tabs[i],tab==i,()->{tab=n;draw();});
@@ -151,6 +153,7 @@ public final class MainActivity extends Activity {
         CheckBox https=new CheckBox(this);https.setText("Use HTTPS");https.setTextColor(ink);
         https.setChecked(prefs.getBoolean("secure."+last,true));c.addView(https);
         text(c,"HTTPS requires fingerprint approval. HTTP does not encrypt router settings.",12,muted,false);
+        Discovery.render(this,c,host,pass,https);
         button(c,"Connect",true,()->{
             String ip;
             try{ip=RouterClient.validateHost(host.getText().toString());}catch(Exception e){notice.setText("Enter a private IPv4 address.");return;}
@@ -197,6 +200,7 @@ public final class MainActivity extends Activity {
                 .putString("name."+client.host,data.name).putBoolean("secure."+client.host,client.secure);
             if(pin!=null)editor.putString("pin."+client.host,pin);
             editor.apply();sample();draw();
+            if(password!=null)Compatibility.prompt(this);
         });
     }
     interface Done<T>{void accept(T t);}
@@ -210,7 +214,7 @@ public final class MainActivity extends Activity {
             }catch(Exception ex){
                 main.post(()->{if(id==generation){
                     busy=false;
-                    notice.setText(ex instanceof IllegalArgumentException?"Check the entered value.":ex instanceof RouterClient.Rejected?
+                    notice.setText(ex instanceof WanSettings.Problem?ex.getMessage():ex instanceof IllegalArgumentException?"Check the entered value.":ex instanceof RouterClient.Rejected?
                         "Router declined the request. Check credentials or reconnect.":"Request unconfirmed. Check the LAN, address and certificate, then refresh.");
                 }});
             }
@@ -286,17 +290,45 @@ public final class MainActivity extends Activity {
     }
     void showClients(LinearLayout list,String query){
         list.removeAllViews();
+        List<Snapshot.Device> matches=new ArrayList<>();
         for(Snapshot.Device d:data.devices){
-            if(!(d.name+" "+d.ip+" "+d.mac).toLowerCase(Locale.ROOT).contains(query))continue;
+            if(!(display(d)+" "+d.link+" "+d.name+" "+d.ip+" "+d.mac).toLowerCase(Locale.ROOT).contains(query))continue;
+            matches.add(d);
+        }
+        if(!matches.isEmpty())DeviceMap.render(this,list,matches);
+        for(Snapshot.Device d:matches){
             LinearLayout row=box(list,false);row.setBackground(tile(panel,16));row.setPadding(dp(14),dp(9),dp(14),dp(10));
             ((LinearLayout.LayoutParams)row.getLayoutParams()).bottomMargin=dp(9);
-            text(row,d.name,16,ink,true);text(row,d.link+"   ·   "+d.ip,13,muted,false);
+            text(row,display(d),16,ink,true);text(row,d.link+"   ·   "+d.ip,13,muted,false);
             text(row,"↓ "+rate(d.down)+"     ↑ "+rate(d.up),14,accent,true);
-            row.setOnClickListener(v->new AlertDialog.Builder(this).setTitle(d.name).setMessage(
-                d.link+"\nIP   "+d.ip+"\nMAC   "+d.mac+"\nInternet   "+d.access+"\nOnline   "+duration(d.seconds)+
-                "\n\nDownload   "+rate(d.down)+"\nUpload   "+rate(d.up)).setPositiveButton("Close",null).show());
+            row.setOnClickListener(v->inspect(d));
         }
         if(list.getChildCount()==0)text(list,"No matching devices.",14,muted,false);
+    }
+    String key(Snapshot.Device d){
+        return "device."+router.host+"."+d.mac.toUpperCase(Locale.ROOT).replace('-',':');
+    }
+    String display(Snapshot.Device d){return prefs.getString(key(d),d.name);}
+    void inspect(Snapshot.Device d){
+        String id=key(d);
+        AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle(display(d)).setMessage(
+            "Reported name   "+d.name+"\n"+d.link+"\nIP   "+d.ip+"\nMAC   "+d.mac+"\nInternet   "+d.access+
+            "\nOnline   "+duration(d.seconds)+"\nDownload   "+rate(d.down)+"\nUpload   "+rate(d.up));
+        if(!d.mac.matches("(?i)([0-9a-f]{2}[:-]){5}[0-9a-f]{2}")||d.mac.matches("(?i)(00[:-]){5}00|(ff[:-]){5}ff")){
+            b.setPositiveButton("Close",null).show();return;
+        }
+        EditText input=new EditText(this);
+        input.setHint("Nickname on this phone");input.setSingleLine(true);
+        input.setText(prefs.getString(id,""));
+        AlertDialog dialog=b.setView(input).setNegativeButton("Cancel",null).setPositiveButton("Save name",null)
+            .setNeutralButton("Reset",(v,i)->{prefs.edit().remove(id).apply();draw();}).show();
+        dialog.getButton(-1).setOnClickListener(v->{
+            String name=input.getText().toString().trim();
+            if(name.isEmpty()||name.length()>48||name.matches(".*\\p{Cc}.*")){
+                input.setError("Use 1–48 characters or tap Reset");return;
+            }
+            prefs.edit().putString(id,name).apply();dialog.dismiss();draw();
+        });
     }
     void facts(String title,Map<String,String> rows){
         if(rows.isEmpty())return;
@@ -304,6 +336,9 @@ public final class MainActivity extends Activity {
         for(Map.Entry<String,String> row:rows.entrySet())field(c,row.getKey(),row.getValue());
     }
     void internet(){
+        Performance.render(this);
+        WanSettings.render(this);
+        if(data.editable&&!data.wan2.isEmpty()){Adaptive.dns(this);Adaptive.render(this);}
         LinearLayout c=card("Phone speed test");
         text(c,"Uses this phone’s current network. Turn off mobile data and VPN to test your home Wi-Fi alone.",14,muted,false);
         TextView result=text(c,"",15,ink,true);
@@ -336,7 +371,9 @@ public final class MainActivity extends Activity {
                     }));
             });
         }else text(c,"Read-only compatibility mode",13,accent,true);
+        Compatibility.render(this);
+        if(data.editable)Advanced.render(this);
         button(body,"Disconnect / switch router",true,this::logout);
-        text(body,"MyXiaomiRouter for Android   ·   0.1.0",12,muted,false);
+        text(body,"MyXiaomiRouter for Android   ·   0.2.0",12,muted,false);
     }
 }

@@ -131,7 +131,7 @@ def wifi_payload(d, values):
             "Invalid network name. Use up to 32 bytes.",
         )
         require(
-            8 <= len(pw) <= 63 and pw.isascii() and pw.isprintable(),
+            8 <= len(pw) <= 63 and pw.isascii() and pw.isprintable() and set(pw) != {"*"},
             "Enter an 8–63 character printable ASCII Wi-Fi password.",
         )
         channel = x["channel"]
@@ -377,6 +377,7 @@ def save(r, read, write, data, check, get=False):
         if write == "misystem/set_ps_service"
         or read
         in (
+            WIFI,
             "xqnetwork/wan_info?wan_name=WAN2",
             WAN,
             "xqsystem/vpn_status",

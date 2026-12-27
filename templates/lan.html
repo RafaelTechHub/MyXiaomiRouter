@@ -34,7 +34,11 @@ details form{padding:12px 0}.pill{background:#dff7ec;color:#11684d;border-radius
 <p class="muted">Verify the certificate fingerprint on your {{ machine }} before signing in.</p>
 {% if error %}<p class="notice">{{error}}</p>{% endif %}
 {% if pair %}<form method="post"><label>{{ machine }} pairing code<input required name="code" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button name="action" value="pair">Pair with {{ machine }}</button></form>
-{% else %}<form method="post"><input type="hidden" name="action" value="connect">
+{% else %}<form method="post" action="/discover"><button>Find routers</button></form>
+{% if found is defined %}<p>Unverified gateways on the host network</p>
+{% for ip,hint in found %}<p>{{hint}} · {{ip}} · {{'Saved' if ip in book else 'Add this profile on the host first'}}</p>
+{% else %}<p>No advertised gateways. Use a saved profile.</p>{% endfor %}{% endif %}
+<form method="post"><input type="hidden" name="action" value="connect">
 <label>Router<select name="host">{% for ip,(title,secure) in book.items() %}<option value="{{ip}}">{{title}} · {{ip}} · {{'HTTPS' if secure else 'HTTP'}}</option>{% endfor %}</select></label>
 
 <label>Router administrator password<input type="password" name="password" required autocomplete="current-password"></label>
@@ -44,6 +48,7 @@ details form{padding:12px 0}.pill{background:#dff7ec;color:#11684d;border-radius
 {% if notice %}<p class="notice">{{notice}}</p>{% endif %}
 <section class="hero"><small>{{model}} &nbsp; / &nbsp; {{host}}</small><h1>{{name}}</h1>
 {{'Connected' if editable else 'Read-only compatibility mode'}}</section>
+<p><a href="/settings">See supported features and choose whether to check for router firmware updates →</a></p>
 <div class="grid">{% for title,value,unit in [('Download',down,'Mbps'),('Upload',up,'Mbps'),('Online',online,'devices')] %}<div class="stat"><small>{{title}}</small><b>{{value}}</b><small>{{unit}}</small></div>{% endfor %}</div>
 <nav><a class="secondary" href="/settings">{{'All settings & tests' if editable else 'Router details'}} →</a>
 <a href="/settings?page=Overview">Live traffic &amp; health</a>

@@ -154,7 +154,7 @@ def remove_temporary(r, addr, allowed):
                 raise
 
 
-def compare(r, expected, count=30, progress=lambda message: None, stop=None):
+def compare(r, expected, count=30, progress=lambda message: None, stop=None, *, assess=None):
     require(count in (30, 50, 100), "Unsupported sample size.")
     mg.supported(r)
     addr = mg.mac(r.client_mac)
@@ -213,10 +213,18 @@ def compare(r, expected, count=30, progress=lambda message: None, stop=None):
                 "Both WANs showed the same public IP. Separate loss cannot be verified.",
             )
             exits.append(source)
-            progress(f"Testing {wan} • {count} pings per target")
-            hosts = (*TARGETS, r.host)
-            with ThreadPoolExecutor(max_workers=4) as pool:
-                samples = list(pool.map(lambda h: ping(h, count, stop), hosts))
+            if assess:
+                def verify():
+                    require(configuration(r) == expected and
+                            mg.policy_state(r.api(mg.RULES)).get(addr) == wan,
+                            "Host route changed during assessment.")
+                verify()
+                samples = assess(wan, verify)
+            else:
+                progress(f"Testing {wan} • {count} pings per target")
+                hosts = (*TARGETS, r.host)
+                with ThreadPoolExecutor(max_workers=4) as pool:
+                    samples = list(pool.map(lambda h: ping(h, count, stop), hosts))
             bench.check_gateway(r.host, TARGETS)
             require(
                 exit_ip() == source

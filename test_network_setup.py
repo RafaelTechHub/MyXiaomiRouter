@@ -141,6 +141,20 @@ class Forms(TestCase):
         self.ui.update()
         self.assertFalse(self.errors)
 
+    @patch("profiles.device_names", return_value={"AA:BB:CC:DD:EE:FF": "Office"})
+    def test_connected_nodes(self, _):
+        self.ui.card = lambda name: self.box
+        self.ui.body = self.box
+        self.ui.canvas = app.tk.Canvas(self.ui)
+        self.ui.edit_device_name = Mock()
+        device = {"name": "PC", "mac": "AA:BB:CC:DD:EE:FF", "type": 3, "online": 1}
+        self.ui.data = {app.DEV: {"list": [device]}}
+        app.connections.diagram(self.ui)
+        self.click("5 GHz (1)")
+        self.click("Office\nNo address\n5 GHz")
+        self.click("Edit device name")
+        self.ui.edit_device_name.assert_called_once_with(device)
+
     def test_map(self):
         self.ui.draw_topology(self.box, setup.topology(MESH, HOST))
         canvas = self.controls(app.tk.Canvas)[0]

@@ -1,12 +1,13 @@
 """Local device map and privacy-filtered router events for both clients."""
 
 import gzip
-from html import unescape
 import io
 import re
 import tarfile
+from html import unescape
 
 import management as mg
+import profiles
 import settings as s
 
 BLUE = "#185bc4"
@@ -126,9 +127,10 @@ def history(app, parent=None, mac=None):
             10,
             BLUE,
         )
+        names = profiles.device_names(app.r.host)
         tree = app.table(
-            ("Router time", "Interface", "Event", "MAC"),
-            [(t, b, e, m) for t, _, b, e, m in page],
+            ("Router time", "Interface", "Event", "Device", "MAC"),
+            [(t, b, e, names.get(m, ""), m) for t, _, b, e, m in page],
             parent=output,
         )
         tree.configure(selectmode="none")
@@ -161,18 +163,34 @@ def number(value):
         return None
 
 
+LINKS = {1: "Ethernet", 2: "2.4 GHz", 3: "5 GHz", 4: "Other"}
+COLORS = {1: "#4882ce", 2: "#13938c", 3: "#8761db", 4: "#798ca4"}
+PAGE = 8
+
+
+def positions(count):
+    """Fan out from the center. Each side has its own evenly spaced rows."""
+    for index in range(count):
+        side = index % 2
+        rows = (count + 1 - side) // 2
+        yield side, (index // 2 + 0.5) / rows
+
+
 def diagram(app):
     ui = app.ui
+    names = profiles.device_names(app.r.host)
     groups = {}
     seen = set()
     for d in app.data.get(s.DEV, {}).get("list", []) or []:
         if not isinstance(d, dict) or number(d.get("online")) != 1:
             continue
-        mac = str(d.get("mac") or "").upper()
-        if mac and mac in seen:
+        key = profiles.device_key(d.get("mac"))
+        mac = key or str(d.get("mac") or "").upper()
+        d["_alias"] = names.get(key, "")
+        if key and key in seen:
             continue
-        seen.add(mac)
-        name = " ".join(
+        seen.add(key)
+        name = d.get("_alias") or " ".join(
             unescape(str(d.get("name") or d.get("oname") or mac or "Device")).split()
         )
         ips = ", ".join(
@@ -187,36 +205,13 @@ def diagram(app):
     if not groups:
         return
     card = app.card("Connected devices")
-    hub = ui.panel(card)
-    web = hasattr(hub, "props")
+    controls = ui.panel(card)
+    web = hasattr(controls, "props")
     count = sum(map(len, groups.values()))
-    title = f"Router   ·   {app.r.host}   ·   {count} online"
-    if web:
-        hub.config(network_class="hub")
-        ui.label(hub, title)
-    else:
-        canvas = ui.tk.Canvas(hub, bg="white", highlightthickness=0, height=70)
-        canvas.pack(fill="x")
-
-        def draw(event):
-            canvas.delete("all")
-            w = event.width
-            x = w / 2
-            step = w / len(groups)
-            for i in range(len(groups)):
-                a = step * (i + 0.5)
-                canvas.create_line(x, 36, x, 53, a, 53, a, 70, width=2, fill="#84afe5")
-                canvas.create_oval(a - 4, 59, a + 4, 67, fill=BLUE, outline="white")
-            canvas.create_rectangle(x - 165, 2, x + 165, 40, fill=BLUE, outline="")
-            canvas.create_text(
-                x, 21, text=title, fill="white", font=("Segoe UI", 11, "bold")
-            )
-
-        canvas.bind("<Configure>", draw)
-    columns = ui.panel(card)
-    if web:
-        columns.config(network_class="branches")
+    stage = ui.panel(card)
     detail = ui.panel(card)
+    if web:
+        detail.config(network_class="node-detail")
     selected = []
 
     def inspect(item, link, button):
@@ -251,7 +246,17 @@ def diagram(app):
                 info.append(f"{label} {value * 8 / 1000:,.1f} kbps")
         if info:
             ui.label(detail, "   ·   ".join(info), wraplength=580)
-        if re.fullmatch(MAC, mac):
+        if profiles.device_key(mac):
+            if d.get("_alias") and (d.get("name") or d.get("oname")):
+                reported = unescape(str(d.get("name") or d["oname"]))
+                ui.label(detail, f"Router name: {reported}", wraplength=580)
+            ui.button(
+                ui.panel(detail),
+                "Edit device name",
+                lambda: app.edit_device_name(d),
+                False,
+                "left",
+            )
             history(app, detail, mac)
         if not web:
             detail.update_idletasks()
@@ -260,32 +265,115 @@ def diagram(app):
                 offset = detail.winfo_rooty() - app.body.winfo_rooty()
                 app.canvas.yview_moveto((offset - 30) / app.body.winfo_height())
 
-    def node(branch, item, link):
-        name, ip, mac, _ = item
-        caption = (
-            (name[:18] + "…" if len(name) > 19 else name) + "\n" + ip.split(",")[0]
-        )
-        b = ui.button(branch, caption, lambda: inspect(item, link, b), False, "top")
-        if not web:
-            b.config(width=1, padx=2)
-            b.pack_configure(fill="x")
-
-    for i, key in enumerate(sorted(groups)):
-        link = ("Ethernet", "2.4 GHz", "5 GHz", "Other")[key - 1]
+    def show(band=0, start=0):
+        selected.clear()
+        for box in (controls, stage, detail):
+            ui.clear(box)
+        items = []
+        for key in sorted(groups):
+            if not band or band == key:
+                items.extend(
+                    (key, d) for d in sorted(groups[key], key=lambda x: x[0].casefold())
+                )
+        page = items[start : start + PAGE]
+        for key in [0, *sorted(groups)]:
+            text = f"{LINKS[key]} ({len(groups[key])})" if key else f"All ({count})"
+            b = ui.button(controls, text, lambda k=key: show(k), band == key, "left")
+            if not web:
+                b.config(padx=7)
+        title = f"Router   ·   {app.r.host}   ·   {count} online"
+        ui.label(stage, title, 11, BLUE, True)
+        height = max(2, (len(page) + 1) // 2) * 90
         if web:
-            branch = ui.panel(columns)
-            branch.config(network_class="branch")
+            plot = ui.panel(stage)
+            plot.config(network_class="spokes", height=height)
         else:
-            columns.columnconfigure(i, weight=1, uniform="devices")
-            branch = ui.tk.Frame(columns, bg="white")
-            branch.grid(column=i, row=0, sticky="new")
+            plot = ui.tk.Canvas(stage, bg="white", highlightthickness=0, height=height)
+            plot.traffic_plot = True
+            plot.pack(fill="x")
+
+        def make_button(item, link):
+            name, ip, _mac, _ = item
+            caption = (
+                (name[:18] + "…" if len(name) > 19 else name) + "\n" + ip.split(",")[0]
+            )
+            b = ui.button(plot, caption, lambda: inspect(item, link, b), False, "top")
+            if not web:
+                b.pack_forget()
+                b.config(text=caption + "\n" + link, padx=1, pady=1)
+            return b
+
+        nodes = []
+        for (key, item), (side, y) in zip(page, positions(len(page))):
+            button = make_button(item, LINKS[key])
+            if web:
+                button.config(side=side, position=y, color=COLORS[key], link=LINKS[key])
+            else:
+                nodes.append((button, side, y, COLORS[key]))
+
+        if not web:
+
+            def draw(event):
+                plot.delete("all")
+                w = event.width
+                x, y = w / 2, height / 2
+                width = max(1, min(int(w * 0.35), 245))
+                for button, side, fraction, color in nodes:
+                    edge = w - width if side else width
+                    row = fraction * height
+                    plot.create_line(
+                        x,
+                        y,
+                        (x + edge) / 2,
+                        row,
+                        edge,
+                        row,
+                        smooth=True,
+                        width=2,
+                        fill=color,
+                    )
+                    dot = edge + (-5 if side else 5)
+                    plot.create_oval(
+                        dot - 4, row - 4, dot + 4, row + 4, fill=color, outline=""
+                    )
+                    plot.create_window(
+                        w - width / 2 if side else width / 2,
+                        row,
+                        window=button,
+                        width=width,
+                        height=76,
+                    )
+                plot.create_oval(
+                    x - 40,
+                    y - 40,
+                    x + 40,
+                    y + 40,
+                    fill=BLUE,
+                    outline="#a9cfff",
+                    width=4,
+                )
+                plot.create_text(
+                    x, y, text="Router", fill="white", font=("Segoe UI", 11, "bold")
+                )
+
+            plot.bind("<Configure>", draw)
+        if len(items) > PAGE:
+            nav = ui.panel(stage)
+            if start:
+                ui.button(
+                    nav,
+                    "Previous nodes",
+                    lambda: show(band, start - PAGE),
+                    False,
+                    "left",
+                )
+            ui.label(
+                nav, f"{start + 1}–{start + len(page)} of {len(items)}", 10, side="left"
+            )
+            if start + PAGE < len(items):
+                ui.button(nav, "Next nodes", lambda: show(band, start + PAGE), False)
         ui.label(
-            branch, f"{link}  ·  {len(groups[key])}", 11, BLUE, True, justify="center"
+            detail, "Select a device to name it or check traffic and disconnects.", 10
         )
-        for item in sorted(groups[key], key=lambda x: x[0].casefold()):
-            node(branch, item, link)
-    ui.label(
-        detail,
-        "Select a device to see its addresses, traffic and connection history. Refresh to update.",
-        10,
-    )
+
+    show()

@@ -171,7 +171,7 @@ def top_clients(app, devices):
             continue
         _, down, up = values[0]
         name = html.unescape(
-            str(item.get("name") or item.get("oname") or item.get("mac") or "Device")
+            str(item.get("_alias") or item.get("name") or item.get("oname") or item.get("mac") or "Device")
         )
         rows.append((down + up, name, down, up))
     if not rows:

@@ -60,6 +60,7 @@ def fmt(v):
 
 def view(r, d, peer):
     devices = []
+    names = profiles.device_names(r.host)
     for x in d.get(s.DEV, {}).get("list") or []:
         if not isinstance(x, dict):
             continue
@@ -73,7 +74,7 @@ def view(r, d, peer):
                 pass
         devices.append(
             (
-                x.get("name") or x.get("oname") or "Unknown",
+                names.get(profiles.device_key(mac)) or x.get("name") or x.get("oname") or "Unknown",
                 ip,
                 mac,
                 str(x.get("online")) == "1",
@@ -369,6 +370,26 @@ def create_app(host, code):
                 "MyXiaomiRouter • Browser origin mismatch. Open the HTTPS address directly in a regular browser and retry.",
                 403,
             )
+
+    scan_lock = threading.Lock()
+
+    @app.post("/discover")
+    def discover():
+        from discovery import find_routers
+        key = request.cookies.get(COOKIE, "")
+        with lock:
+            expire()
+            if key not in pending:
+                abort(403)
+        if not scan_lock.acquire(False):
+            return "Discovery already running. Try again shortly.", 429
+        try:
+            found = find_routers()
+        except ValueError as exc:
+            return render_template("lan.html", book=routers(), error=str(exc))
+        finally:
+            scan_lock.release()
+        return render_template("lan.html", book=routers(), found=found)
 
     @app.post("/traffic")
     def sample_traffic():

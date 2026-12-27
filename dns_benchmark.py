@@ -217,7 +217,7 @@ def config(info):
     )
 
 
-def benchmark(r, ips, rounds, both=False, progress=lambda msg: None):
+def benchmark(r, ips, rounds, both=False, progress=lambda msg: None, *, assess=None, cancelled=None):
     check_gateway(r.host, ips)
     active, initial = route(r)
     state = initial["multiwan"]
@@ -238,6 +238,12 @@ def benchmark(r, ips, rounds, both=False, progress=lambda msg: None):
 
         info = r.api(PATHS[wan])["info"]
         require(int(info["status"]) == 1, wan + " is disconnected.")
+        if assess is not None:
+            check()
+            result = assess(wan, check)
+            check()
+            results[wan] = result
+            return
         scores = measure(ips, rounds, check)
         results[wan] = (scores, config(info), monotonic())
 
@@ -255,6 +261,8 @@ def benchmark(r, ips, rounds, both=False, progress=lambda msg: None):
     run(active, original)
     if not both:
         return results
+    if cancelled and cancelled.is_set():
+        raise InterruptedError
     other = "WAN2" if active == "WAN1" else "WAN1"
     ports = r.api(mg.PORTS)
 
@@ -278,6 +286,8 @@ def benchmark(r, ips, rounds, both=False, progress=lambda msg: None):
     captured = mg.google_targets(r, state)
     progress("Temporarily preferring " + other + "…")
     try:
+        if cancelled and cancelled.is_set():
+            raise InterruptedError
         mg.save_dual(r, outbound, initial, captured=captured)
         wait_route(r, other, temporary)
         run(other, temporary)

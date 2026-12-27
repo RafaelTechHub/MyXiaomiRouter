@@ -51,9 +51,30 @@ def network(x):
         return name, mode, str(x.get("hidden")) == "1"
 
 
-def fetch(router, index, expected):
-    rows = router.api(s.WIFI)["info"]
-    if index >= len(rows) or network(rows[index]) != expected:
+def band(wifi, index):
+    """The validated RN02 two-radio interface lists 2.4 GHz first."""
+    rows = wifi.get("info") or []
+    if len(rows) != 2 or index not in (0, 1) or not network(rows[index]):
+        return "Wi-Fi"
+    other = rows[1 - index]
+    if not isinstance(other, dict) or str(other.get("status")) not in ("0", "1"):
+        return "Wi-Fi"
+    if str(other["status"]) == "1" and (
+        str(wifi.get("bsd")) == "1"
+        or html.unescape(str(other.get("ssid") or "")) == network(rows[index])[0]
+    ):
+        return "Shared 2.4 + 5 GHz"
+    return ("2.4 GHz", "5 GHz")[index]
+
+
+def fetch(router, index, expected, expected_band=None):
+    wifi = router.api(s.WIFI)
+    rows = wifi["info"]
+    if (
+        index >= len(rows)
+        or network(rows[index]) != expected
+        or (expected_band and band(wifi, index) != expected_band)
+    ):
         raise ValueError("Network changed. Refresh before sharing.")
     name, mode, hidden = expected
     password = rows[index].get("password")
@@ -92,6 +113,13 @@ def render(app):
         ui.clear(area)
         ui.label(area, name, 12, bold=True, wraplength=540)
         display(ui, area, qr)
+        ui.label(
+            area,
+            "After scanning, check the device’s connection under Devices.",
+            10,
+            wraplength=540,
+            justify="left",
+        )
         ui.button(ui.panel(area), "Hide QR code", menu, False)
 
     def manual(guest):
@@ -129,17 +157,19 @@ def render(app):
         app.submit(area, "Show QR code", generate)
         ui.button(ui.panel(area), "Back to sharing", menu, False)
 
-    def share(index, item):
+    def share(index, item, label):
         if ui.messagebox.askokcancel(
             "Share network",
             "Display the saved Wi-Fi credentials for "
             + item[0]
+            + " · "
+            + label
             + " as a scannable QR code?",
             default="cancel",
         ):
             app.run(
-                lambda: fetch(app.r, index, item),
-                lambda qr: reveal(item[0], qr),
+                lambda: fetch(app.r, index, item, label),
+                lambda qr: reveal(label + " · " + item[0], qr),
                 "Preparing Wi-Fi code…",
             )
 
@@ -155,14 +185,47 @@ def render(app):
         ui.clear(area)
         seen = set()
         if s.validated(app.data):
+            if len(radios) == 2 and any(
+                network(x) and band(wifi, i).startswith("Shared")
+                for i, x in enumerate(radios)
+            ):
+                ui.label(
+                    area,
+                    "Both bands share a network. A QR code cannot select a band. For one device, use its own Wi-Fi band preference if available. "
+                    "To choose one yourself, go back to Wireless, use separate names "
+                    "and save a different name for each band. Renaming disconnects devices.",
+                    10,
+                    wraplength=540,
+                    justify="left",
+                )
+            elif len(radios) == 2:
+                ui.label(
+                    area,
+                    "Choose 2.4 GHz for longer range or smart devices, or 5 GHz for "
+                    "higher speeds nearby. Scan the code on the device you want to add.",
+                    10,
+                    wraplength=540,
+                    justify="left",
+                )
             for index, x in enumerate(radios):
                 item = network(x)
+                if (
+                    len(radios) == 2
+                    and isinstance(x, dict)
+                    and str(x.get("status")) == "0"
+                ):
+                    ui.label(area, ("2.4 GHz", "5 GHz")[index] + " is turned off.", 10)
                 if not item or item in seen:
                     continue
                 seen.add(item)
+                label = band(wifi, index)
                 row = ui.panel(area)
                 ui.label(row, item[0], 11, bold=True, side="left", wraplength=300)
-                ui.button(row, "Show Wi-Fi QR", lambda i=index, v=item: share(i, v))
+                ui.button(
+                    row,
+                    "Show Wi-Fi QR · " + label,
+                    lambda i=index, v=item, b=label: share(i, v, b),
+                )
         row = ui.panel(area)
         ui.button(row, "Guest Wi-Fi QR", lambda: manual(True), False, "left")
         ui.button(row, "Enter Wi-Fi details", lambda: manual(False), False, "left")

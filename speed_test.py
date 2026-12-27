@@ -60,7 +60,7 @@ def phase(pool, clients, upload, stop, progress, seconds, budget):
             count += transfer(client, upload, min(block, budget - count), stop)
             elapsed = monotonic() - before
             if elapsed < 0.55:
-                block = min(block * 2, 4_000_000 if upload else 16_000_000)
+                block = min(block * 2, 4_000_000 if upload else 8_000_000)
             elif elapsed > 1.5:
                 block = max(125000, block // 2)
         return count

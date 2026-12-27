@@ -165,6 +165,11 @@ class UI:
             row, text=title, choices=list(map(str, choices or [])), secret=secret
         )
         field.var.set(value)
+        if secret and title == "Wi-Fi password":
+            def toggle():
+                field.props["revealed"] = not field.props.get("revealed")
+                reveal.props["text"] = "Hide" if field.props["revealed"] else "Show"
+            reveal = self.button(row, "Show", toggle, False)
         return field.var
 
     def button(self, parent, text, action, primary=True, *args, **kw):
@@ -328,8 +333,10 @@ class Renderer:
                     options = '<option value="" selected>Choose…</option>' + options
                 control = f"<select {attr}>{options}</select>"
             elif p.get("secret"):
-                placeholder = "Entered • replace to change" if value else ""
+                placeholder = ("•••••••• · replace to change" if title == "Wi-Fi password" else "Entered • replace to change") if value else ""
                 control = f'<input type="password" {attr} autocomplete="new-password" placeholder="{placeholder}">'
+                if p.get("revealed"):
+                    control = f'<input type="text" {attr} value="{esc(value)}" autocomplete="off" spellcheck="false">'
             else:
                 control = f'<input {attr} value="{esc(value)}" autocomplete="off">'
             if w.var.listeners and not p.get("choices") and not p.get("secret"):
@@ -339,10 +346,33 @@ class Renderer:
                     "Search devices</button>"
                 )
             return f"<label>{title}{control}</label>"
+        if p.get("network_class") == "spokes":
+            lines, buttons = [], []
+            for child in w.children:
+                node = child.props
+                side = "right" if node["side"] else "left"
+                x = 65 if node["side"] else 35
+                y = node["position"] * 100
+                color = esc(node["color"])
+                lines.append(
+                    f'<path d="M50 50 Q{(50+x)/2} {y} {x} {y}" stroke="{color}" '
+                    'stroke-width="2" vector-effect="non-scaling-stroke" fill="none"/>'
+                )
+                buttons.append(
+                    f'<div class="branch" style="{side}:0;top:{y}%;--band:{color}">'
+                    + self.node(child, depth+1)
+                    + f'<span>{esc(node["link"])}</span></div>'
+                )
+            return (
+                f'<div class="spokes" style="height:{int(p["height"])}px">'
+                '<svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">'
+                + "".join(lines) + '</svg><div class="hub">Router</div>'
+                + "".join(buttons) + '</div>'
+            )
         body = "".join(self.node(child, depth + 1) for child in w.children)
         if not body:
             return ""
-        if p.get("network_class") in ("branches", "branch", "hub"):
+        if p.get("network_class") == "node-detail":
             return f'<div class="{p["network_class"]}">{body}</div>'
         tag = "section" if depth == 1 else "div"
         return f"<{tag}>{body}</{tag}>"

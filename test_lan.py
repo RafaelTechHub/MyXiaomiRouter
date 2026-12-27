@@ -168,6 +168,16 @@ class Browser(unittest.TestCase):
             self.assertEqual(self.post("pair", code="sample").status_code, 303)
         self.assertIn("Router administrator password", self.get())
 
+    @patch("discovery.find_routers", return_value=[("192.168.1.1", "UPnP gateway")])
+    def test_discovery_only_after_pairing(self, scan):
+        def discover():
+            return self.c.post("/discover", base_url=URL, headers={"Origin": URL})
+        self.assertEqual(discover().status_code, 403)
+        scan.assert_not_called()
+        self.post("pair", code="sample")
+        self.assertIn(b"UPnP gateway", discover().data)
+        self.factory.assert_not_called()
+
     def test_pairing(self):
         self.assertNotIn(IP, self.get())
         self.assertEqual(self.post("pair", code="bad").status_code, 403)

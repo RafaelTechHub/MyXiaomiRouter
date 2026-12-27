@@ -1,10 +1,10 @@
-# MyXiaomiRouter for Android · 0.1.0 preview
+# MyXiaomiRouter for Android · 0.2.0 preview
 
 This is a native Android app for Android 8.0 and later. It connects to a Xiaomi router on the same private LAN without a Windows or Raspberry Pi host. The Android preview is separate from the Windows and Pi releases.
 
 ## Install
 
-1. Transfer `dist/MyXiaomiRouter-Android.apk` from the Windows project folder to the phone over USB. This is a locally signed development build.
+1. Download the [Android APK](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.10/MyXiaomiRouter-Android.apk) on your phone. This is a locally signed development build.
 2. Open the APK in the phone's Files app. If Android asks, allow installation for that file manager only. Revoke that permission after installation.
 3. Join the router's Wi-Fi, open MyXiaomiRouter and enter the router address and administrator password. The default address is `192.168.31.1`.
 4. For HTTPS, compare the SHA-256 fingerprint with a trusted copy before accepting. You can compare it with **Review certificate** in the Windows app for the same router. If the certificate changes, verify it independently before forgetting and re-adding the profile. HTTP requires explicit confirmation and does not encrypt router traffic.
@@ -14,11 +14,15 @@ The app stores router addresses, labels, protocol choice, certificate pins and t
 ## Features
 
 - **Home** shows a live traffic chart, network map, uptime and configuration checks. Every five seconds the foreground Home screen requests the router's aggregate rates. Use Refresh for other readings.
-- **Devices** lists connected clients by recent throughput. Search by name, IP or MAC and tap a client for details.
-- **Internet** shows WAN roles, DHCP, gateway, DNS and Wi-Fi information when available. The optional four-connection speed test runs from the phone to Cloudflare and can transfer up to 100 MB. Mobile data or a VPN can affect the result.
-- **Router** supports confirmed router renaming with read-back verification on RN02 firmware 1.0.64. All other configuration is read-only. Other models need a compatible sign-in page.
+- **Find routers** asks Wi-Fi gateways to advertise their addresses. Verify the address before entering credentials. You do not need to flash firmware or supply a ROM.
+- **Devices** includes a searchable diagram. Select a node to see traffic and assign a nickname stored on this phone for the router IP and client MAC.
+- **Internet** offers a speed test, DNS comparison and supported dual WAN policy changes. Per-link tests require load balancing and may temporarily route the phone through each uplink. Adaptive balancing can change weights for everyone. Keep the app open and use Stop and restore before leaving. Force-closing can leave temporary settings behind.
+- **Router** shows capabilities and an optional online firmware check. Supported RN02 settings include wireless networks, Ethernet, DHCP and UPnP. Saved Wi-Fi passwords start masked. Screenshots and **Print screen** can include sensitive information.
+- This preview does not yet include every desktop workflow. Use Windows or LAN for firmware installation, Wi-Fi pairing codes and advanced services such as VPN. Testing used simulated router replies. Phone hardware and live writes remain unverified.
 
-Use the existing Windows or LAN version for advanced changes such as WAN policies, firmware installation and Wi-Fi configuration. The preview has been compiled, signature-checked and tested with a simulated router. Real Android hardware and live router writes remain untested.
+## WAN performance assessment
+
+Under Internet, assess the active WAN with no configuration changes, or use Compare WAN1 and WAN2 when load balancing is already enabled. Comparison temporarily routes the phone through each link and checks distinct public exits via ipify. Keep the phone awake and the app open until cleanup is verified. The test uses up to 515 MB of Cloudflare data per WAN. It compares one request with four parallel transfers, pings Google, Cloudflare and the local gateway, and reports latency, jitter, missed replies and median delay increases under load. Android ping support varies. Compare with a wired host to separate Wi-Fi effects.
 
 ## Development
 

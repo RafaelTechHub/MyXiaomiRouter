@@ -129,6 +129,30 @@ class Screens(unittest.TestCase):
             self.assertIn("Excessive retries", html)
             self.assertNotIn("Channel 44 (5220 MHz)", html)
 
+    @patch("profiles.device_names", return_value={"AA:BB:CC:DD:EE:FF": "Sam & Pat"})
+    def test_device_spokes(self, _):
+        first = {"name": "Tablet", "online": 1, "type": 2, "mac": "aa-bb-cc-dd-ee-ff"}
+        self.w.data[s.DEV]["list"] = [first, dict(first, mac="AA:BB:CC:DD:EE:FF")]
+        self.w.data[s.DEV]["list"].extend(
+            {"name": f"Client {i}", "online": 1, "type": 3} for i in range(9)
+        )
+        self.w.show("Overview")
+        html = self.draw()
+        self.assertIn('class="spokes"', html)
+        self.assertIn("All (10)", html)
+        self.assertIn("Sam &amp; Pat", html)
+        self.assertEqual(html.count('class="branch"'), 8)
+        self.click("Next nodes")
+        self.assertEqual(self.draw().count('class="branch"'), 2)
+        self.click("2.4 GHz (1)")
+        self.assertEqual(self.draw().count('class="branch"'), 1)
+        self.click("Sam & Pat\nNo address")
+        self.assertIn("Router name: Tablet", self.draw())
+        with patch.object(self.w, "edit_device_name") as edit:
+            self.click("Edit device name")
+            self.draw()
+            edit.assert_called_once_with(first)
+
     def test_port_translations(self):
         ports = dict(ports=[
             dict(port="1", service="聚合口"),
@@ -143,6 +167,19 @@ class Screens(unittest.TestCase):
         self.assertNotIn("游戏网口", html)
         self.assertEqual(m.free_ports(ports, "game"), ["2"])
         self.assertEqual(m.free_ports(ports, "wan2"), [])
+
+    def test_prefill_mask_and_hide(self):
+        sample = dict(tr.W, info=[dict(x, password="test-only<&123") for x in tr.W["info"]])
+        with patch.object(self.r, "api", return_value=sample):
+            self.w.show("Wireless")
+            html = self.draw()
+            self.assertNotIn("test-only", html)
+            self.assertIn("replace to change", html)
+            self.click("Show")
+            self.assertIn("test-only&lt;&amp;123", self.draw())
+            self.click("Hide")
+            self.assertNotIn("test-only", self.draw())
+        self.assertFalse(self.r.posts)
 
     def test_pairing_view(self):
         self.w.show("Wireless")
@@ -313,6 +350,20 @@ class Screens(unittest.TestCase):
             self.click("Stop and restore baseline")
             self.assertIsNone(self.w.balance)
             self.assertIn("Recent loss", self.draw())
+
+    def test_assess_both_internet(self):
+        from test_performance import report
+        self.w.show("Internet")
+        with patch("performance.assess", return_value={"WAN1": report(), "WAN2": report()}) as assess:
+            self.click("Compare WAN1 and WAN2")
+            self.draw()
+            assess.assert_not_called()
+            self.confirm()
+            html = self.draw()
+            self.assertIn("Original routing verified", html)
+            self.assertIn("WAN2 · Bufferbloat", html)
+            self.assertEqual(assess.call_args.args[1], "rules")
+            self.assertFalse(self.r.posts)
 
     def test_dns(self):
         with self.w.cv:

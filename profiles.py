@@ -112,3 +112,66 @@ def menu(data):
                 ):
                     pages.add("Adaptive balancing")
     return pages
+
+# Nicknames never enter a router configuration payload.
+import re
+import threading
+
+_names_lock = threading.Lock()
+
+
+def device_key(mac):
+    key = str(mac).strip().upper().replace("-", ":")
+    if re.fullmatch(r"(?:[A-F0-9]{2}:){5}[A-F0-9]{2}", key) and key not in (
+        "00:00:00:00:00:00", "FF:FF:FF:FF:FF:FF"
+    ):
+        return key
+    return ""
+
+
+def _names(path):
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict) or not all(
+            isinstance(group, dict) and all(isinstance(v, str) for v in group.values())
+            for group in data.values()
+        ):
+            raise ValueError
+        return data
+    except FileNotFoundError:
+        return {}
+
+
+def device_names(host):
+    try:
+        return _names(location().with_name("device-names.json")).get(host, {})
+    except (OSError, ValueError):
+        return {}
+
+
+def name_device(host, mac, name):
+    key = device_key(mac)
+    host = address(host)
+    name = name.strip()
+    if not key or len(name) > 48 or (name and not name.isprintable()):
+        raise ValueError("Use a valid device MAC and up to 48 printable characters.")
+    path = location().with_name("device-names.json")
+    with _names_lock:
+        try:
+            data = _names(path)
+            group = data.setdefault(host, {})
+            if name:
+                group[key] = name
+            else:
+                group.pop(key, None)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+                try:
+                    tmp.write(json.dumps(data).encode())
+                    tmp.close()
+                    os.replace(tmp.name, path)
+                finally:
+                    tmp.close()
+                    Path(tmp.name).unlink(missing_ok=True)
+        except (OSError, ValueError):
+            raise ValueError("Cannot save device names. Check device-names.json and folder permissions.") from None

@@ -36,3 +36,7 @@ mxr profiles
 `addresses` lists candidate local IPv4 addresses. `status` verifies the dashboard certificate and pairing page from the host, checks for the route and ping programs, and reports whether an unused login QR is pending. This does not test connectivity from a phone or the service account's permission to send pings. Run `mxr cancel-login` to cancel an unused admin login QR immediately. Existing browser sessions and the ordinary pairing code remain active.
 
 Use `mxr save-profile --router 192.168.31.1 --name Home` to save an HTTP profile, or supply `--https-fingerprint` with the independently verified router SHA-256 fingerprint for HTTPS. Use `mxr remove-profile` with the same address and name to remove it. Profiles previously written under the root user's home directory must be recreated under the service account. Scheduled image updates are specific to Docker.
+
+## WAN assessment
+
+Use All settings & tests → Internet → WAN performance assessment. The Pi must route directly through the Xiaomi gateway. Run a local check as the service user with `ping -4 -c 1 127.0.0.1`. For unprivileged ICMP, the service's group must be allowed by `/proc/sys/net/ipv4/ping_group_range`. Host-network containers inherit the host range. The app does not change kernel settings or request privileged mode. Use a wired host when possible. Comparing both WANs in failover temporarily switches the whole household and uses up to about 1.12 GB of test payload.

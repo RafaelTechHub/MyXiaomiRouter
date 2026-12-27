@@ -5,6 +5,7 @@ import queue, threading, ctypes
 from router import Router, vault
 import router as transport
 import profiles
+import compatibility
 import connections
 import wifi_qr
 import wifi_wps
@@ -72,6 +73,13 @@ def field(parent, title, value="", choices=None, secret=False):
         w = ttk.Combobox(row, textvariable=var, values=list(choices), state="readonly")
     else:
         w = ttk.Entry(row, textvariable=var, show="*" if secret else "")
+    if secret and title == "Wi-Fi password":
+        def toggle():
+            visible = bool(w.cget("show"))
+            w.configure(show="" if visible else "*")
+            reveal.configure(text="Hide" if visible else "Show")
+        reveal = ttk.Button(row, text="Show", width=7, command=toggle)
+        reveal.pack(side="right")
     w.pack(fill="x", expand=True, ipady=3)
     return var
 
@@ -231,7 +239,9 @@ class App(tk.Tk):
             width=min(820, max(570, int(self.winfo_fpixels("1i") * 5.9))),
         )
         label(box, "MI   /   LOCAL ADMINISTRATION", 10, BLUE, True)
-        button(panel(box), "Light / dark", self.toggle_theme, False)
+        tools = panel(box)
+        button(tools, "Light / dark", self.toggle_theme, False)
+        button(tools, "Find routers", self.find_routers, False)
         label(box, "MyXiaomiRouter", 25, INK, True)
         row = panel(box)
         self.selector = ttk.Combobox(row, state="readonly", width=24)
@@ -278,6 +288,25 @@ class App(tk.Tk):
             values=["New router"] + [f"{x['name']}  ·  {ip}" for ip, x in book.items()]
         )
         self.host_changed()
+
+    def find_routers(self):
+        from discovery import find_routers
+
+        def show(found):
+            if not found:
+                self.note.config(text="No gateways advertised. Enter the router IP manually.")
+                return
+            popup = tk.Toplevel(self)
+            popup.title("Find routers")
+            popup.transient(self)
+            label(popup, "Check the address before signing in. Discovery is unverified.", 10, GRAY)
+            def pick(ip):
+                self.host.set(ip)
+                popup.destroy()
+            for ip, hint in found:
+                button(panel(popup), f"{hint}   ·   {ip}", lambda v=ip: pick(v), False)
+
+        self.run(find_routers, show, "Looking for advertised LAN gateways…")
 
     def host_changed(self, *args):
         ip = self.host.get().strip()
@@ -601,6 +630,7 @@ class App(tk.Tk):
 
         if t == "Overview":
             model, version = identity(self.data)
+            compatibility.render(self)
             monitoring.live(self)
             resources = monitoring.resource_rows()
             if resources:
@@ -630,11 +660,13 @@ class App(tk.Tk):
                 justify="left",
             )
         elif t == "Devices":
+            connections.diagram(self)
+            labels = profiles.device_names(self.r.host)
             self.table(
                 ("Device", "IP", "MAC", "Status"),
                 [
                     (
-                        n if n != "—" else o,
+                        labels.get(profiles.device_key(mac)) or (n if n != "—" else o),
                         ip,
                         mac,
                         {"1": "Online", "0": "Offline"}.get(on, "—"),
@@ -1293,6 +1325,7 @@ class App(tk.Tk):
         self.ui.button(actions, "Start guided test", begin)
 
     def overview(self):
+        compatibility.render(self)
         d = self.data[STATUS]
         h = d["hardware"]
         row = self.ui.panel(self.body, BG)
@@ -1380,8 +1413,29 @@ class App(tk.Tk):
         tree.pack(fill="x", expand=True)
         return tree
 
+    def edit_device_name(self, device):
+        mac = device["mac"]
+        self.ui.clear(self.body)
+        self.canvas.yview_moveto(0)
+        f = self.card("Name this device")
+        self.ui.label(f, f"{mac}   /   {device.get('name') or device.get('oname') or 'Unknown'}", 11)
+        name = self.ui.field(f, "Nickname", device.get("_alias", ""))
+        self.ui.label(f, "Saved on this host for this router. Clear the field to restore the reported name.", 10, GRAY)
+
+        def save():
+            profiles.name_device(self.r.host, mac, name.get())
+            self.show(self.current)
+
+        self.submit(f, "Save nickname", save)
+        self.ui.button(f, "Cancel", lambda: self.show(self.current))
+
     def devices(self):
         devices = self.data[DEV]["list"]
+        names = profiles.device_names(self.r.host)
+        for device in devices:
+            device["_alias"] = names.get(profiles.device_key(device.get("mac")), "")
+        if WIFI in self.data:
+            self.ui.button(self.ui.panel(self.body), "Join a Wi-Fi band · QR and WPS", self.pair_devices)
         monitoring.top_clients(self, devices)
         connections.diagram(self)
         query = self.ui.field(
@@ -1396,7 +1450,7 @@ class App(tk.Tk):
             tree.delete(*tree.get_children())
             for x in sorted(devices, key=lambda x: -int(x["online"])):
                 row = (
-                    html.unescape(x.get("name") or x.get("oname") or "Unknown"),
+                    x.get("_alias") or html.unescape(x.get("name") or x.get("oname") or "Unknown"),
                     ", ".join(i.get("ip", "") for i in x["ip"]),
                     x["mac"],
                     "Online" if int(x["online"]) else "Offline",
@@ -1405,7 +1459,7 @@ class App(tk.Tk):
                     ),
                     str((x.get("statistics") or {}).get("downspeed", "—")),
                 )
-                if query.get().lower() in " ".join(row).lower():
+                if query.get().lower() in (" ".join(row) + " " + str(x.get("name"))).lower():
                     tree.insert("", "end", values=row)
 
         def toggle():
@@ -1423,6 +1477,12 @@ class App(tk.Tk):
                 True,
             )
 
+        def rename():
+            require(len(tree.selection()) == 1, "Select one device.")
+            mac = tree.item(tree.selection()[0], "values")[2]
+            self.edit_device_name(next(d for d in devices if d["mac"] == mac))
+
+        self.submit(self.body, "Name selected device", rename)
         self.submit(self.body, "Toggle selected device’s internet access", toggle)
         query.trace_add("write", search)
         search()
@@ -1686,6 +1746,8 @@ class App(tk.Tk):
 
         import speed_test
         speed_test.render(self, f)
+        import performance
+        performance.render(self, f)
         box = self.ui.panel(f)
         if int(self.data.get(mg.MULTI, {}).get("multiwan", {}).get("enable", 0)):
             self.ui.label(
@@ -2125,6 +2187,9 @@ class App(tk.Tk):
         self.canvas.yview_moveto(0)
         self.ui.button(self.ui.panel(self.body), "Back to Wireless", lambda: self.show("Wireless"), False)
         wifi_qr.render(self)
+        if sys.platform == "win32" and self.ui is sys.modules[__name__]:
+            import windows_band
+            windows_band.render(self, self.body)
         wifi_wps.render(self)
 
     def wifi(self, shared=None):
@@ -2160,7 +2225,7 @@ class App(tk.Tk):
             else:
                 fields = [
                     self.ui.field(f, "Network name", html.unescape(x["ssid"])),
-                    self.ui.field(f, "Set Wi-Fi password", secret=True),
+                    self.ui.field(f, "Wi-Fi password", secret=True),
                     self.ui.field(f, "Security", inverse(SEC, x["encryption"]), SEC),
                     self.ui.field(
                         f,
@@ -2179,7 +2244,7 @@ class App(tk.Tk):
             )
         self.ui.label(
             f,
-            "Enter the desired Wi-Fi password before saving. Radio channels are preserved.",
+            "Passwords are hidden. If the router withholds a key, enter it before saving. Radio channels are preserved.",
             10,
             GRAY,
             wraplength=540,
@@ -2198,6 +2263,19 @@ class App(tk.Tk):
             )
 
         self.submit(f, "Save wireless settings", change)
+
+        def fill(reply):
+            for idx, radio in enumerate((reply.get("info") or [])[:len(forms)]):
+                if idx and shared:
+                    break
+                current = forms[idx][1]
+                password = radio.get("password")
+                if (radio.get("ssid") == d["info"][idx].get("ssid")
+                        and isinstance(password, str) and not current.get()
+                        and password and not set(password) <= set("*•●")):
+                    current.set(password)
+
+        self.run(lambda: self.r.api(WIFI), fill, "Reading wireless credentials…")
 
     def features(self):
         f = self.card("Network options")
@@ -4718,7 +4796,7 @@ class App(tk.Tk):
                     return wifi_matches(reply, p) and all(
                         int(x["status"]) == on
                         and str(x["channel"]).replace("auto", "0") == ch
-                        and str(x["bandwidth"]) == bw
+                        and str(x["bandwidth"]).lower().replace("auto", "0") == bw
                         for x, (on, ch, bw) in zip(reply["info"], values)
                     )
 

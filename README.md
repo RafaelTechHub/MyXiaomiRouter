@@ -4,6 +4,8 @@ Manage compatible Xiaomi and Redmi routers in English over your local network. E
 
 **[Download the latest release](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/latest)** · [Setup](#connecting-to-your-router) · [Performance tests](#wan-performance-assessment) · [Support the project](#support-the-project)
 
+[![Buy me a coffee](https://img.shields.io/badge/Buy_me_a_coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=000000)](https://buymeacoffee.com/rafaeltechhub)
+
 ## Screenshots
 
 **Windows network map** — Filter by Ethernet, 2.4 GHz or 5 GHz, then select a device to see its connection details.
@@ -497,8 +499,6 @@ Run .\build.ps1 with Python 3.15 and pip. Installing dependencies requires packa
 
 ## Support the project
 
-If MyXiaomiRouter helps you manage your network, [star the repository](https://github.com/RafaelTechHub/MyXiaomiRouter) or [report a compatibility issue](https://github.com/RafaelTechHub/MyXiaomiRouter/issues). Include the router model and firmware version. Remove credentials, session tokens and personal network details from screenshots.
+[☕ Buy me a coffee](https://buymeacoffee.com/rafaeltechhub) to help me test more Xiaomi and Redmi models.
 
-<!-- To activate sponsorship, replace YOUR_USERNAME with the verified Buy Me a Coffee handle and move the next line outside this comment.
-[☕ Buy me a coffee](https://buymeacoffee.com/YOUR_USERNAME)
--->
+If MyXiaomiRouter helps you manage your network, [star the repository](https://github.com/RafaelTechHub/MyXiaomiRouter) or [report a compatibility issue](https://github.com/RafaelTechHub/MyXiaomiRouter/issues). Include the router model and firmware version. Remove credentials, session tokens and personal network details from screenshots.

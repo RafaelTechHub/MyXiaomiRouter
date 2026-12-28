@@ -21,12 +21,65 @@
  try{apply(localStorage.getItem(key))}catch{apply('system')}
  document.addEventListener('DOMContentLoaded',()=>{
    const picker=document.getElementById('appearance');
+   decorate();
    picker.value=mode;
    picker.addEventListener('change',()=>{
      apply(picker.value);
      try{localStorage.setItem(key,mode)}catch{}
    });
  });
+ const symbols={"home":"M3 11 L12 3 L21 11 M5 10 V21 H10 V14 H14 V21 H19 V10","devices":"M14 16 H2 V4 H18 V9 M5 20 H12 M9 16 V20 M15 11 H22 V21 H15 Z M18 18 H19","globe":"M22 12 A10 10 0 1 1 2 12 A10 10 0 1 1 22 12 M2 12 H22 M12 2 C6 7 6 17 12 22 C18 17 18 7 12 2","router":"M2 14 H22 V21 H2 Z M4 14 V5 M20 14 V5 M6 17.5 H7 M10 17.5 H11 M8 6 Q12 2 16 6 M10 9 Q12 7 14 9","wifi":"M2 8 Q12 -1 22 8 M5 12 Q12 5 19 12 M8 16 Q12 12 16 16 M11.5 20 H12.5","activity":"M2 13 H7 L10 4 L14 20 L17 13 H22","settings":"M3 6 H7 M11 6 H21 M3 17 H14 M18 17 H21 M11 6 A2 2 0 1 1 7 6 A2 2 0 1 1 11 6 M18 17 A2 2 0 1 1 14 17 A2 2 0 1 1 18 17","shield":"M12 2 L21 6 V11 Q21 18 12 22 Q3 18 3 11 V6 Z M8 12 L11 15 L16 9","refresh":"M21 9 A9 9 0 1 0 20 17 M21 3 V9 H15","switcher":"M3 7 H21 L17 3 M21 17 H3 L7 21","logout":"M10 4 H4 V20 H10 M9 12 H22 M17 7 L22 12 L17 17","down":"M12 3 V17 M6 11 L12 17 L18 11 M4 21 H20","up":"M12 17 V3 M6 9 L12 3 L18 9 M4 21 H20","clock":"M22 12 A10 10 0 1 1 2 12 A10 10 0 1 1 22 12 M12 6 V12 L16 15","eye":"M2 12 Q12 -2 22 12 Q12 26 2 12 M15 12 A3 3 0 1 1 9 12 A3 3 0 1 1 15 12","hide":"M3 3 L21 21 M10 6 Q16 5 22 12 L19 15 M5 9 L2 12 Q8 20 15 18","sun":"M17 12 A5 5 0 1 1 7 12 A5 5 0 1 1 17 12 M12 2 V4 M12 20 V22 M2 12 H4 M20 12 H22 M5 5 L6 6 M18 18 L19 19 M5 19 L6 18 M18 6 L19 5","moon":"M20 15 A9 9 0 0 1 9 4 A9 9 0 1 0 20 15","tree":"M9 2 H15 V8 H9 Z M12 8 V12 M5 16 V12 H19 V16 M2 16 H8 V22 H2 Z M16 16 H22 V22 H16 Z","speed":"M3 18 A10 10 0 1 1 21 18 M12 15 L17 9 M6 12 H7 M9 7 L10 8 M4 20 H20","more":"M11 5 H13 M11 12 H13 M11 19 H13","next":"M4 12 H20 M14 6 L20 12 L14 18","search":"M16 10 A6 6 0 1 1 4 10 A6 6 0 1 1 16 10 M15 15 L21 21","printer":"M6 8 V3 H18 V8 M6 17 H2 V8 H22 V17 H18 M6 13 H18 V22 H6 Z M18 11 H19"};
+ function icon(name){
+   const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+   svg.setAttribute('viewBox','0 0 24 24');
+   svg.setAttribute('aria-hidden','true');
+   svg.classList.add('symbol');
+   const path=document.createElementNS(ns,'path');
+   path.setAttribute('d',symbols[name]||symbols.settings);
+   svg.append(path);
+   return svg;
+ }
+ function glyph(node,name,label){
+   node.replaceChildren(icon(name));
+   node.setAttribute('aria-label',label);
+   node.title=label;
+   node.classList.add('icon-action');
+ }
+ function decorate(){
+   const actions={'Refresh':'refresh','Switch router':'switcher','Sign out':'logout',
+     'Dashboard':'home','Show':'eye','Hide':'hide','Go':'next'};
+   for(const el of document.querySelectorAll('header a,header button,button[name="cmd"],.mobile button')){
+     const text=el.textContent.trim();
+     if(Object.prototype.hasOwnProperty.call(actions,text))glyph(el,actions[text],text==='Show'||text==='Hide'?text+' password':text);
+   }
+   for(const el of document.querySelectorAll('[data-symbol]'))el.prepend(icon(el.dataset.symbol));
+   const groups=[[/overview/i,'home'],[/host resources/i,'activity'],[/network path|multi|forward|reservations/i,'tree'],[/dns|internet|wan/i,'globe'],
+     [/devices|ethernet/i,'devices'],[/wi-fi|wireless/i,'wifi'],[/firmware|updates/i,'down'],
+     [/security|vpn|access|dmz/i,'shield'],[/adaptive|traffic|failover/i,'activity'],
+     [/test|benchmark|qos/i,'speed'],[/printer/i,'printer'],[/system|schedule/i,'clock']];
+   for(const el of document.querySelectorAll('aside nav button,main h1:not(.hero h1,.login h1),section h2')){
+     const text=el.textContent.trim();
+     const name=groups.find(([pattern])=>pattern.test(text))?.[1]||'settings';
+     el.prepend(icon(name));
+     if(el.matches('.chosen'))el.setAttribute('aria-current','page');
+   }
+   for(const input of document.querySelectorAll('.login input[type="password"],.dialog input[type="password"]')){
+     const box=document.createElement('span'),eye=document.createElement('button');
+     box.className='secret-box';eye.type='button';eye.className='secondary';
+     input.before(box);box.append(input,eye);glyph(eye,'eye','Show password');
+     eye.addEventListener('click',()=>{
+       const show=input.type==='password';
+       input.type=show?'text':'password';
+       glyph(eye,show?'hide':'eye',show?'Hide password':'Show password');
+     });
+   }
+   const meters=[...document.querySelectorAll('.stat .meter')];
+   const rates=meters.map(m=>Number(m.dataset.rate));
+   const peak=Math.max(...rates);
+   if(Number.isFinite(peak)&&peak>0)meters.forEach((m,i)=>{
+     m.hidden=false;m.firstElementChild.style.width=(100*rates[i]/peak)+'%';
+   });
+ }
  window.addEventListener('storage',e=>{if(e.key===key||e.key===null)apply(e.newValue)});
  system.addEventListener?.('change',()=>apply(mode));
 })();
@@ -81,6 +134,37 @@ svg[aria-label="Wi-Fi QR code"]{margin:12px auto}
  .path span{transform:rotate(90deg);justify-self:center}
  button,select,input:not([type=checkbox]):not([type=radio]){min-height:44px}
  .appearance select{font-size:16px}
+}
+.symbol{min-width:0;display:inline-block;vertical-align:middle;width:1.3em;height:1.3em;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;fill:none;flex:none;margin-right:.55em;pointer-events:none}
+.icon-action{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:8px;border-radius:13px;margin:0}
+.icon-action .symbol{margin:0;width:22px;height:22px}
+header .icon-action:hover,.icon-action:focus-visible{background:#175dc4;color:white}
+header form{display:flex;gap:6px}
+.secret-box{display:flex;align-items:center;gap:6px;margin:6px 0 16px}
+.secret-box input{flex:1;min-width:0;margin:0}
+.secret-box .icon-action{width:44px}
+nav.shortcuts{margin-top:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;padding:0}
+nav.shortcuts a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border-radius:16px;min-height:82px;color:var(--accent);background:var(--panel);border:1px solid var(--edge);font-size:.82rem;overflow-wrap:anywhere;text-align:center}
+nav.shortcuts a:hover,nav.shortcuts a:focus-visible{background:var(--soft)}
+.shortcuts .symbol{margin:0;width:25px;height:25px}
+.hero{position:relative;overflow:hidden;padding-right:96px}
+.hero .symbol{position:absolute;right:20px;top:50%;transform:translateY(-50%);width:64px;height:64px;opacity:.85;margin:0;stroke-width:1.25}
+.stat .symbol{display:block;color:var(--accent);width:24px;height:24px;margin-bottom:8px}
+.stat:nth-child(2) .symbol{color:#0bac91}
+.meter{height:5px;background:var(--soft);border-radius:6px;overflow:hidden;margin-top:10px}
+.meter i{display:block;height:100%;background:#358bfd;border-radius:inherit}
+.stat:nth-child(2) .meter i{background:#0bac91}
+aside nav button{display:flex;align-items:center;min-height:42px}
+aside nav button .symbol{width:19px;height:19px;margin-right:10px}
+aside nav button.chosen{font-weight:700}
+@media(max-width:600px){
+ nav.shortcuts{grid-template-columns:repeat(3,minmax(0,1fr))}
+ header,header>div{justify-content:flex-start;gap:6px}
+ header .appearance{gap:0;font-size:0}
+ header .appearance select{padding:6px;width:98px}
+ .mobile select{min-width:0;flex:1}
+ .hero{padding-right:78px}
+ .hero .symbol{width:48px;height:48px}
 }
 </style>
 {%- endmacro %}

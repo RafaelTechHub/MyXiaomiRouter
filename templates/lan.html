@@ -30,7 +30,7 @@ details form{padding:12px 0}.pill{background:#dff7ec;color:#11684d;border-radius
 {% macro token() %}<input type="hidden" name="csrf" value="{{csrf}}">{% endmacro %}
 {% if not csrf %}
 <div class="theme-row">{{ theme.picker() }}</div>
-<div class="login"><small>LOCAL NETWORK &nbsp; / &nbsp; SECURE BROWSER ACCESS</small><h1>MyXiaomiRouter</h1>
+<div class="login"><small>SECURE LAN</small><h1 data-symbol="router">MyXiaomiRouter</h1>
 <p class="muted">Verify the certificate fingerprint on your {{ machine }} before signing in.</p>
 {% if error %}<p class="notice">{{error}}</p>{% endif %}
 {% if pair %}<form method="post"><label>{{ machine }} pairing code<input required name="code" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button name="action" value="pair">Pair with {{ machine }}</button></form>
@@ -48,24 +48,26 @@ details form{padding:12px 0}.pill{background:#dff7ec;color:#11684d;border-radius
 <header><strong>MyXiaomiRouter</strong>{{ theme.picker() }}<a href="/">Refresh</a><form method="post">{{token()}}{% if switchable %}<button class="secondary" name="action" value="switch-router">Switch router</button>{% endif %} <button class="secondary" name="action" value="logout">Sign out</button></form></header>
 {% if notice %}<p class="notice">{{notice}}</p>{% endif %}
 {% include 'printer-alerts.html' %}
-<section class="hero"><small>{{model}} &nbsp; / &nbsp; {{host}}</small><h1>{{name}}</h1>
-{{'Connected' if editable else 'Check detected settings in Overview'}}</section>
-<p><a href="/settings">See supported features and choose whether to check for router firmware updates →</a></p>
-<div class="grid">{% for title,value,unit in [('Download',down,'Mbps'),('Upload',up,'Mbps'),('Online',online,'devices')] %}<div class="stat"><small>{{title}}</small><b>{{value}}</b><small>{{unit}}</small></div>{% endfor %}</div>
-<nav><a class="secondary" href="/settings">{{'All settings & tests' if editable else 'Router details'}} →</a>
-<a href="/settings?page=Overview">Live traffic &amp; health</a>
-{% if wireless %}<a href="/settings?page=Wireless">Wireless &amp; pairing</a>{% endif %}
-{% if devices %}<a href="/settings?page=Devices">{{'Device map' if editable else 'Device list'}}</a>{% endif %}
-{% if editable %}<a href="/settings?page=System">Clock &amp; logs</a>{% endif %}
-{% for title,items in [('Internet',links),('Wi-Fi',wireless),('Devices',devices),('Reservations',reservations)] %}{% if items %}<a href="#{{title}}">{{title}}</a>{% endif %}{% endfor %}</nav>
+<section class="hero" data-symbol="router"><small>{{model}} &nbsp; / &nbsp; {{host}}</small><h1>{{name}}</h1>
+{{'Connected' if editable else 'Compatibility mode'}}</section>
+
+<div class="grid">{% for title,value,unit in [('Download',down,'Mbps'),('Upload',up,'Mbps'),('Online',online,'devices')] %}<div class="stat" data-symbol="{{['down','up','devices'][loop.index0]}}"><small>{{title}}</small><b>{{value}}</b><small>{{unit}}</small>{% if loop.index<3 %}<div class="meter" hidden aria-hidden="true" data-rate="{{value}}"><i></i></div>{% endif %}</div>{% endfor %}</div>
+<nav class="shortcuts" aria-label="Quick actions">
+<a href="/settings" data-symbol="settings">Settings</a>
+<a href="/settings?page=Overview" data-symbol="activity">Traffic</a>
+{% if wireless %}<a href="/settings?page=Wireless" data-symbol="wifi">Wi-Fi</a>{% endif %}
+{% if devices %}<a href="/settings?page=Devices" data-symbol="tree">Devices</a>{% endif %}
+{% if links %}<a href="#Internet" data-symbol="globe">Internet</a>{% endif %}
+{% if editable %}<a href="/settings?page=System" data-symbol="clock">System</a>{% endif %}
+{% if reservations %}<a href="#Reservations" data-symbol="devices">Reservations</a>{% endif %}</nav>
 {% if resources %}<section><h2>Dashboard host resources</h2>
 {% for title,amount in resources %}<div class="row"><span>{{title}}</span><strong>{{amount}}</strong></div>{% endfor %}
-<small>Refresh to update. RAM is the service process. App storage excludes Docker image layers and system packages.</small></section>{% endif %}
+<small>RAM covers this process. Storage excludes system packages and Docker layers.</small></section>{% endif %}
 {% if links %}<section id="Internet"><h2>Network path</h2>
 <div class="path">
-<b><svg viewBox="0 0 42 32" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="29" height="19" rx="2"/><path d="M17 22v5M9 27h16"/><rect x="27" y="11" width="13" height="19" rx="2" fill="white"/></svg>Devices<small>{{online}} online</small></b>
+<b><svg viewBox="0 0 42 32" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="29" height="19" rx="2"/><path d="M17 22v5M9 27h16"/><rect x="27" y="11" width="13" height="19" rx="2" fill="white"/></svg>Devices<small>{% if devices %}<a href="#Devices">{{online}} online</a>{% else %}{{online}} online{% endif %}</small></b>
 <span>→</span>
-<b><svg viewBox="0 0 42 32" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="17" width="38" height="12" rx="3"/><path d="M6 17V4M36 17V4M9 23h3m3 0h3m3 0h3M13 7q8-7 16 0M17 11q4-4 8 0"/></svg>Router<small>Xiaomi</small></b>
+<b><svg viewBox="0 0 42 32" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="17" width="38" height="12" rx="3"/><path d="M6 17V4M36 17V4M9 23h3m3 0h3m3 0h3M13 7q8-7 16 0M17 11q4-4 8 0"/></svg>Router<small>{% if wireless %}<a href="#Wi-Fi">Wi-Fi</a>{% else %}Xiaomi{% endif %}</small></b>
 <span>→</span>
 <div>{% for label,state,ip,dns,ipv6,role in links %}<div><strong>{{label}}</strong><small>{{role}}</small></div>{% endfor %}</div>
 </div>

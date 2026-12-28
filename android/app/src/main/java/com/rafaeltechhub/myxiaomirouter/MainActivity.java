@@ -83,18 +83,60 @@ public final class MainActivity extends Activity {
         t.setTypeface(Typeface.create("sans-serif",bold?Typeface.BOLD:Typeface.NORMAL));
         p.addView(t);return t;
     }
+    void icon(TextView v,String symbol,boolean above,int size){
+        int id=getResources().getIdentifier("nav_"+symbol,"drawable",getPackageName());
+        if(id==0)return;
+        android.graphics.drawable.Drawable mark=getDrawable(id).mutate();
+        mark.setTint(v.getCurrentTextColor());
+        mark.setBounds(0,0,dp(size),dp(size));
+        v.setCompoundDrawablePadding(dp(above?3:9));
+        v.setCompoundDrawablesRelative(above?null:mark,above?mark:null,null,null);
+    }
+    void actionIcon(TextView button,String name,String description){
+        button.setContentDescription(description);
+        button.setTooltipText(description);
+        button.setText("");
+        button.setTextSize(1);
+        button.setPadding(dp(11),dp(10),dp(11),dp(10));
+        icon(button,name,false,22);
+        button.setCompoundDrawablePadding(0);
+    }
+    static String symbol(String title){
+        switch(title){
+            case "Home":case "All router settings":return "home";
+            case "DHCP server":case "Reservations":case "Devices":return "devices";
+            case "WAN setup":case "Primary WAN":case "Dynamic DNS":case "Internet":return "globe";
+            case "Network map":case "Port forwarding":case "Dual WAN policy":return "tree";
+            case "Wireless networks":case "Wi-Fi filter":case "Wi-Fi QR":case "Radio settings":return "wifi";
+            case "Phone speed test":case "QoS":case "DNS benchmark":return "speed";
+            case "Network health":case "Admin access":case "VPN client":case "Access":case "DMZ":return "shield";
+            case "Xiaomi firmware":case "Backup & firmware":case "Check for firmware updates":return "down";
+            case "Live traffic":case "Failover test":return "activity";
+            case "System tools":case "Advanced networking":case "Advanced settings":case "Detected settings":return "settings";
+            case "Router details":case "Saved routers":case "Router login":return "router";
+            case "Connect":return "next";
+            case "Find routers on Wi-Fi":return "search";
+            case "Switch router":return "switcher";
+            default:return null;
+        }
+    }
     TextView button(LinearLayout p,String label,boolean primary,Runnable action){
         TextView b=text(p,label,13,primary?Color.WHITE:accent,true);
         b.setGravity(Gravity.CENTER);b.setMinHeight(dp(48));b.setPadding(dp(7),dp(7),dp(7),dp(7));
         b.setBackground(tile(primary?BLUE:soft,13));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(p.getOrientation()==0?0:-1,-2,p.getOrientation()==0?1:0);
         lp.setMargins(dp(2),dp(5),dp(2),dp(5));b.setLayoutParams(lp);
+        String symbol=symbol(label);
+        if(symbol!=null)icon(b,symbol,p.getOrientation()==LinearLayout.HORIZONTAL,20);
         b.setOnClickListener(v->{if(!busy)action.run();});return b;
     }
     LinearLayout card(String title){
         LinearLayout c=box(body,false);c.setBackground(tile(panel,20));c.setPadding(dp(17),dp(13),dp(17),dp(14));
         ((LinearLayout.LayoutParams)c.getLayoutParams()).bottomMargin=dp(13);
-        text(c,title,17,ink,true);return c;
+        TextView heading=text(c,title,17,ink,true);
+        String symbol=symbol(title);
+        if(symbol!=null)icon(heading,symbol,false,21);
+        return c;
     }
     void field(LinearLayout p,String label,String value){
         LinearLayout row=box(p,true);
@@ -200,16 +242,16 @@ public final class MainActivity extends Activity {
         TextView toggle=button(top,dark?"☀":"☾",false,()->{
             dark=!dark;prefs.edit().putBoolean("dark",dark).apply();draw();
         });
-        toggle.setContentDescription(dark?"Light theme":"Dark theme");toggle.setTextSize(21);
+        actionIcon(toggle,dark?"sun":"moon",dark?"Light theme":"Dark theme");
         toggle.setLayoutParams(new LinearLayout.LayoutParams(dp(45),-2));
         if(data!=null){
             TextView ref=button(top,"↻",false,()->load(router,null,null));
-            ref.setContentDescription("Refresh");ref.setTextSize(21);
+            actionIcon(ref,"refresh","Refresh");
             ref.setLayoutParams(new LinearLayout.LayoutParams(dp(45),-2));
         }
         if(data!=null){
             TextView tools=button(top,"⋮",false,this::screenTools);
-            tools.setContentDescription("Screen controls");
+            actionIcon(tools,"more","Screen controls");
             tools.setLayoutParams(new LinearLayout.LayoutParams(dp(42),-2));
         }
         notice=text(root,data==null?"DIRECT LAN ACCESS":router.host+"   /   "+(router.secure?"HTTPS":"HTTP")+"   /   "+data.model,12,muted,true);
@@ -221,13 +263,19 @@ public final class MainActivity extends Activity {
         if(tab==0)overview();else if(tab==1)devices();else if(tab==2)internet();else settings();
         LinearLayout nav=box(root,true);nav.setBackgroundColor(panel);nav.setPadding(dp(5),dp(3),dp(5),dp(3));
         for(int i=0;i<tabs.length;i++){
-            final int n=i;button(nav,tabs[i],tab==i,()->{tab=n;draw();});
+            final int n=i;
+            TextView item=button(nav,tabs[i],tab==i,()->{tab=n;draw();});
+            item.setSelected(tab==i);
+            item.setTextSize(11);
+            item.setPadding(0,dp(5),0,dp(5));
+            item.setContentDescription(tabs[i]);
+            icon(item,new String[]{"home","devices","globe","router"}[i],true,22);
         }
         schedule();
     }
     void login(){
-        LinearLayout c=card("Connect to your Xiaomi router");
-        text(c,"Use your Android pattern, PIN or password for saved logins.",14,muted,false);
+        LinearLayout c=card("Router login");
+        text(c,"Saved logins use your screen lock.",14,muted,false);
         String last=prefs.getString("last","192.168.31.1");
         text(c,"Router address",13,ink,true);
         EditText host=input(c,"Private IPv4 address",last,false);
@@ -252,7 +300,7 @@ public final class MainActivity extends Activity {
         https.setOnCheckedChangeListener((v,on)->update.run());
         remember.setOnCheckedChangeListener((v,on)->{if(!on)pass.setHint("Password");});
         update.run();
-        text(c,"HTTPS requires fingerprint approval. HTTP does not encrypt router settings.",12,muted,false);
+        text(c,"HTTPS verifies the router. HTTP is unencrypted.",12,muted,false);
         Discovery.render(this,c,host,pass,https);
         button(c,"Connect",true,()->{
             String ip;
@@ -427,19 +475,21 @@ public final class MainActivity extends Activity {
     void overview(){
         LinearLayout hero=card(data.name);
         hero.setBackground(tile(BLUE,20));((TextView)hero.getChildAt(0)).setTextColor(Color.WHITE);
+        icon((TextView)hero.getChildAt(0),"router",false,27);
         text(hero,data.policy,15,Color.WHITE,false);
         text(hero,(data.hasClients?data.devices.size()+" online":"Clients unknown")+"    ·    Uptime "+duration(data.uptime),13,0xffe2efff,false);
-        LinearLayout c=card("Live internet traffic");
+        LinearLayout c=card("Live traffic");
         LinearLayout rates=box(c,true);
         LinearLayout left=box(rates,false),right=box(rates,false);weight(left);weight(right);
-        text(left,"↓ Download",13,accent,true);text(right,"↑ Upload",13,dark?0xff5bdfc0:0xff017260,true);
+        icon(text(left,"Download",13,accent,true),"down",false,17);
+        icon(text(right,"Upload",13,dark?0xff5bdfc0:0xff017260,true),"up",false,17);
         download=text(left,rate(data.down),16,ink,true);upload=text(right,rate(data.up),16,ink,true);
         graph=new Graph(this,dark,history,null);c.addView(graph,new LinearLayout.LayoutParams(-1,dp(142)));
         LinearLayout map=card("Network map");
         Graph tree=new Graph(this,dark,null,data);
         map.addView(tree,new LinearLayout.LayoutParams(-1,dp(204)));
         tree.setOnClickListener(v->{if(!busy){tab=1;draw();}});
-        button(map,"Explore connected devices",false,()->{tab=1;draw();});
+        button(map,"Devices",false,()->{tab=1;draw();});
         LinearLayout check=card("Network health");
         if(data.health.isEmpty())text(check,"No issues detected in the reported link settings. Internet access has not been tested.",14,muted,false);
         for(String warning:data.health)text(check,warning,14,ink,false);
@@ -571,7 +621,7 @@ public final class MainActivity extends Activity {
         }
         Compatibility.render(this);
         Advanced.render(this);
-        button(body,"Disconnect / switch router",true,this::logout);
-        text(body,"MyXiaomiRouter for Android   ·   0.16.0",12,muted,false);
+        button(body,"Switch router",true,this::logout);
+        text(body,"MyXiaomiRouter for Android   ·   0.17.0",12,muted,false);
     }
 }

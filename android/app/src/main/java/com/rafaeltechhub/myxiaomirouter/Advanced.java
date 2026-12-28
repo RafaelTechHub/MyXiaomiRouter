@@ -30,11 +30,14 @@ final class Advanced {
         LinearLayout c=a.card("Advanced settings");
         pane=a.box(c,false);
         if(!profile.editable){
-            for(NetworkForm form:profile.forms)a.button(c,form.title,false,()->read(form.read,x->{
+            if(profile.forms.contains(NetworkForm.WAN))
+                a.button(c,"Primary WAN",false,()->a.tool(()->Uplinks.render(a)));
+            if(profile.dualEnabled)a.button(c,"Dual WAN policy",false,()->CompatibleWan.policy(a));
+            for(NetworkForm form:profile.forms)if(form!=NetworkForm.WAN)a.button(c,form.title,false,()->read(form.read,x->{
                 if(!form.supports(x)){note("Settings changed. Refresh first.");return;}
                 if(form==NetworkForm.DHCP)dhcp(x);
                 else if(form==NetworkForm.WIFI)wifi(x);
-                else wanDns(x);
+
             }));
             return;
         }
@@ -42,25 +45,6 @@ final class Advanced {
         a.button(c,"Wireless networks",false,()->read(WIFI,this::wifi));
         a.button(c,"Ethernet ports",false,()->read(PORTS,this::ports));
         a.button(c,"Wi-Fi features and UPnP",false,this::switches);
-    }
-
-    private void wanDns(JSONObject x){
-        final String[] old;
-        try{old=NetworkForm.dns(x);}catch(Exception bad){note("Unsupported WAN DNS.");return;}
-        note("Primary DHCP uplink. Leave both fields blank to use ISP DNS.");
-        EditText first=edit("Primary DNS",old[0],false),second=edit("Secondary DNS",old[1],false);
-        review("Review WAN DNS",()->{
-            String one=val(first).trim(),two=val(second).trim();
-            check(!one.isEmpty()||two.isEmpty(),"Enter primary DNS first.");
-            if(!one.isEmpty())address(one);
-            if(!two.isEmpty())address(two);
-            Map<String,String> p=new LinkedHashMap<>();
-            p.put("wanType","dhcp");p.put("dns1",one);p.put("dns2",two);
-            p.put("autoset",one.isEmpty()?"1":"0");
-            save(one.isEmpty()?"Use ISP DNS":"Use DNS "+one+" "+two,NetworkForm.WAN.write,p,false,
-                ()->Arrays.equals(old,NetworkForm.dns(r.get(NetworkForm.WAN.read))),
-                ()->Arrays.equals(new String[]{one,two},NetworkForm.dns(r.get(NetworkForm.WAN.read))));
-        });
     }
 
     private static final String[][] SWITCHES={

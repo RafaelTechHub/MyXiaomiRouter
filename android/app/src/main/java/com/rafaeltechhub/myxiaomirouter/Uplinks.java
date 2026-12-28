@@ -16,9 +16,14 @@ final class Uplinks {
     final RouterClient r;
     final LinearLayout pane;
 
-    static void render(MainActivity a){if(a.data.editable)new Uplinks(a);}
+    static void render(MainActivity a){if(a.data.editable||a.data.forms.contains(NetworkForm.WAN))new Uplinks(a);}
     private Uplinks(MainActivity activity){
         a=activity;r=a.router;
+        if(!a.data.editable){
+            pane=a.card("Primary WAN");
+            read(1);
+            return;
+        }
         LinearLayout card=a.card("IPv4 and device routes");
         LinearLayout buttons=a.box(card,true);
         a.button(card,"Dual WAN setup",false,this::setup);
@@ -113,13 +118,24 @@ final class Uplinks {
         return r.get(Advanced.DHCP).getJSONObject("info").getJSONArray("lanIp").getJSONObject(0);
     }
     void read(int wan){
-        a.run("Reading WAN"+wan+"…",()->new JSONObject[]{info(wan),lan()},data->{
+        a.run("Reading WAN"+wan+"…",()->{
+            JSONObject network;
+            try{network=lan();}catch(Exception missing){
+                if(a.data.editable)throw missing;
+                network=new JSONObject();
+            }
+            return new JSONObject[]{info(wan),network};
+        },data->{
             pane.removeAllViews();
             JSONObject info=data[0],d=info.optJSONObject("details");
             int current=Arrays.asList(TYPES).indexOf(d.optString("wanType").toLowerCase(Locale.ROOT));
             a.field(pane,"WAN"+wan+" saved type",LABELS[current]);
             LinearLayout choices=a.box(pane,true),form=a.box(pane,false);
+            if(!a.data.editable&&!a.data.wanTypes.contains(TYPES[current])){
+                a.notice.setText("WAN mode changed. Refresh first.");return;
+            }
             for(String t:TYPES){
+                if(!a.data.editable&&(!a.data.wanTypes.contains(t)||(t.equals("static")&&!data[1].has("mask"))))continue;
                 int n=Arrays.asList(TYPES).indexOf(t);
                 a.button(choices,LABELS[n],false,()->editor(form,wan,t,info,data[1]));
             }
@@ -167,7 +183,10 @@ final class Uplinks {
     void save(String path,Map<String,String> p,Callable<Boolean> fresh,Callable<Boolean> verified){
         a.run("Saving and verifying…",()->{
             WanSettings.check(fresh.call(),"Settings changed. Refresh and review again.");
-            try{r.post(path,p);}catch(RouterClient.Rejected declined){throw declined;}
+            try{
+                if(a.data.editable)r.post(path,p);
+                else r.saveForm(a.data,path,p,false);
+            }catch(RouterClient.Rejected declined){throw declined;}
             catch(IOException unclear){/* Re-read only. Never replay the write. */}
             for(int i=1;i<=5;i++){
                 Thread.sleep(1000L*i);

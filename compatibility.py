@@ -91,8 +91,26 @@ def render(app):
         ui.label(card, "Editable pages · " + ", ".join(data), 11, BLUE)
     if app.data.get("firmware_check"):
         ui.label(card, "Firmware checks detected · " + app.data.get("update_status", "Status unavailable"), 11, BLUE)
+    if app.data.get("wan_choices"):
+        ui.label(card, "Primary WAN · " + " / ".join(app.data["wan_choices"]), 11, BLUE)
+    if app.data.get("dual"):
+        ui.label(card, "Dual WAN · " + ("Policy editable" if app.data["dual"]["enabled"] else "Disabled"), 11, BLUE)
+    if app.data.get("approval_detected"):
+        target = app.data.get("staged_version")
+        if target:
+            def install():
+                import model_controls
+                phrase = "INSTALL " + target
+                if ui.simpledialog.askstring("Install staged firmware",
+                    f"{model} · {version} → {target}. Only approve an update you initiated. "
+                    f"This restarts the router. Keep power connected. Type {phrase} to continue.") == phrase:
+                    app.run(lambda: model_controls.approve(app.r, app.data, target),
+                            lambda _: app.login(), "Sending installation approval…")
+            ui.button(card, "Install staged firmware " + target, install, False)
+        else:
+            ui.label(card, "Installation detected · No matching staged release.", 11, BLUE)
     if app.data.get("firmware_upload"):
-        ui.label(card, "Firmware upload detected · Installation requires a verified model.", 11, BLUE)
+        ui.label(card, "Firmware upload detected · Local files require a verified model.", 11, BLUE)
     access = "Validated for changes" if validated else (f"{len(app.data['detected'])} editable settings" if app.data.get("detected") else ("Compatible settings" if app.data.get("forms") else "Read-only access"))
     ui.label(card, f"{access}   ·   {count} of {len(entries)} feature pages available")
     controls = ui.panel(card)
@@ -149,7 +167,7 @@ def render(app):
             output,
             "New firmware may switch this app to read-only access. Review Cloud updates before installing."
             if validated
-            else "Read only. Use the original Xiaomi interface to review any installation.",
+            else "Use the original Xiaomi interface to stage the update. Refresh to check installation support.",
             10,
             wraplength=540,
         )

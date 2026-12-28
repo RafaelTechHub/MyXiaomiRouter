@@ -572,6 +572,6 @@ public final class MainActivity extends Activity {
         Compatibility.render(this);
         Advanced.render(this);
         button(body,"Disconnect / switch router",true,this::logout);
-        text(body,"MyXiaomiRouter for Android   ·   0.15.0",12,muted,false);
+        text(body,"MyXiaomiRouter for Android   ·   0.16.0",12,muted,false);
     }
 }

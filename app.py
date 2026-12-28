@@ -70,6 +70,9 @@ def button(parent, text, action, primary=True, side="right"):
         activeforeground="white" if primary else INK,
         font=("Segoe UI", 10, "bold"),
     )
+    if text in ("Refresh", "Light / dark", "Remove", "Review certificate"):
+        from desktop_navigation import icon_action
+        icon_action(b, text, "Remove profile" if text == "Remove" else text)
     b.pack(side=side, padx=4, pady=4)
     return b
 
@@ -82,12 +85,16 @@ def field(parent, title, value="", choices=None, secret=False):
         w = ttk.Combobox(row, textvariable=var, values=list(choices), state="readonly")
     else:
         w = ttk.Entry(row, textvariable=var, show="*" if secret else "")
-    if secret and title == "Wi-Fi password":
+    if secret and title in ("Wi-Fi password", "Administrator password", "ISP password"):
+        from desktop_navigation import GLYPHS, icon_action
         def toggle():
             visible = bool(w.cget("show"))
             w.configure(show="" if visible else "*")
-            reveal.configure(text="Hide" if visible else "Show")
-        reveal = ttk.Button(row, text="Show", width=7, command=toggle)
+            key = "Hide" if visible else "Show"
+            reveal.description = key + " password"
+            reveal.configure(text=GLYPHS[key] if reveal.tk.call("tk","windowingsystem")=="win32" else key)
+        reveal = tk.Button(row, text="Show", relief="flat", bg="#e0ecff", fg=INK, command=toggle)
+        icon_action(reveal, "Show", "Show password")
         reveal.pack(side="right")
     w.pack(fill="x", expand=True, ipady=3)
     return var
@@ -257,7 +264,7 @@ class App(tk.Tk):
         self.selector.pack(side="left", expand=True, fill="x")
         self.selector.bind("<<ComboboxSelected>>", self.select_profile)
         button(row, "Remove", lambda: self.edit_profile(True), False)
-        button(row, "Save profile", self.edit_profile, False)
+        desktop_navigation.icon_action(button(row, "Save profile", self.edit_profile, False), "Save profile")
         self.host = field(
             box, "Router IPv4 address", getattr(self, "last", "192.168.31.1")
         )
@@ -517,7 +524,7 @@ class App(tk.Tk):
         self.toolbar = top
         button(top, "Refresh", self.refresh, False)
         self.titlebar = label(top, "", 16, INK, True, "left")
-        self.note = label(top, "Connected  •  " + ("HTTPS" if self.r.https else "HTTP"),
+        self.note = label(top, "●  Connected  •  " + ("HTTPS" if self.r.https else "HTTP"),
                           10, BLUE, side="left", wraplength=440)
         self.note.pack_configure(padx=16)
         self.canvas = tk.Canvas(main, bg=BG, highlightthickness=0)

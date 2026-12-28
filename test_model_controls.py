@@ -135,3 +135,81 @@ class NetworkForms(unittest.TestCase):
             with self.assertRaises(ValueError):
                 m.apply_form(r, before, read, write, {}, lambda _: True, read == s.DHCP)
         self.assertFalse(r.posts)
+
+
+class Extended(AX3000):
+    def __init__(self):
+        super().__init__()
+        import management as mg
+        from copy import deepcopy
+        self.responses[mg.WAN2] = deepcopy(self.responses[s.WAN])
+        self.responses[mg.MULTI] = dict(multiwan=dict(enable=1,
+            port_map=[dict(name="WAN1",port=1),dict(name="WAN2",port=2)],
+            policy=dict(mode=1,bandwidth_wan1=700,bandwidth_wan2=500)))
+        self.responses[mg.DIAG] = dict(info=[dict(disabled=0,error=0,name=n) for n in ("wan","wan_2")])
+        self.responses[mg.PROGRESS] = dict(status=5,hardware="AX3000",version="1.0.10")
+
+    def request(self, path, html):
+        return super().request(path,html) + (
+            " '/api/xqsystem/flash_permission'" if path.endswith("upgrade") else
+            " staticIp staticMask staticGateway pppoeName pppoePwd mtu special service multiwan '/api/misystem/set_ps_service'")
+
+    def api(self,path,data=None):
+        import management as mg
+        if path in self.responses:
+            return self.responses[path]
+        if path == "xqsystem/flash_permission":
+            self.posts.append(path)
+            return {}
+        if path == mg.SET_PS:
+            self.posts.append(path)
+            self.responses[mg.MULTI]["multiwan"]["policy"]["mode"] = data["policy[mode]"]
+            return {}
+        if path == m.FORMS[s.WAN][2]:
+            self.posts.append(path)
+            d=dict(wanType=data["wanType"],dns=[data["dns1"]],peerdns=0)
+            if d["wanType"]=="static":
+                d.update(ipaddr=data["staticIp"],netmask=data["staticMask"],gateway=data["staticGateway"])
+            else:
+                d.update(username=data["pppoeName"],service=data["service"])
+            self.responses[s.WAN]=dict(info=dict(details=d,status=1,mtu=data.get("mtu",1500)))
+            return {}
+        return super().api(path,data)
+
+
+class ExtendedTests(unittest.TestCase):
+    @patch("model_controls.time.sleep")
+    def test_wan_choices(self, sleep):
+        import advanced
+        for mode in ("PPPoE","Static IPv4"):
+            r=Extended()
+            data=s.snapshot(r)
+            self.assertIn(mode,data["wan_choices"])
+            v=dict(dns1="8.8.8.8",dns2="",ip="192.168.15.3",mask="255.255.255.0",
+                   gateway="192.168.15.1",username="sample",password="example",service="",special="No",mtu="1480")
+            p=advanced.wan_payload(mode,v,data["wan_lan"])
+            m.apply_form(r,data,s.WAN,m.FORMS[s.WAN][2],p,lambda reply:advanced.wan_matches(reply,p),False)
+            self.assertEqual(len(r.posts),1)
+            self.assertEqual(s.snapshot(r)["forms"]["Internet"]["kind"],p["wanType"])
+
+    @patch("model_controls.time.sleep")
+    def test_policy(self,sleep):
+        r=Extended()
+        before=s.snapshot(r)
+        self.assertTrue(m.change_policy(r,before,0,700,500))
+        with self.assertRaises(ValueError):
+            m.change_policy(r,before,2,700,500)
+        self.assertTrue(m.change_policy(r,s.snapshot(r),1,0,0))
+        self.assertEqual(len(r.posts),2)
+
+    def test_install(self):
+        import management as mg
+        r=Extended()
+        d=s.snapshot(r)
+        self.assertFalse(r.posts)
+        for wrong in [dict(version="1.0.8"),dict(status=3),dict(hardware="Other")]:
+            with patch.dict(r.responses[mg.PROGRESS],wrong),self.assertRaises(ValueError):
+                m.approve(r,d,"1.0.10")
+        self.assertFalse(r.posts)
+        m.approve(r,d,"1.0.10")
+        self.assertEqual(r.posts,["xqsystem/flash_permission"])

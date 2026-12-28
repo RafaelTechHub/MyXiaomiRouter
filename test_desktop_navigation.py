@@ -71,3 +71,17 @@ class DesktopNavigation(unittest.TestCase):
         radios["Manual"].invoke()
         self.assertIn("8.8.4.4", entries())
         self.assertFalse(root.r.api.called)
+
+    def test_icon_controls(self):
+        root = self.root
+        if root.tk.call("tk", "windowingsystem") != "win32":
+            self.skipTest("Windows glyphs")
+        root.navigation.select("Internet")
+        root.update()
+        target = root.links["WAN settings"]
+        self.assertEqual(target.description, "WAN settings")
+        self.assertEqual(len(target.cget("text")), 1)
+        target.invoke()
+        root.update()
+        self.assertEqual(target.cget("text"), "WAN settings")
+        self.assertTrue(any(getattr(w,"description","") == "Refresh" for w in descendants(root.toolbar)))

@@ -1,4 +1,4 @@
-# Android 0.15.0 compared with the Windows screens
+# Android 0.16.0 compared with the Windows screens
 
 Each row describes the Android preview's scope. A feature listed here can still be unavailable on a particular model. Writes are limited to RN02 1.0.64. The emulator fixture models a subset of this firmware.
 

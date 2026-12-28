@@ -271,12 +271,28 @@ final class RouterClient {
             JSONObject live=get(form.read);
             if(!form.supports(live))throw new Rejected();
             if(form==NetworkForm.DHCP&&!"0".equals(fields.get("ignore")))throw new Rejected();
-            if(form==NetworkForm.WAN&&!"dhcp".equals(fields.get("wanType")))throw new Rejected();
+            if(form==NetworkForm.WAN){
+                String kind=live.getJSONObject("info").getJSONObject("details").getString("wanType");
+                String target=fields.get("wanType");
+                if(!d.wanTypes.contains(target)||fields.containsKey("wan_name")||
+                    !CompatibleWan.types(formPage(form),kind).contains(target))throw new Rejected();
+            }
             if(form==NetworkForm.WIFI&&!live.optString("bsd").equals(fields.get("bsd")))throw new Rejected();
             sendChange(path,fields,query);
             return;
         }
         throw new Rejected();
+    }
+    void compatiblePolicy(Snapshot d,Map<String,String> fields)throws Exception{
+        if(!d.dualEnabled||!ModelControl.matches(d,get(STATUS))||
+            !CompatibleWan.advertised(formPage(NetworkForm.WAN)))throw new Rejected();
+        sendChange("misystem/set_ps_service",fields,false);
+    }
+    void approveStaged(Snapshot d)throws Exception{
+        if(!d.approvalDetected||d.stagedVersion==null||!ModelControl.matches(d,get(STATUS))||
+           !NetworkForm.advertised(controlPage(ModelControl.LED),"xqsystem/flash_permission")||
+           !d.stagedVersion.equals(CompatibleWan.staged(d,get("xqsystem/upgrade_status"))))throw new Rejected();
+        get("xqsystem/flash_permission");
     }
     void saveDetected(Snapshot data,ModelControl control,String next)throws Exception{
         List<String> previous=data.detected.get(control);

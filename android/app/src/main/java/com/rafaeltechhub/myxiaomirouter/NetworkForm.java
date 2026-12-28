@@ -7,7 +7,7 @@ import org.json.*;
 enum NetworkForm {
     WIFI("Wireless networks","wifi",Advanced.WIFI,"xqnetwork/set_all_wifi"),
     DHCP("DHCP server","lannetset",Advanced.DHCP,"xqnetwork/set_lan_dhcp"),
-    WAN("WAN DNS","wan","xqnetwork/wan_info","xqnetwork/set_wan");
+    WAN("Primary WAN","wan","xqnetwork/wan_info","xqnetwork/set_wan");
 
     final String title,page,read,write;
     NetworkForm(String title,String page,String read,String write){
@@ -28,7 +28,20 @@ enum NetworkForm {
     }
     boolean supports(JSONObject reply){
         try{
-            if(this==WAN)dns(reply);
+            if(this==WAN){
+                JSONObject info=reply.getJSONObject("info"),details=info.getJSONObject("details");
+                String kind=details.getString("wanType");
+                if(kind.equals("dhcp"))dns(reply);
+                else if(kind.equals("static")){
+                    Uplinks.ip(details.getString("ipaddr"));Uplinks.mask(details.getString("netmask"));
+                    Uplinks.ip(details.getString("gateway"));Uplinks.ip(details.getJSONArray("dns").getString(0));
+                }else if(kind.equals("pppoe")){
+                    String user=details.getString("username");
+                    if(user.trim().isEmpty()||user.contains("*")||!details.optString("peerdns").matches("[01]"))return false;
+                    Advanced.number(info.optString("mtu"),1280,1492);
+                    Advanced.number(info.optString("special","0"),0,1);
+                }else return false;
+            }
             else if(this==DHCP){
                 JSONObject x=reply.getJSONObject("info"),lan=x.getJSONArray("lanIp").getJSONObject(0);
                 boolean wide="255.255.0.0".equals(lan.getString("mask"));
@@ -55,7 +68,16 @@ enum NetworkForm {
             try{
                 String html=pages.get("setting/"+form.page);
                 if(html==null)html=r.formPage(form);
-                if(advertised(html,form.write)&&form.supports(r.get(form.read)))d.forms.add(form);
+                if(!advertised(html,form.write))continue;
+                JSONObject current=r.get(form.read);
+                if(!form.supports(current))continue;
+                if(form==WAN){
+                    String kind=current.getJSONObject("info").getJSONObject("details").getString("wanType");
+                    d.wanTypes.addAll(CompatibleWan.types(html,kind));
+                    if(!d.wanTypes.contains(kind))continue;
+                    CompatibleWan.detectDual(r,d,html);
+                }
+                d.forms.add(form);
             }catch(Exception unavailable){ /* Independent page. */ }
         }
         String upgrade=pages.get("setting/upgrade");
@@ -63,6 +85,8 @@ enum NetworkForm {
         d.uploadAdvertised=advertised(upgrade,"xqsystem/upload_rom");
         if(d.checkAdvertised){
             JSONObject reply=r.optional("xqsystem/upgrade_status");
+            d.approvalDetected=advertised(upgrade,"xqsystem/flash_permission");
+            if(d.approvalDetected)d.stagedVersion=CompatibleWan.staged(d,reply);
             int code=reply.optInt("status",-1);
             if(code>=0&&code<=12)d.upgradeStatus=code==3?"Downloading · "+Math.max(0,Math.min(100,reply.optInt("percent")))+"%":"Router status "+code;
         }

@@ -60,7 +60,10 @@ final class Compatibility {
             rows.put("VPN and QoS","Single WAN".equals(d.policy)?"Available":"Requires single WAN");
         }
         for(NetworkForm form:d.forms)rows.put(form.title,"Advanced settings");
-        if(d.uploadAdvertised)rows.put("Firmware upload","Detected · Installation locked");
+        if(!d.wanTypes.isEmpty())rows.put("Primary WAN",String.join(" / ",d.wanTypes).toUpperCase(Locale.ROOT));
+        if(d.dualDetected)rows.put("Dual WAN",d.dualEnabled?"Policy editable":"Disabled");
+        if(d.uploadAdvertised)rows.put("Local firmware files","Upload detected · Locked");
+        if(d.approvalDetected)rows.put("Install staged firmware",d.stagedVersion==null?"No matching release":d.stagedVersion);
         if(!d.upgradeStatus.isEmpty())rows.put("Firmware update",d.upgradeStatus);
         rows.put("Firmware check",eligible(d)?"On request":"Unknown version or model");
         return rows;
@@ -70,6 +73,12 @@ final class Compatibility {
         if(!eligible(a.data))return;
         LinearLayout card=a.card("Xiaomi firmware");
         a.text(card,"Installed "+a.data.firmware+" · Checks run only with your approval.",14,a.muted,false);
+        Snapshot before=a.data;
+        RouterClient router=a.router;
+        if(before.stagedVersion!=null)a.button(card,"Install staged "+before.stagedVersion,false,()->
+            a.confirm("Install "+before.stagedVersion+" on "+before.model+"?",
+                "Only approve an update you initiated. The router will restart. Keep power connected.",()->
+                a.run("Approving firmware installation…",()->{router.approveStaged(before);return true;},ok->a.logout())));
         a.button(card,"Check for firmware updates",false,()->ask(a,null));
     }
     static void prompt(MainActivity a){

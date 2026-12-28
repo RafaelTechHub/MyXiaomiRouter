@@ -8,6 +8,9 @@ final class Snapshot {
     String model, firmware, name, policy="Single WAN";
     final Map<ModelControl,List<String>> detected=new LinkedHashMap<>();
     final Set<NetworkForm> forms=EnumSet.noneOf(NetworkForm.class);
+    final Set<String> wanTypes=new LinkedHashSet<>();
+    boolean dualEnabled,dualDetected,approvalDetected;
+    String stagedVersion;
     boolean checkAdvertised,uploadAdvertised;
     String upgradeStatus="";
     boolean editable, hasClients;

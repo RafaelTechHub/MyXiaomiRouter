@@ -8,6 +8,63 @@ SKY = "#e5f2ff"
 ACCENT = "#116ec7"
 
 
+# Windows' built-in fluent glyph font. Text fallback on other desktop systems.
+GLYPHS = {
+    "Overview": "\ue80f", "Devices": "\ue772", "Internet": "\ue774",
+    "WAN settings": "\ue839", "WAN2 settings": "\ue968", "Multi-WAN": "\ue8ab",
+    "Adaptive balancing": "\ue9d9", "Failover test": "\ue8fb", "DNS benchmark": "\ue916",
+    "Dynamic DNS": "\ue753", "Wireless": "\ue701", "Wi-Fi features": "\ue713",
+    "Wi-Fi radios": "\uec37", "Ethernet ports": "\ue839", "DHCP": "\ue8fd",
+    "Reservations": "\ue718", "Services": "\ue74c", "Access control": "\ue72e",
+    "VPN": "\ue705", "QoS": "\ue9d2", "Port forwarding": "\ue72a", "DMZ": "\ue7ba",
+    "Management": "\ue713", "System": "\ue770", "Maintenance": "\ue90f",
+    "Firmware": "\ue896", "Cloud updates": "\ue753",
+    "Refresh": "\ue72c", "Theme": "\ue708", "Light / dark": "\ue708",
+    "Switch router": "\ue8ab", "Show": "\ue7b3", "Hide": "\ued1a",
+    "Save profile": "\ue74e", "Remove": "\ue74d", "Review certificate": "\ueb95",
+}
+
+
+def icon_action(button, name, hint=None):
+    if name not in GLYPHS or button.tk.call("tk", "windowingsystem") != "win32":
+        return button
+    button.configure(text=GLYPHS[name], font=("Segoe MDL2 Assets", 14),
+                     padx=12, pady=9, takefocus=True)
+    button.description = hint or name
+    pending = popup = None
+
+    def hide(event=None):
+        nonlocal pending, popup
+        if pending:
+            button.after_cancel(pending)
+            pending = None
+        if popup:
+            popup.destroy()
+            popup = None
+
+    def show():
+        nonlocal popup, pending
+        pending = None
+        popup = tk.Toplevel(button)
+        popup.overrideredirect(True)
+        tk.Label(popup, text=button.description, bg="#102d51", fg="white",
+                 padx=10, pady=5, font=("Segoe UI", 10)).pack()
+        popup.update_idletasks()
+        x = min(button.winfo_rootx(), button.winfo_screenwidth()-popup.winfo_reqwidth()-6)
+        popup.geometry(f"+{max(0,x)}+{button.winfo_rooty()+button.winfo_height()+3}")
+
+    def enter(event):
+        nonlocal pending
+        hide()
+        pending = button.after(280, show)
+
+    for event in ("<Enter>", "<FocusIn>"):
+        button.bind(event, enter, add="+")
+    for event in ("<Leave>", "<ButtonPress>", "<FocusOut>", "<Destroy>", "<Unmap>"):
+        button.bind(event, hide, add="+")
+    return button
+
+
 def emblem(parent, background):
     c = tk.Canvas(parent, width=40, height=36, bg=background, highlightthickness=0)
     for r in (6, 11, 16):
@@ -76,7 +133,8 @@ class Navigation:
         if profile:
             switch = (profile[:15]+"…" if len(profile)>16 else profile)+"  ·  Switch"
         for title, command in ((switch, root.login), ("Theme", self.toggle)):
-            self.control(line, title, command, OCEAN).pack(side="right", padx=3)
+            key = "Theme" if title == "Theme" else "Switch router"
+            icon_action(self.control(line, title, command, OCEAN), key, title).pack(side="right", padx=3)
         info = f"{model}   ·   {version}    /    {root.last}"
         if not writable:
             info += "    /    Compatibility"
@@ -103,7 +161,7 @@ class Navigation:
                 b = tk.Button(self.sub, text=title, command=lambda t=title: root.show(t),
                               relief="flat", bd=0, cursor="hand2", padx=9, pady=5,
                               font=("Segoe UI", 10), activebackground=SKY, activeforeground=ACCENT)
-                root.links[title] = b
+                root.links[title] = icon_action(b, title)
         self.sub.bind("<Configure>", self.layout)
         self.layout_width = None
 
@@ -133,8 +191,12 @@ class Navigation:
         for name in self.groups[group]:
             b = self.root.links[name]
             active = name == title
+            if hasattr(b, "description"):
+                b.configure(text=name if active else GLYPHS[name],
+                            font=("Segoe UI", 10, "bold") if active else ("Segoe MDL2 Assets", 14))
             b.configure(bg=ACCENT if active else ("#16263e" if self.root.dark else "white"),
                         fg="white" if active else ("#e5efff" if self.root.dark else "#12396d"))
+        self.layout_width = None
         self.layout()
 
     def layout(self, event=None):

@@ -1,17 +1,18 @@
-# MyXiaomiRouter for Android · 0.15.0 preview
+# MyXiaomiRouter for Android · 0.16.0 preview
 
 **Xiaomi and Redmi sign-in** · Enter the router's LAN address and its local administrator password. Leave the username as **admin** for a password-only MiWiFi page. Change it only if your device uses another local account. The app recognizes SHA-256 and older SHA-1 MiWiFi challenges with supported page metadata. Unknown methods stop before credentials are submitted. ISP-specific portals, cloud-only login and other authentication protocols may be incompatible. Other firmware uses per-setting checks. AX3000 and Redmi hardware require live verification.
 
 **Detected settings** · On other compatible firmware, open Overview in Windows or the LAN/Pi settings dashboard, or Router details on Android. The app checks the authenticated web interface for a known save action and reads the current value. It can offer router name, status LED, target wake time, automatic channel adjustment, multi-link operation, Xiaomi IoT relay and UPnP. Discovery sends no changes. Review one change at a time. The app rechecks the firmware and previous value before saving and reads back the result. A listed action can still be rejected by firmware. If verification fails, refresh before retrying. Refresh to detect changes after a firmware update.
 
-**Compatible network settings in v1.0.18** · On Windows, LAN and Pi, look under Wireless, Internet and DHCP. On Android, open Router → Advanced settings. The app matches local management actions to supported response formats, independently for each page.
+**Compatible network settings in v1.0.19** · On Windows, LAN and Pi, look under Wireless, Internet and DHCP. On Android, open Router → Advanced settings. The app matches local management actions to supported response formats, independently for each page.
 
 | Area | When detected |
 |---|---|
 | Two Wi-Fi radios | Edit names, keys, security, visibility and transmit power. Keep existing band steering and channels. |
-| Primary DHCP WAN | Choose manual DNS or clear both addresses for ISP DNS. PPPoE, static WAN, WAN2 and policy changes require a verified profile. |
+| Primary WAN | Configure DHCP DNS, PPPoE credentials and MTU, or static IPv4 and gateway. Modes depend on the router page and current settings. Use HTTPS to protect ISP credentials. |
+| Active dual WAN | Change load balancing capacities or prefer either WAN with failover. Keep existing port assignments. Both uplinks must be readable and target links must pass router diagnostics. Set up the ports in Xiaomi’s interface on unverified firmware. |
 | Active /24 or /16 DHCP server | Change the pool, lease time, DNS and gateway. Disabling DHCP is unavailable on unverified firmware. |
-| Firmware | See detected update checks, status when available and upload support. Online checks require approval. Use Xiaomi’s interface for installation outside the validated profile. |
+| Firmware | See detected update checks, status when available and upload support. Online checks require approval. For other models, stage the official update in Xiaomi’s interface and refresh. Installation approval appears only when the router exposes the permission action and reports a staged, newer release matching its hardware. Local image flashing still requires a validated profile. Reconnect after reboot and verify the installed version. |
 
 AX3000 compatibility was tested using simulated responses. Regional revisions, ISP firmware and Redmi models may expose different actions. Missing or incompatible forms remain unavailable. No firmware binary is required for discovery.
 
@@ -23,7 +24,7 @@ This is a native Android app for Android 8.0 and later. It connects to a Xiaomi 
 
 ## Install
 
-1. [Download Android 0.15.0](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.18/MyXiaomiRouter-Android.apk). This preview uses the same development signing key as 0.5.0.
+1. [Download Android 0.16.0](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.19/MyXiaomiRouter-Android.apk). This preview uses the same development signing key as 0.5.0.
 2. Open the APK in the phone's Files app. If Android asks, allow installation for that file manager only. Revoke that permission after installation.
 3. Join the router's Wi-Fi, open MyXiaomiRouter and enter the router address and administrator password. The default address is `192.168.31.1`.
 4. For HTTPS, compare the SHA-256 fingerprint with a trusted copy before accepting. You can compare it with **Review certificate** in the Windows app for the same router. If the certificate changes, verify it independently before forgetting and re-adding the profile. HTTP requires explicit confirmation and does not encrypt router traffic.

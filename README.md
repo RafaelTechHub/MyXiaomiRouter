@@ -1,15 +1,15 @@
 # MyXiaomiRouter for Windows 11, Raspberry Pi OS and Android
 
-## Downloads · v1.0.10
+## Downloads · v1.0.11
 
 Open **Internet → WAN performance assessment** for throughput, loss, jitter and bufferbloat graphs. The active test leaves routing alone. Comparing links in failover mode temporarily switches the network on Windows and Pi.
 
 | Platform | Download |
 | --- | --- |
-| Windows 11 | [Desktop](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.10/MyXiaomiRouter.exe) · [LAN dashboard](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.10/MyXiaomiRouter-LAN.exe) |
-| Android 8+ | [APK · 0.6.0 preview](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/android-v0.6.0/MyXiaomiRouter-Android.apk) |
-| Raspberry Pi | [Native package](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.10/MyXiaomiRouter-Pi.tar.gz) · [Docker bundle](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.10/MyXiaomiRouter-Pi-Docker-bundle.tar) |
-| Docker ARM64 | [Image archive](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.10/MyXiaomiRouter-linux-arm64.tar.gz) · [SHA-256 checksums](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.10/SHA256SUMS.txt) |
+| Windows 11 | [Desktop](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.11/MyXiaomiRouter.exe) · [LAN dashboard](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.11/MyXiaomiRouter-LAN.exe) |
+| Android 8+ | [APK · 0.7.0 preview](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.11/MyXiaomiRouter-Android.apk) |
+| Raspberry Pi | [Native package](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.11/MyXiaomiRouter-Pi.tar.gz) · [Docker bundle](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.11/MyXiaomiRouter-Pi-Docker-bundle.tar) |
+| Docker ARM64 | [Image archive](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.11/MyXiaomiRouter-linux-arm64.tar.gz) · [SHA-256 checksums](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.11/SHA256SUMS.txt) |
 
 ```sh
 docker pull ghcr.io/rafaeltechhub/myxiaomirouter:latest
@@ -72,7 +72,9 @@ In the desktop app or the LAN dashboard's full settings, open **Overview** or **
 
 Choose **Show disconnect history** for events matching the selected MAC address. For all devices, open **System → Read router logs** and filter by Wi-Fi, Channel or WAN. Times come from the router. The app reads supported events from retained logs in memory. Roaming, sleep and changes to a device's private MAC address can affect this history. Keep raw system log downloads private because they may contain passwords.
 
-## [Release v1.0.10](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/tag/v1.0.10)
+## [Release v1.0.11](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/tag/v1.0.11)
+
+**Network map** — Open Connected devices (Devices on Android) to see all clients together. Select a node for details or filter by connection. Icons suggest device types from names and fall back to the connection type when a name is unfamiliar. Use the MAC address to confirm identity.
 
 **Upgrading from v1.0.6 or earlier on Windows?** Download each Windows app you use and replace the old executable once. Your profiles and saved logins stay in place. Future stable updates install automatically while the app is running and take effect when you reopen it.
 
@@ -166,13 +168,13 @@ For a new installation, use the commands below on a 64-bit Pi with Docker Engine
 
 ```sh
 sudo systemctl enable --now docker
-sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.10
+sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.11
 sudo docker run -d --name myxiaomi --network host --restart unless-stopped \
   --stop-timeout 90 --cap-drop ALL --security-opt no-new-privileges:true \
   -e LAN_ADDRESS=192.168.31.50 \
   -v myxiaomi-data:/var/lib/myxiaomi \
   --tmpfs /run/myxiaomi:mode=0700,uid=10001,gid=10001 \
-  ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.10
+  ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.11
 sudo docker ps --filter name=myxiaomi
 sudo docker exec -it myxiaomi python pi_server.py pair
 ```
@@ -194,8 +196,8 @@ Use the current [compose.yaml](compose.yaml) from this repository. In a new dire
 ```sh
 sudo systemctl enable --now docker
 curl -fsSLO https://raw.githubusercontent.com/RafaelTechHub/MyXiaomiRouter/main/compose.yaml
-printf 'LAN_ADDRESS=192.168.31.50\nMYXIAOMI_IMAGE=ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.10\n' > .env
-sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.10
+printf 'LAN_ADDRESS=192.168.31.50\nMYXIAOMI_IMAGE=ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.11\n' > .env
+sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.11
 sudo docker compose up -d
 sudo docker compose ps
 sudo docker compose exec myxiaomi python pi_server.py pair

@@ -6,6 +6,7 @@ import re
 import tarfile
 from html import unescape
 
+import network_icons as icons
 import management as mg
 import profiles
 import settings as s
@@ -165,7 +166,6 @@ def number(value):
 
 LINKS = {1: "Ethernet", 2: "2.4 GHz", 3: "5 GHz", 4: "Other"}
 COLORS = {1: "#4882ce", 2: "#13938c", 3: "#8761db", 4: "#798ca4"}
-PAGE = 8
 
 
 def positions(count):
@@ -265,7 +265,7 @@ def diagram(app):
                 offset = detail.winfo_rooty() - app.body.winfo_rooty()
                 app.canvas.yview_moveto((offset - 30) / app.body.winfo_height())
 
-    def show(band=0, start=0):
+    def show(band=0):
         selected.clear()
         for box in (controls, stage, detail):
             ui.clear(box)
@@ -275,7 +275,7 @@ def diagram(app):
                 items.extend(
                     (key, d) for d in sorted(groups[key], key=lambda x: x[0].casefold())
                 )
-        page = items[start : start + PAGE]
+        page = items
         for key in [0, *sorted(groups)]:
             text = f"{LINKS[key]} ({len(groups[key])})" if key else f"All ({count})"
             b = ui.button(controls, text, lambda k=key: show(k), band == key, "left")
@@ -292,20 +292,28 @@ def diagram(app):
             plot.traffic_plot = True
             plot.pack(fill="x")
 
-        def make_button(item, link):
+            plot.hub = ui.tk.PhotoImage(master=plot, data=icons.png("router", "#ffffff", 42))
+
+        def make_button(item, key):
+            link = LINKS[key]
             name, ip, _mac, _ = item
             caption = (
                 (name[:18] + "…" if len(name) > 19 else name) + "\n" + ip.split(",")[0]
             )
             b = ui.button(plot, caption, lambda: inspect(item, link, b), False, "top")
-            if not web:
+            icon = icons.kind(name+" "+str(item[3].get("name") or ""), key)
+            if web:
+                b.config(icon=icon)
+            else:
+                b.icon = ui.tk.PhotoImage(master=b, data=icons.png(icon, COLORS[key]))
                 b.pack_forget()
-                b.config(text=caption + "\n" + link, padx=1, pady=1)
+                b.config(text=caption + "\n" + link, image=b.icon, compound="left",
+                         padx=9, pady=2, justify="left", anchor="w", font=("Segoe UI", 10))
             return b
 
         nodes = []
         for (key, item), (side, y) in zip(page, positions(len(page))):
-            button = make_button(item, LINKS[key])
+            button = make_button(item, key)
             if web:
                 button.config(side=side, position=y, color=COLORS[key], link=LINKS[key])
             else:
@@ -323,6 +331,8 @@ def diagram(app):
                     row = fraction * height
                     plot.create_line(
                         x,
+                        y,
+                        (x + edge) / 2,
                         y,
                         (x + edge) / 2,
                         row,
@@ -348,30 +358,16 @@ def diagram(app):
                     y - 40,
                     x + 40,
                     y + 40,
-                    fill=BLUE,
-                    outline="#a9cfff",
+                    fill="#c65116",
+                    outline="#ffcfad",
                     width=4,
                 )
+                plot.create_image(x, y - 9, image=plot.hub)
                 plot.create_text(
-                    x, y, text="Router", fill="white", font=("Segoe UI", 11, "bold")
+                    x, y + 18, text="Router", fill="white", font=("Segoe UI", 11, "bold")
                 )
 
             plot.bind("<Configure>", draw)
-        if len(items) > PAGE:
-            nav = ui.panel(stage)
-            if start:
-                ui.button(
-                    nav,
-                    "Previous nodes",
-                    lambda: show(band, start - PAGE),
-                    False,
-                    "left",
-                )
-            ui.label(
-                nav, f"{start + 1}–{start + len(page)} of {len(items)}", 10, side="left"
-            )
-            if start + PAGE < len(items):
-                ui.button(nav, "Next nodes", lambda: show(band, start + PAGE), False)
         ui.label(
             detail, "Select a device to name it or check traffic and disconnects.", 10
         )

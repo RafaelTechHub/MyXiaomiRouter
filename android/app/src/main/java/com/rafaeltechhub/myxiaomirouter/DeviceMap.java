@@ -40,6 +40,10 @@ final class DeviceMap extends ViewGroup {
                     () -> show(a, card, devices, band));
                 b.setPadding(a.dp(1), 0, a.dp(1), 0);
                 b.setTextSize(12);
+                if(!band.equals("All")){
+                    GradientDrawable outline=a.tile(band.equals(filter)?color(band):a.soft,13);
+                    outline.setStroke(a.dp(2),color(band));b.setBackground(outline);
+                }
             }
         }
         List<Snapshot.Device> filtered = new ArrayList<>();
@@ -48,7 +52,7 @@ final class DeviceMap extends ViewGroup {
         }
         DeviceMap map=new DeviceMap(a,filtered);
         LinearLayout nav=a.box(card,true);
-        a.weight(a.text(nav,filtered.size()+" devices",13,a.ink,true));
+        a.weight(a.text(nav,filtered.size()+(filtered.size()==1?" device":" devices"),13,a.ink,true));
         for(String symbol:new String[]{"−","⊡","+"}){
             String action=symbol.equals("+")?"Zoom in":symbol.equals("−")?"Zoom out":"Fit all devices";
             TextView b=a.button(nav,symbol,false,()->{
@@ -65,9 +69,9 @@ final class DeviceMap extends ViewGroup {
 
     private static int color(String link) {
         switch (link) {
-            case "Ethernet": return 0xff4882ce;
-            case "2.4 GHz": return 0xff13938c;
-            case "5 GHz": return 0xff8761db;
+            case "Ethernet": return 0xff458ded;
+            case "2.4 GHz": return 0xff16ae98;
+            case "5 GHz": return 0xff9872ee;
             default: return 0xff798ca4;
         }
     }
@@ -85,33 +89,40 @@ final class DeviceMap extends ViewGroup {
             node.setBackground(background);
             node.setPadding(a.dp(5), a.dp(4), a.dp(5), a.dp(4));
             String label = a.display(d);
-            for (String value : new String[]{label, d.link, d.ip}) {
-                boolean first = node.getChildCount() == 0;
-                TextView text = a.text(node, value, first ? 13 : 11, first ? a.ink : a.muted, first);
-                text.setSingleLine(true);
-                text.setEllipsize(TextUtils.TruncateAt.END);
-                text.setGravity(Gravity.CENTER);
-                text.setPadding(0, 0, 0, 0);
-                text.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
-            }
+            String kind=NetworkIcon.kind(a,label+" "+d.name,d.link);
+            node.setGravity(Gravity.CENTER);
+            node.addView(new NetworkIcon(a,kind,color(d.link)),new LinearLayout.LayoutParams(-1,a.dp(32)));
+            TextView text=a.text(node,label,13,a.ink,true);
+            text.setSingleLine(true);
+            text.setEllipsize(TextUtils.TruncateAt.END);
+            text.setGravity(Gravity.CENTER);
+            text.setPadding(0,0,0,0);
+            text.setLayoutParams(new LinearLayout.LayoutParams(-1,-2));
+            node.setTooltipText(label+" · "+d.ip+" · "+d.link);
             node.setContentDescription(label + ", " + d.link + ", " + d.ip);
             node.setOnClickListener(v -> { if (!a.busy) a.inspect(d); });
             node.setFocusable(true);
             addView(node, new LayoutParams(-2, -2));
         }
-        TextView hub = new TextView(a);
+        LinearLayout hub = a.box(null,false);
         hub.setGravity(Gravity.CENTER);
-        hub.setText("Router");
-        hub.setTextColor(0xffffffff);
-        hub.setTextSize(12);
-        hub.setBackground(a.tile(MainActivity.BLUE, 40));
+        hub.addView(new NetworkIcon(a,"router",0xffffffff),new LinearLayout.LayoutParams(-1,a.dp(29)));
+        TextView title=a.text(hub,"Router",10,0xffffffff,true);
+        title.setPadding(0,0,0,0);title.setGravity(Gravity.CENTER);
+        hub.setBackground(a.tile(0xffbf4c14,40));
         addView(hub, new LayoutParams(-2, -2));
     }
 
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
         int width = MeasureSpec.getSize(widthSpec);
         int height=Math.max(a.dp(175),Math.min(a.dp(420),a.getResources().getDisplayMetrics().heightPixels*43/100));
-        columns=Math.max(1,(int)Math.ceil(Math.sqrt(nodes.size()*width/(4.0*height))));
+        columns=1;
+        float best=0;
+        for(int count=1;count<=Math.min(12,(nodes.size()+1)/2);count++){
+            int lines=(nodes.size()+2*count-1)/(2*count);
+            float fit=Math.min((width-Math.min(width*.19f,a.dp(64)))/(2*count*a.dp(118)),height/(float)(lines*a.dp(74)));
+            if(fit>best){best=fit;columns=count;}
+        }
         rows=(nodes.size()+2*columns-1)/(2*columns);
         for(int i=0;i<=nodes.size();i++){
             boolean hub=i==nodes.size();
@@ -164,7 +175,7 @@ final class DeviceMap extends ViewGroup {
             wire.setColor(color(nodes.get(i).link));
             line.reset();
             line.moveTo(cx, cy);
-            line.quadTo((cx + x) / 2f, y, x, y);
+            line.cubicTo((cx+x)/2f,cy,(cx+x)/2f,y,x,y);
             canvas.drawPath(line, wire);
         }
         super.dispatchDraw(canvas);

@@ -173,7 +173,7 @@ class Fixture(BaseHTTPRequestHandler):
         }
         if "--many" in sys.argv:
             for i in range(21,32):
-                responses["devicelist"]["list"].append(dict(name=f"Node {i}",mac=f"02:00:00:00:00:{i}",type=i%3,online=1,ip=[dict(ip=f"192.168.31.{i}")]))
+                responses["devicelist"]["list"].append(dict(name=({21:"Pixel",22:"Office PC",23:"Kitchen TV",24:"Camera",25:"NAS",26:"Laptop",27:"Printer",28:"Xbox",29:"Sensor",30:"Mesh"} if "--icons" in sys.argv else {}).get(i,f"Node {i}"),mac=f"02:00:00:00:00:{i}",type=i%3+1,online=1,ip=[dict(ip=f"192.168.31.{i}")]))
         data = json.dumps(dict(code=0, **responses.get(key, {}))).encode()
         if key=="get_ipv6_firewall":
             data=json.dumps(dict(code=firewall)).encode()

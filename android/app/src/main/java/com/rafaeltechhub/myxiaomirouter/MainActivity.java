@@ -538,6 +538,6 @@ public final class MainActivity extends Activity {
         Compatibility.render(this);
         if(data.editable)Advanced.render(this);
         button(body,"Disconnect / switch router",true,this::logout);
-        text(body,"MyXiaomiRouter for Android   ·   0.6.0",12,muted,false);
+        text(body,"MyXiaomiRouter for Android   ·   0.7.0",12,muted,false);
     }
 }

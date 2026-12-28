@@ -7,6 +7,7 @@ import java.util.*;
 
 final class Graph extends View {
     final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
+    final Paint symbol=new Paint(Paint.ANTI_ALIAS_FLAG);
     final boolean dark;
     final float density;
     final List<double[]> history;
@@ -14,6 +15,7 @@ final class Graph extends View {
     final int blue=0xff398bfa,green=0xff0bb295;
     Graph(Context ctx, boolean dark,List<double[]> history,Snapshot map){
         super(ctx);
+        if(map!=null)NetworkIcon.load(ctx);
         this.dark=dark;this.history=history;this.map=map;
         density=getResources().getDisplayMetrics().density;
         setContentDescription(map==null?"Recent download and upload rates":"Open connected devices");
@@ -45,9 +47,10 @@ final class Graph extends View {
                 node(c,x,0,w*.46f,"WAN"+(i+1),link,"Disconnected".equals(link)?0xffe45546:muted);
             }
             line(c,center,57,center,135,blue,2);
-            pen.setColor(0xff185dcc);c.drawRoundRect(center-76,68,center+76,115,14,14,pen);
-            text(c,"Xiaomi router",center,88,Color.WHITE,14,Paint.Align.CENTER);
-            text(c,map.hasClients?map.devices.size()+" devices":"Clients unknown",center,104,0xffdcecff,11,Paint.Align.CENTER);
+            pen.setColor(0xffc34e13);c.drawRoundRect(center-76,68,center+76,115,14,14,pen);
+            NetworkIcon.drawIcon(c,symbol,"router",Color.WHITE,center-53,91,30);
+            text(c,"Xiaomi router",center+15,88,Color.WHITE,14,Paint.Align.CENTER);
+            text(c,map.hasClients?map.devices.size()+" devices":"Clients unknown",center+15,104,0xffdcecff,11,Paint.Align.CENTER);
             String[] names={"Ethernet","2.4 GHz","5 GHz","Other"};
             int[] count=new int[4];
             for(Snapshot.Device d:map.devices)for(int i=0;i<4;i++)if(d.link.equals(names[i]))count[i]++;
@@ -56,7 +59,11 @@ final class Graph extends View {
             for(int i=0;i<n;i++){
                 float x=w*(i+.5f)/n;
                 line(c,x,135,x,148,blue,2);
-                node(c,x,148,w/n-5,names[i],map.hasClients?String.valueOf(count[i]):"—",muted);
+                pen.setStyle(Paint.Style.FILL);pen.setColor(dark?0xff213858:0xffedf5ff);
+                c.drawRoundRect(x-w/n/2+2,148,x+w/n/2-2,202,8,8,pen);
+                NetworkIcon.drawIcon(c,symbol,i==0?"ethernet":i==3?"device":"wifi",blue,x-8,165,21);
+                text(c,map.hasClients?String.valueOf(count[i]):"—",x+12,169,muted,12,Paint.Align.CENTER);
+                text(c,names[i],x,191,muted,10,Paint.Align.CENTER);
             }
             return;
         }

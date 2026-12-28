@@ -29,16 +29,19 @@ svg{width:100%;min-width:480px;display:block}.notice{background:#fff4d9;color:#7
 .mobile{display:none}main{min-width:0}
 @media(max-width:820px){.layout{display:block;padding:14px}header>div{padding:12px 14px}nav{display:none}.mobile{display:flex;gap:6px}section{padding:14px}label{display:block}label input,label select{display:block;margin-top:4px}h1{font-size:1.45rem}}
 .spokes{position:relative;margin:12px 0}
-.spokes svg{min-width:0;height:100%;width:100%}
-.hub{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:grid;place-items:center;
- background:#155bcb;color:white;font-weight:700;border:4px solid #a9cfff;border-radius:50%;height:76px;width:76px}
+.spokes>svg{min-width:0;height:100%;width:100%}
+.hub{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;justify-content:center;
+ background:#bd4912;color:white;font-weight:700;border:3px solid #ffcfad;border-radius:50%;height:86px;width:86px}
+.spokes .node-icon{width:34px;height:34px;min-width:0;pointer-events:none}
 .branch{position:absolute;width:35%;transform:translateY(-50%);text-align:center}
-.branch button{width:100%;height:78px;padding:5px 4px 22px;border:2px solid var(--band);margin:0;
+.branch .node-icon{position:absolute;left:12px;top:22px;color:var(--band);z-index:1}
+.branch:has(button:is(:hover,.primary)) .node-icon{color:white}
+.branch button{width:100%;height:78px;padding:5px 4px 22px 48px;border:2px solid var(--band);margin:0;
  white-space:pre;overflow:hidden;text-overflow:ellipsis;font-size:.92rem;line-height:1.4}
-.branch span{position:absolute;bottom:4px;left:0;width:100%;font-size:.78rem;pointer-events:none}
+.branch span{position:absolute;bottom:4px;left:46px;right:0;font-size:.78rem;pointer-events:none}
 .branch button:is(:hover,.primary)+span{color:white}
 .branch button:focus-visible,.branch button.primary{outline:2px solid var(--band);outline-offset:2px}
-@media(max-width:500px){.hub{height:54px;width:54px;font-size:.75rem;border-width:2px}
+@media(max-width:760px){.spokes .node-icon{height:23px;width:23px}.branch .node-icon{left:50%;top:3px;transform:translateX(-50%)}.branch button{padding:23px 2px 15px;font-size:.76rem}.branch span{left:0;bottom:3px;font-size:.68rem}.hub{height:54px;width:54px;font-size:.75rem;border-width:2px}
 .branch button{font-size:.78rem}}
 tbody tr:has(input:enabled){cursor:pointer}
 tbody tr:has(input:enabled):hover{background:#f2f7ff}

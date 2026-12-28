@@ -347,6 +347,7 @@ class Renderer:
                 )
             return f"<label>{title}{control}</label>"
         if p.get("network_class") == "spokes":
+            import network_icons as icons
             lines, buttons = [], []
             for child in w.children:
                 node = child.props
@@ -355,18 +356,19 @@ class Renderer:
                 y = node["position"] * 100
                 color = esc(node["color"])
                 lines.append(
-                    f'<path d="M50 50 Q{(50+x)/2} {y} {x} {y}" stroke="{color}" '
+                    f'<path d="M50 50 C{(50+x)/2} 50 {(50+x)/2} {y} {x} {y}" stroke="{color}" '
                     'stroke-width="2" vector-effect="non-scaling-stroke" fill="none"/>'
                 )
                 buttons.append(
                     f'<div class="branch" style="{side}:0;top:{y}%;--band:{color}">'
+                    + icons.svg(node["icon"])
                     + self.node(child, depth+1)
                     + f'<span>{esc(node["link"])}</span></div>'
                 )
             return (
                 f'<div class="spokes" style="height:{int(p["height"])}px">'
                 '<svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">'
-                + "".join(lines) + '</svg><div class="hub">Router</div>'
+                + "".join(lines) + '</svg><div class="hub">'+icons.svg("router")+'Router</div>'
                 + "".join(buttons) + '</div>'
             )
         body = "".join(self.node(child, depth + 1) for child in w.children)

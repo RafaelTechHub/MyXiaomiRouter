@@ -591,6 +591,19 @@ public final class MainActivity extends Activity {
         show.run();
         ((ScrollView)body.getParent()).scrollTo(0,0);
     }
+    private void coffee(){
+        String url="https://buymeacoffee.com/rafaeltechhub";
+        TextView support=button(body,"☕  Buy me a coffee",false,()->{
+            try{
+                startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(url)));
+            }catch(ActivityNotFoundException|SecurityException unavailable){
+                notice.setText("Open in a browser · "+url);
+            }
+        });
+        support.setContentDescription("Buy me a coffee");
+        support.setBackground(tile(0xffffdd00,13));
+        support.setTextColor(0xff172032);
+    }
     void settings(){
         if(data.editable)new Services(this);
         LinearLayout c=card("Router details");
@@ -631,6 +644,7 @@ public final class MainActivity extends Activity {
         Compatibility.render(this);
         Advanced.render(this);
         button(body,"Switch router",true,this::logout);
-        text(body,"MyXiaomiRouter for Android   ·   0.18.0",12,muted,false);
+        coffee();
+        text(body,"MyXiaomiRouter for Android   ·   0.19.0",12,muted,false);
     }
 }

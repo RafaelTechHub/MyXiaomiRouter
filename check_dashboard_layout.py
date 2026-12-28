@@ -58,6 +58,11 @@ def run(t):
                     page.locator("svg.symbol").count(),
                     page.evaluate("document.documentElement.scrollWidth"),
                 )
+                support = page.get_by_role("link", name="Buy me a coffee")
+                assert support.count() == 1 and support.is_visible()
+                assert support.get_attribute("href") == "https://buymeacoffee.com/rafaeltechhub"
+                assert support.get_attribute("target") == "_blank"
+                assert "noreferrer" in support.get_attribute("rel")
                 if key == "login":
                     page.get_by_role("button", name="Show password").click(timeout=1200)
                     assert (

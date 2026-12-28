@@ -78,6 +78,7 @@ code.readonly{display:block;padding:10px;background:#edf4ff;overflow-wrap:anywhe
 {% if notice %}<div class="notice">{{notice}}</div>{% endif %}
 {% for key,name in files %}<form method="post">{{hidden()}}<input type="hidden" name="file" value="{{key}}"><button name="cmd" value="download">Download {{name}}</button></form>{% endfor %}
 <form id="controls" method="post" autocomplete="off">{{hidden()}}<button hidden name="cmd" value="update" id="update">Update fields</button>{{content|safe}}</form>
+{{ theme.coffee() }}
 </main></div>
 <script nonce="{{g.nonce}}">
 const form=document.getElementById('controls');

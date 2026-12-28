@@ -1,3 +1,6 @@
+{% macro coffee() -%}
+<footer class="support"><a href="https://buymeacoffee.com/rafaeltechhub" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"><span aria-hidden="true">☕</span> Buy me a coffee</a></footer>
+{%- endmacro %}
 {% macro picker() -%}
 <label class="appearance">Theme
 <select id="appearance" aria-label="Color theme">
@@ -166,5 +169,8 @@ aside nav button.chosen{font-weight:700}
  .hero{padding-right:78px}
  .hero .symbol{width:48px;height:48px}
 }
+.support{text-align:center;margin:24px auto 10px}
+.support a,[data-theme=dark] .support a{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:#ffdd00;color:#172032;font-size:15px;font-weight:700;text-decoration:none;border-radius:14px;min-height:44px;padding:8px 17px}
+.support a:hover,[data-theme=dark] .support a:hover{background:#ffe85a}
 </style>
 {%- endmacro %}

@@ -65,6 +65,28 @@ def icon_action(button, name, hint=None):
     return button
 
 
+COFFEE_URL = "https://buymeacoffee.com/rafaeltechhub"
+
+
+def open_coffee():
+    import webbrowser
+    from tkinter import messagebox
+
+    try:
+        if webbrowser.open_new_tab(COFFEE_URL):
+            return
+    except (OSError, webbrowser.Error):
+        pass
+    messagebox.showinfo("Buy Me a Coffee", "Open this page in your browser:\n" + COFFEE_URL)
+
+
+def coffee(parent):
+    return tk.Button(parent, text="☕  Buy me a coffee", command=open_coffee,
+                     font=("Segoe UI", 10, "bold"), fg="#172032", bg="#ffdd00",
+                     activebackground="#ffe85a", activeforeground="#172032",
+                     cursor="hand2", relief="flat", bd=0, padx=10, pady=7)
+
+
 def emblem(parent, background):
     c = tk.Canvas(parent, width=40, height=36, bg=background, highlightthickness=0)
     for r in (6, 11, 16):

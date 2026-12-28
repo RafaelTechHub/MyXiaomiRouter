@@ -522,6 +522,7 @@ class App(tk.Tk):
         main.pack(fill="both", expand=True)
         top = panel(main, BG)
         self.toolbar = top
+        desktop_navigation.coffee(top).pack(side="right", padx=4)
         button(top, "Refresh", self.refresh, False)
         self.titlebar = label(top, "", 16, INK, True, "left")
         self.note = label(top, "●  Connected  •  " + ("HTTPS" if self.r.https else "HTTP"),

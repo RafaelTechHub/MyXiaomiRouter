@@ -82,4 +82,4 @@ details form{padding:12px 0}.pill{background:#dff7ec;color:#11684d;border-radius
 {% if reservations %}<section id="Reservations"><h2>DHCP reservations</h2>{% for title,ip,mac in reservations %}<div class="row"><strong>{{title}}</strong><small>{{ip}} · {{mac}}</small></div>{% endfor %}</section>{% endif %}
 {% if editable and rename %}<section><details><summary>Rename router</summary><form method="post">{{token()}}<input name="name" value="{{name}}" required maxlength="31"><button name="action" value="rename">Save and verify name</button></form></details></section>{% endif %}
 <small>Session expires after 15 minutes of inactivity.</small>
-{% endif %}</main></body></html>
+{% endif %}{{ theme.coffee() }}</main></body></html>

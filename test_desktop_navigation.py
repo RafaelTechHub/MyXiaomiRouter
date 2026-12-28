@@ -72,6 +72,15 @@ class DesktopNavigation(unittest.TestCase):
         self.assertIn("8.8.4.4", entries())
         self.assertFalse(root.r.api.called)
 
+    def test_coffee(self):
+        with patch("webbrowser.open_new_tab",return_value=True) as launch:
+            control = next(w for w in descendants(self.root.toolbar)
+                           if isinstance(w,app.tk.Button) and "Buy me a coffee" in w.cget("text"))
+            launch.assert_not_called()
+            control.invoke()
+            launch.assert_called_once_with("https://buymeacoffee.com/rafaeltechhub")
+            self.assertFalse(self.root.r.api.called)
+
     def test_icon_controls(self):
         root = self.root
         if root.tk.call("tk", "windowingsystem") != "win32":

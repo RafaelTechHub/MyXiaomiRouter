@@ -89,7 +89,7 @@ final class DeviceMap extends ViewGroup {
             node.setBackground(background);
             node.setPadding(a.dp(5), a.dp(4), a.dp(5), a.dp(4));
             String label = a.display(d);
-            String kind=NetworkIcon.kind(a,label+" "+d.name,d.link);
+            String kind=d.printer!=null?"printer":NetworkIcon.kind(a,label+" "+d.name,d.link);
             node.setGravity(Gravity.CENTER);
             node.addView(new NetworkIcon(a,kind,color(d.link)),new LinearLayout.LayoutParams(-1,a.dp(32)));
             TextView text=a.text(node,label,13,a.ink,true);

@@ -11,6 +11,7 @@ import wifi_qr
 import wifi_wps
 import monitoring
 from settings import *
+import printer_mdns
 import advanced as adv
 import management as mg
 import network_setup as setup
@@ -23,6 +24,12 @@ INK = "#10274d"
 BLUE = "#185bc4"
 BG = "#f1f6fe"
 GRAY = "#476183"
+
+
+def network_snapshot(r):
+    data = snapshot(r)
+    data["_printers"] = printer_mdns.discover(r.host)
+    return data
 
 
 def panel(parent, bg="white", **kw):
@@ -437,7 +444,7 @@ class App(tk.Tk):
                 password = pw or vault(host)
                 require(password, "Enter your router administrator password.")
                 r.login(password)
-                result = snapshot(r)
+                result = network_snapshot(r)
             except Exception:
                 r.session.close()
                 raise
@@ -525,7 +532,7 @@ class App(tk.Tk):
         self.show("Overview")
 
     def refresh(self):
-        self.run(lambda: snapshot(self.r), self.loaded)
+        self.run(lambda: network_snapshot(self.r), self.loaded)
 
     def loaded(self, d):
         if self.balance and not validated(d):

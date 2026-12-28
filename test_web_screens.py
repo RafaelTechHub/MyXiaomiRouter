@@ -109,6 +109,22 @@ class Screens(unittest.TestCase):
         self.w.dispatch(MultiDict({"revision": "fresh", "cmd": "accept"}))
         self.draw()
 
+    def test_mdns_map(self):
+        self.w.data[s.DEV]["list"] = [dict(name="NPI123", online=1, type=1,
+            mac="AA:BB:CC:DD:EE:FF", ip=[dict(ip="192.168.31.50")])]
+        self.w.data["_printers"] = {
+            "192.168.31.50": {"name":"Test Jet","services":{"_ipp", "_printer"}},
+            "192.168.31.51": {"name":"Extra Jet","services":{"_ipp"}}}
+        self.w.show("Overview")
+        html = self.draw()
+        self.assertIn("All (2)", html)
+        self.assertIn("Extra Jet", html)
+        self.click("Test Jet\n192.168.31.50")
+        self.assertIn("mDNS · IPP, PRINTER", self.draw())
+        self.click("Extra Jet\n192.168.31.51")
+        self.assertIn("Find printers on 192.168.31.51", self.draw())
+        self.assertNotIn("Edit device name", self.draw())
+
     def test_printer_in_device_map(self):
         self.w.data[s.DEV]["list"] = [dict(name="LaserJet", online=1, type=1,
             mac="AA:BB:CC:DD:EE:FF", ip=[dict(ip="192.168.31.50")])]
@@ -478,7 +494,7 @@ class Routes(unittest.TestCase):
         def get():
             return browser.c.get("/settings", base_url=tl.URL).text
 
-        with patch("app.snapshot", return_value=data(ad.Fixture())):
+        with patch("app.snapshot", return_value=data(ad.Fixture())), patch("printer_mdns.discover", return_value={}):
             get()
             html = get()
             revision = re.search('name="revision" value="([^"]+)"', html)[1]

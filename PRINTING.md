@@ -1,5 +1,7 @@
 # Printing on your network
 
+**Automatic printer discovery** runs on sign-in and router refresh. Open the network map in Overview or Devices (Android) to select a printer. The dashboard discovers on its host network. Docker needs host networking. A printer must answer IPv4 mDNS on the router-facing LAN. The app combines IPP, IPPS, LPD and raw printer announcements by responding address. A saved nickname stays visible. Advertising a service does not guarantee IPP support. For sleeping printers, wake them and refresh. If multicast is blocked, enter the IP manually.
+
 ## Use an existing printer
 
 On Windows or the LAN dashboard, open **Overview → Printers · IPP**. On Android open **Devices → Find printers**. Enter the Raspberry Pi or printer's private IPv4 address. The router address is prefilled so you can check whether it offers compatible print queues. A negative result does not rule out other protocols.

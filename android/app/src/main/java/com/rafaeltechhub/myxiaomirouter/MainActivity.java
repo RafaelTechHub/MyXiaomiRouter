@@ -345,7 +345,9 @@ public final class MainActivity extends Activity {
                 }
                 client.login(plain);
             }
-            return Snapshot.read(client);
+            Snapshot snapshot=Snapshot.read(client);
+            snapshot.printers(PrinterMdns.discover(client.host));
+            return snapshot;
         },fresh->{
             router=client;data=fresh;
             Set<String> saved=new HashSet<>(prefs.getStringSet("profiles",Collections.emptySet()));saved.add(client.host);
@@ -433,7 +435,7 @@ public final class MainActivity extends Activity {
     }
     void devices(){
         LinearLayout map=box(body,false);
-        LinearLayout c=card(data.hasClients?data.devices.size()+" connected devices":"Device list unavailable");
+        LinearLayout c=card((data.devices.size()+data.extraPrinters.size())+" network nodes");
         text(c,"Sorted by combined traffic at last refresh",13,muted,false);
         Button printers=new Button(this);
         printers.setText("Find printers");
@@ -451,7 +453,9 @@ public final class MainActivity extends Activity {
     void showClients(LinearLayout map,LinearLayout list,String query){
         list.removeAllViews();
         List<Snapshot.Device> matches=new ArrayList<>();
-        for(Snapshot.Device d:data.devices){
+        List<Snapshot.Device> nodes=new ArrayList<>(data.devices);
+        nodes.addAll(data.extraPrinters);
+        for(Snapshot.Device d:nodes){
             if(!(display(d)+" "+d.link+" "+d.name+" "+d.ip+" "+d.mac).toLowerCase(Locale.ROOT).contains(query))continue;
             matches.add(d);
         }
@@ -469,11 +473,12 @@ public final class MainActivity extends Activity {
     String key(Snapshot.Device d){
         return "device."+router.host+"."+d.mac.toUpperCase(Locale.ROOT).replace('-',':');
     }
-    String display(Snapshot.Device d){return prefs.getString(key(d),d.name);}
+    String display(Snapshot.Device d){return prefs.getString(key(d),d.printer==null?d.name:d.printer);}
     void inspect(Snapshot.Device d){
+        if(d.printer!=null&&Snapshot.DASH.equals(d.mac)){PrinterDialog.open(this,d.ip);return;}
         String id=key(d);
         AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle(display(d)).setMessage(
-            "Reported name   "+d.name+"\n"+d.link+"\nIP   "+d.ip+"\nMAC   "+d.mac+"\nInternet   "+d.access+
+            (d.printer==null?"":"mDNS printer   "+d.printer+"\n")+"Reported name   "+d.name+"\n"+d.link+"\nIP   "+d.ip+"\nMAC   "+d.mac+"\nInternet   "+d.access+
             "\nOnline   "+duration(d.seconds)+"\nDownload   "+rate(d.down)+"\nUpload   "+rate(d.up));
         if(!d.mac.matches("(?i)([0-9a-f]{2}[:-]){5}[0-9a-f]{2}")||d.mac.matches("(?i)(00[:-]){5}00|(ff[:-]){5}ff")){
             b.setPositiveButton("Close",null).show();return;
@@ -549,6 +554,6 @@ public final class MainActivity extends Activity {
         Compatibility.render(this);
         if(data.editable)Advanced.render(this);
         button(body,"Disconnect / switch router",true,this::logout);
-        text(body,"MyXiaomiRouter for Android   ·   0.8.0",12,muted,false);
+        text(body,"MyXiaomiRouter for Android   ·   0.9.0",12,muted,false);
     }
 }

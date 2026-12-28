@@ -8,6 +8,7 @@ from html import unescape
 
 import network_icons as icons
 import printers
+import printer_mdns
 import management as mg
 import profiles
 import settings as s
@@ -182,7 +183,8 @@ def diagram(app):
     names = profiles.device_names(app.r.host)
     groups = {}
     seen = set()
-    for d in app.data.get(s.DEV, {}).get("list", []) or []:
+    devices = app.data.get(s.DEV, {}).get("list", []) or []
+    for d in printer_mdns.nodes(devices, app.data.get("_printers", {})):
         if not isinstance(d, dict) or number(d.get("online")) != 1:
             continue
         key = profiles.device_key(d.get("mac"))
@@ -194,6 +196,8 @@ def diagram(app):
         name = d.get("_alias") or " ".join(
             unescape(str(d.get("name") or d.get("oname") or mac or "Device")).split()
         )
+        if d.get("_printer") and not d["_alias"]:
+            name = d["_printer"]["name"]
         ips = ", ".join(
             str(x["ip"])
             for x in d.get("ip") or []
@@ -232,9 +236,13 @@ def diagram(app):
         ui.label(detail, name, 13, BLUE, True, wraplength=580)
         ui.label(
             detail,
-            f"{link}   ·   {ip}   ·   {mac}   ·   Internet {access}",
+            f"{link}   ·   {ip}   ·   {mac or 'mDNS only'}   ·   Internet {access}",
             wraplength=580,
         )
+        if d.get("_printer"):
+            info = d["_printer"]
+            services = ", ".join(sorted(x[1:].upper() for x in info["services"]))
+            ui.label(detail, f"Printer · {info['name']} · mDNS · {services}", wraplength=540)
         for addr in ip.split(", "):
             try:
                 printers.address(addr)
@@ -308,7 +316,7 @@ def diagram(app):
                 (name[:18] + "…" if len(name) > 19 else name) + "\n" + ip.split(",")[0]
             )
             b = ui.button(plot, caption, lambda: inspect(item, link, b), False, "top")
-            icon = icons.kind(name+" "+str(item[3].get("name") or ""), key)
+            icon = "printer" if item[3].get("_printer") else icons.kind(name+" "+str(item[3].get("name") or ""), key)
             if web:
                 b.config(icon=icon)
             else:

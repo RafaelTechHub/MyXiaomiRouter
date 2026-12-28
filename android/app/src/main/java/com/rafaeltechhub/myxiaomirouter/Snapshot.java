@@ -41,8 +41,26 @@ final class Snapshot {
         JSONObject hw=obj(status,"hardware");
         return "RN02".equals(hw.optString("platform"))&&"1.0.64".equals(hw.optString("version"));
     }
+    final List<Device> extraPrinters=new ArrayList<>();
+    void printers(Map<String,String> hosts){
+        Map<String,String> pending=new LinkedHashMap<>(hosts);
+        extraPrinters.clear();
+        for(Device device:devices){
+            device.printer=null;
+            for(String ip:device.ip.split(", ")){
+                String name=pending.remove(ip);
+                if(name!=null)device.printer=name;
+            }
+        }
+        for(Map.Entry<String,String> entry:pending.entrySet()){
+            Device device=new Device(new JSONObject());
+            device.ip=entry.getKey();
+            device.name=device.printer=entry.getValue();
+            extraPrinters.add(device);
+        }
+    }
     static class Device {
-        String name,ip,mac,link,access;
+        String name,ip,mac,link,access,printer;
         double down,up;
         long seconds;
         Device(JSONObject x){

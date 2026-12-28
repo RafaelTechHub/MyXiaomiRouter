@@ -109,6 +109,25 @@ class Screens(unittest.TestCase):
         self.w.dispatch(MultiDict({"revision": "fresh", "cmd": "accept"}))
         self.draw()
 
+    def test_printer_in_device_map(self):
+        self.w.data[s.DEV]["list"] = [dict(name="LaserJet", online=1, type=1,
+            mac="AA:BB:CC:DD:EE:FF", ip=[dict(ip="192.168.31.50")])]
+        self.w.show("Overview")
+        self.click("LaserJet\n192.168.31.50")
+        with patch("printers.discover", return_value=[("/printers/Office",
+                {"printer-name":"Office", "printer-state":3})]):
+            self.click("Find printers on 192.168.31.50")
+            self.assertIn("Office", self.draw())
+        with patch("printers.jobs", return_value="#42 Pending"):
+            self.click("View queue")
+            self.assertIn("#42 Pending", self.draw())
+        with patch("printers.test_page", return_value="Sent") as send:
+            self.click("Print test page")
+            self.draw()
+            send.assert_not_called()
+            self.confirm()
+            send.assert_called_once_with("192.168.31.50", "/printers/Office")
+
     def test_device_map(self):
         from test_connections import archive
 

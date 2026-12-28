@@ -1,5 +1,7 @@
 # MyXiaomiRouter on a 64-bit Raspberry Pi
 
+[Printer setup and queue management](https://github.com/RafaelTechHub/MyXiaomiRouter/blob/main/PRINTING.md) · Select a device in the map to check IPP printers and send a test page. USB and network print server setup runs only on Raspberry Pi OS.
+
 Choose **Docker Compose** or **Podman Quadlet**. Run only one dashboard per address. If the native Pi service is already running, stop it before switching. Use a reserved LAN IPv4 address and keep TCP 8443 on the trusted LAN. Host networking lets the dashboard check the Pi's route to the router. Do not forward the port to the internet.
 
 ## Raspberry Pi automatic image updates

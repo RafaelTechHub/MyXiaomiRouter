@@ -435,6 +435,10 @@ public final class MainActivity extends Activity {
         LinearLayout map=box(body,false);
         LinearLayout c=card(data.hasClients?data.devices.size()+" connected devices":"Device list unavailable");
         text(c,"Sorted by combined traffic at last refresh",13,muted,false);
+        Button printers=new Button(this);
+        printers.setText("Find printers");
+        printers.setOnClickListener(v->PrinterDialog.open(this, router.host));
+        c.addView(printers);
         EditText search=input(c,"Search name, IP or MAC","",false);
         LinearLayout list=box(body,false);
         showClients(map,list,"");
@@ -475,9 +479,16 @@ public final class MainActivity extends Activity {
             b.setPositiveButton("Close",null).show();return;
         }
         EditText input=new EditText(this);
+        LinearLayout options=new LinearLayout(this);
+        options.setOrientation(LinearLayout.VERTICAL);
+        options.addView(input);
+        Button printing=new Button(this);
+        printing.setText("Printers and queue");
+        printing.setOnClickListener(v->PrinterDialog.open(this,d.ip.split("[, ]")[0]));
+        options.addView(printing);
         input.setHint("Nickname on this phone");input.setSingleLine(true);
         input.setText(prefs.getString(id,""));
-        AlertDialog dialog=b.setView(input).setNegativeButton("Cancel",null).setPositiveButton("Save name",null)
+        AlertDialog dialog=b.setView(options).setNegativeButton("Cancel",null).setPositiveButton("Save name",null)
             .setNeutralButton("Reset",(v,i)->{prefs.edit().remove(id).apply();draw();}).show();
         dialog.getButton(-1).setOnClickListener(v->{
             String name=input.getText().toString().trim();
@@ -538,6 +549,6 @@ public final class MainActivity extends Activity {
         Compatibility.render(this);
         if(data.editable)Advanced.render(this);
         button(body,"Disconnect / switch router",true,this::logout);
-        text(body,"MyXiaomiRouter for Android   ·   0.7.0",12,muted,false);
+        text(body,"MyXiaomiRouter for Android   ·   0.8.0",12,muted,false);
     }
 }

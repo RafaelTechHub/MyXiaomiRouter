@@ -1303,6 +1303,8 @@ class App(tk.Tk):
         if resources:
             self.facts("Dashboard host resources", resources)
         connections.diagram(self)
+        import printers
+        printers.panel(self, self.card("Printers · IPP"), None)
         self.topology()
         hours = int(float(d["upTime"])) // 3600
         self.facts(

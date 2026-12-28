@@ -7,6 +7,7 @@ import tarfile
 from html import unescape
 
 import network_icons as icons
+import printers
 import management as mg
 import profiles
 import settings as s
@@ -234,6 +235,12 @@ def diagram(app):
             f"{link}   ·   {ip}   ·   {mac}   ·   Internet {access}",
             wraplength=580,
         )
+        for addr in ip.split(", "):
+            try:
+                printers.address(addr)
+            except ValueError:
+                continue
+            printers.panel(app, detail, addr)
         seconds = number(stats.get("online"))
         info = []
         if seconds is not None:
@@ -369,7 +376,7 @@ def diagram(app):
 
             plot.bind("<Configure>", draw)
         ui.label(
-            detail, "Select a device to name it or check traffic and disconnects.", 10
+            detail, "Select a device to name it, find printers or check traffic and disconnects.", 10
         )
 
     show()

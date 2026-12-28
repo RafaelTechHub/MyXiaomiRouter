@@ -348,6 +348,7 @@ public final class MainActivity extends Activity {
             }
             Snapshot snapshot=Snapshot.read(client);
             snapshot.refreshPrinters(client.host,previous);
+            PrinterPanel.record(this,client.host,snapshot,previous);
             return snapshot;
         },fresh->{
             router=client;data=fresh;
@@ -438,8 +439,7 @@ public final class MainActivity extends Activity {
         LinearLayout map=box(body,false);
         LinearLayout c=card((data.devices.size()+data.extraPrinters.size())+" network nodes");
         text(c,"Sorted by combined traffic at last refresh",13,muted,false);
-        for(String ip:data.printerHealth.keySet())
-            text(c,data.knownPrinters.get(ip)+" · "+ip+"\n"+data.printerHealth.get(ip),14,accent,true);
+        for(String ip:data.printerHealth.keySet())PrinterPanel.show(this,c,ip);
         Button printers=new Button(this);
         printers.setText("Find printers");
         printers.setOnClickListener(v->PrinterDialog.open(this, router.host));
@@ -557,6 +557,6 @@ public final class MainActivity extends Activity {
         Compatibility.render(this);
         if(data.editable)Advanced.render(this);
         button(body,"Disconnect / switch router",true,this::logout);
-        text(body,"MyXiaomiRouter for Android   ·   0.11.0",12,muted,false);
+        text(body,"MyXiaomiRouter for Android   ·   0.12.0",12,muted,false);
     }
 }

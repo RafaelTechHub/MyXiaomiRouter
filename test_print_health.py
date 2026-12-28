@@ -24,7 +24,10 @@ class Health(unittest.TestCase):
         old = {ip: {"name": "Lab", "services": {"_ipp"}}}
         missing = p.monitor({}, old)
         self.assertIn("Offline", missing[ip]["status"])
-        with patch("printers.health", return_value="Idle"):
+        with (
+            patch("printers.health", return_value="Idle"),
+            patch("printer_snmp.read", return_value={}),
+        ):
             self.assertEqual(p.monitor(old, missing)[ip]["status"], "Idle")
 
     def test_stop_before_submission(self):

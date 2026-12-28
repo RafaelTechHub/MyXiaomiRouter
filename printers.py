@@ -279,19 +279,44 @@ def health(host):
             )
 
 
-def monitor(found, previous):
+def monitor(found, previous, router=None):
     from concurrent.futures import ThreadPoolExecutor
 
-    targets = [ip for ip, info in found.items() if "_ipp" in info["services"]][:8]
+    import printer_snmp
+
+    targets = list(found)[:8]
     if targets:
-        with ThreadPoolExecutor(max_workers=8) as pool:
-            for ip, status in zip(targets, pool.map(health, targets)):
-                found[ip]["status"] = status
+        with ThreadPoolExecutor(max_workers=16) as pool:
+            readings = {ip: pool.submit(printer_snmp.read, ip) for ip in targets}
+            checks = {
+                ip: pool.submit(health, ip)
+                for ip in targets
+                if "_ipp" in found[ip]["services"]
+            }
+            for ip in targets:
+                found[ip]["snmp"] = readings[ip].result()
+                if ip in checks:
+                    status = checks[ip].result()
+                    if found[ip]["snmp"] and status in (
+                        "Offline or unreachable",
+                        "IPP status unavailable",
+                    ):
+                        status = (
+                            found[ip]["snmp"].get("state", "SNMP reachable")
+                            + " · IPP unavailable"
+                        )
+                    found[ip]["status"] = status
     for ip, old in previous.items():
         if ip not in found and len(found) < 64:
             found[ip] = dict(
-                old, missing=True, status="Offline or no longer advertising"
+                old, missing=True, snmp={}, status="Offline or no longer advertising"
             )
+    if router:
+        for ip, item in found.items():
+            if ip in targets or (
+                item.get("missing") and not previous[ip].get("missing")
+            ):
+                item["history"] = printer_snmp.remember(router, ip, item)
     return found
 
 

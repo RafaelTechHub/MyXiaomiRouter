@@ -1,5 +1,13 @@
 # Printing on your network
 
+**SNMP printer monitoring** · Sign in or refresh, then open Connected devices (Devices on Android). A toner or supply gauge turns amber at 20% or below. Open **Status history** for the latest 30 readings per printer, stored locally on the app host. Alerts appear in the app on refresh.
+
+The app sends only fixed SNMPv1 GET requests to UDP 161 on up to eight private IPv4 addresses advertising print services on the router-facing LAN. It uses the standard public read community. SNMPv1 is unencrypted. Use a trusted network. No SNMP configuration writes, automatic test pages, push notifications or continuous polling are involved.
+
+The monitor reads the first printer, first supply and first tray. Devices may expose additional cartridges or trays that are not shown. A negative tray reading means the exact count is unavailable. Capacity is not a paper count. Alerts depend on what the printer reports, including jam, paper, toner, door and maintenance flags. A sleeping or disconnected device may stop advertising. Missing devices are tracked for the current session. IPP can fail while SNMP still responds.
+
+History is grouped by router, printer IP and advertised name. A changed address or name starts a new history. Times use UTC. Windows and Pi use printer-history.json alongside the router profiles, with a limit of 128 printer identities. For a LAN dashboard the data lives on the server and is visible to signed-in users of that router. Android stores readings in app-private preferences. No print documents are stored.
+
 **Automatic printer discovery** runs on sign-in and router refresh. Open the network map in Overview or Devices (Android) to select a printer. The dashboard discovers on its host network. Docker needs host networking. A printer must answer IPv4 mDNS on the router-facing LAN. The app combines IPP, IPPS, LPD and raw printer announcements by responding address. A saved nickname stays visible. Advertising a service does not guarantee IPP support. For sleeping printers, wake them and refresh. If multicast is blocked, enter the IP manually.
 
 ## Use an existing printer

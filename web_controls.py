@@ -346,6 +346,12 @@ class Renderer:
                     "Search devices</button>"
                 )
             return f"<label>{title}{control}</label>"
+        if p.get("network_class") == "toner":
+            level = max(0, min(100, int(p["level"])))
+            color = "#d97706" if level <= 20 else "#2563eb"
+            return (f'<svg role="img" aria-label="Supply remaining {level}%" width="100%" height="12">'
+                    f'<rect width="100%" height="12" rx="5" fill="#dbeafe"/>'
+                    f'<rect width="{level}%" height="12" rx="5" fill="{color}"/></svg>')
         if p.get("network_class") == "spokes":
             import network_icons as icons
             lines, buttons = [], []

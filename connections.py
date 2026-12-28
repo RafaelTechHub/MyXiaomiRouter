@@ -9,6 +9,7 @@ from html import unescape
 import network_icons as icons
 import printers
 import printer_mdns
+import printer_snmp
 import management as mg
 import profiles
 import settings as s
@@ -211,8 +212,7 @@ def diagram(app):
         return
     card = app.card("Connected devices")
     for ip, item in app.data.get("_printers", {}).items():
-        if item.get("status"):
-            ui.label(card, f"{item['name']} · {ip} · {item['status']}", wraplength=680)
+        printer_snmp.panel(app, card, ip, item)
     if not groups:
         return
     controls = ui.panel(card)

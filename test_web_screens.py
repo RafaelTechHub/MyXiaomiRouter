@@ -109,6 +109,21 @@ class Screens(unittest.TestCase):
         self.w.dispatch(MultiDict({"revision": "fresh", "cmd": "accept"}))
         self.draw()
 
+    def test_toner_bar_and_history(self):
+        self.w.data["_printers"] = {"192.168.31.51": {
+            "name":"Office", "services":{"_ipp"}, "status":"Idle",
+            "snmp":{"supply":"Black cartridge","percent":18,"alerts":["Low supply"]},
+            "history":["Test timestamp UTC"]}}
+        self.w.show("Overview")
+        html=self.draw()
+        self.assertIn("Supply remaining 18%",html)
+        self.assertIn("Alert · Low supply",html)
+        self.assertNotIn("Test timestamp",html)
+        self.click("Status history")
+        self.assertIn("Test timestamp",self.draw())
+        self.click("Hide history")
+        self.assertNotIn("Test timestamp",self.draw())
+
     def test_mdns_map(self):
         self.w.data[s.DEV]["list"] = [dict(name="NPI123", online=1, type=1,
             mac="AA:BB:CC:DD:EE:FF", ip=[dict(ip="192.168.31.50")])]

@@ -42,6 +42,8 @@ final class Snapshot {
         return "RN02".equals(hw.optString("platform"))&&"1.0.64".equals(hw.optString("version"));
     }
     final Map<String,String> printerHealth=new LinkedHashMap<>(),knownPrinters=new LinkedHashMap<>();
+    final Map<String,PrinterSnmp> supplies=new LinkedHashMap<>();
+    final Map<String,String> printerHistory=new LinkedHashMap<>();
     void refreshPrinters(String host,Snapshot previous){
         Set<String> ipp=new LinkedHashSet<>();
         Map<String,String> found=PrinterMdns.discover(host,ipp);
@@ -53,15 +55,30 @@ final class Snapshot {
                 printerHealth.put(old.getKey(),"Offline or no longer advertising");
             }
         }
-        if(ipp.isEmpty())return;
-        java.util.concurrent.ExecutorService pool=java.util.concurrent.Executors.newFixedThreadPool(8);
+        if(found.isEmpty())return;
+        java.util.concurrent.ExecutorService pool=java.util.concurrent.Executors.newFixedThreadPool(16);
         try{
             Map<String,java.util.concurrent.Future<String>> checks=new LinkedHashMap<>();
-            for(String ip:ipp)if(checks.size()<8)checks.put(ip,pool.submit(()->Ipp.health(ip)));
+            Map<String,java.util.concurrent.Future<PrinterSnmp>> readings=new LinkedHashMap<>();
+            for(String ip:found.keySet()){
+                if(readings.size()>=8)break;
+                readings.put(ip,pool.submit(()->PrinterSnmp.read(ip)));
+                if(ipp.contains(ip))checks.put(ip,pool.submit(()->Ipp.health(ip)));
+            }
             long end=System.nanoTime()+2500000000L;
-            for(String ip:checks.keySet()){
-                try{printerHealth.put(ip,checks.get(ip).get(Math.max(1,end-System.nanoTime()),java.util.concurrent.TimeUnit.NANOSECONDS));}
-                catch(Exception error){printerHealth.put(ip,"Status unavailable");}
+            for(String ip:readings.keySet()){
+                PrinterSnmp report=new PrinterSnmp();
+                try{report=readings.get(ip).get(Math.max(1,end-System.nanoTime()),java.util.concurrent.TimeUnit.NANOSECONDS);}
+                catch(Exception ignored){}
+                supplies.put(ip,report);
+                String status=report.state.isEmpty()?"Status unavailable":report.state;
+                if(checks.containsKey(ip)){
+                    try{status=checks.get(ip).get(Math.max(1,end-System.nanoTime()),java.util.concurrent.TimeUnit.NANOSECONDS);}
+                    catch(Exception error){status="IPP status unavailable";}
+                    if(report.available()&&(status.equals("Offline or unreachable")||status.equals("IPP status unavailable")))
+                        status=(report.state.isEmpty()?"SNMP reachable":report.state)+" · IPP unavailable";
+                }
+                printerHealth.put(ip,status);
             }
         }finally{pool.shutdownNow();}
     }

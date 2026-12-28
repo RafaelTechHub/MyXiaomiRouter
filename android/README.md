@@ -1,4 +1,6 @@
-# MyXiaomiRouter for Android · 0.11.0 preview
+# MyXiaomiRouter for Android · 0.12.0 preview
+
+**SNMP printer monitoring** · Sign in or refresh, then open Connected devices (Devices on Android). A toner or supply gauge turns amber at 20% or below. Open **Status history** for the latest 30 readings per printer, stored locally on the app host. Alerts appear in the app on refresh.
 
 **Printer health and PDF test pages** · Refresh to see reported paper jams, missing paper, toner and offline warnings. The app checks printer readiness before sending a single test page and checks again after submission.
 
@@ -12,7 +14,7 @@ This is a native Android app for Android 8.0 and later. It connects to a Xiaomi 
 
 ## Install
 
-1. [Download Android 0.11.0](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.14/MyXiaomiRouter-Android.apk). This preview uses the same development signing key as 0.5.0.
+1. [Download Android 0.12.0](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.15/MyXiaomiRouter-Android.apk). This preview uses the same development signing key as 0.5.0.
 2. Open the APK in the phone's Files app. If Android asks, allow installation for that file manager only. Revoke that permission after installation.
 3. Join the router's Wi-Fi, open MyXiaomiRouter and enter the router address and administrator password. The default address is `192.168.31.1`.
 4. For HTTPS, compare the SHA-256 fingerprint with a trusted copy before accepting. You can compare it with **Review certificate** in the Windows app for the same router. If the certificate changes, verify it independently before forgetting and re-adding the profile. HTTP requires explicit confirmation and does not encrypt router traffic.

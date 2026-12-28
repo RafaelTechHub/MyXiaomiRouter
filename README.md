@@ -1,5 +1,25 @@
 # MyXiaomiRouter for Windows 11, Raspberry Pi OS and Android
 
+Manage compatible Xiaomi and Redmi routers in English over your local network. Explore connected devices, check both internet links and review changes before applying them.
+
+**[Download the latest release](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/latest)** · [Setup](#connecting-to-your-router) · [Performance tests](#wan-performance-assessment) · [Support the project](#support-the-project)
+
+## Screenshots
+
+**Windows network map** — Filter by Ethernet, 2.4 GHz or 5 GHz, then select a device to see its connection details.
+
+![Windows network map showing ten devices grouped by connection type](docs/screenshots/windows-map.png)
+
+| LAN and Raspberry Pi dashboard | Android device access |
+|:---:|:---:|
+| <img src="docs/screenshots/lan-dashboard.png" alt="Dark dashboard showing upload and download rates, preferred WAN1 and backup WAN2" width="470"> | <img src="docs/screenshots/android-access.png" alt="Android device menu offering separate internet and Wi-Fi blocks for a tablet" width="280"> |
+| Compare traffic rates and check the active WAN policy. | Choose which access to restrict for a device. |
+
+These screenshots use simulated devices and traffic. Available controls depend on your router and firmware.
+
+## Features and compatibility
+
+
 **Device access from the map** · On the validated RN02 firmware, select a connected client on the diagram. On Android, tap **Device access**. **Block internet** applies the router’s MAC-based WAN permission and leaves LAN access available. Select **Allow internet** to reverse it. **Block Wi-Fi** appears for wireless clients when the router’s Wi-Fi blocklist is already active. This may disconnect the device immediately. Remove its MAC under **Access control** or **Router → Wi-Fi filter** on Android. The map never enables filtering or switches list modes. Protected clients, access points and the management device are excluded. Randomized MAC addresses can change which rules apply. These controls do not filter individual ports or websites.
 
 
@@ -474,3 +494,11 @@ Authenticated reads on a BE6500 RN02 running China release 1.0.64 loaded 42 data
 The original HDR1 image was preserved. Reassembling the UBI logical blocks exposed the SquashFS volume. Xiaomi’s syslock template confirmed the separate upload and flash calls. No router firmware code was executed.
 
 Run .\build.ps1 with Python 3.15 and pip. Installing dependencies requires package access or a local cache. Run .venv\Scripts\python -m unittest discover -v for offline tests. The original image test skips when that file is absent. Start source with .venv\Scripts\python app.py. Firmware, analysis files, build logs and generated executables are excluded from Git.
+
+## Support the project
+
+If MyXiaomiRouter helps you manage your network, [star the repository](https://github.com/RafaelTechHub/MyXiaomiRouter) or [report a compatibility issue](https://github.com/RafaelTechHub/MyXiaomiRouter/issues). Include the router model and firmware version. Remove credentials, session tokens and personal network details from screenshots.
+
+<!-- To activate sponsorship, replace YOUR_USERNAME with the verified Buy Me a Coffee handle and move the next line outside this comment.
+[☕ Buy me a coffee](https://buymeacoffee.com/YOUR_USERNAME)
+-->

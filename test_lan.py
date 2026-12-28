@@ -79,7 +79,8 @@ class Browser(unittest.TestCase):
         self.enterContext(
             patch.object(lan, "routers", return_value={IP: ("Home", True)})
         )
-        self.r = Mock(host=IP, client_mac="AA:AA:AA:AA:AA:AA")
+        self.enterContext(patch("printer_mdns.discover", return_value={}))
+        self.r = Mock(host=IP, _known_printers={}, client_mac="AA:AA:AA:AA:AA:AA")
         self.data = {
             s.STATUS: {"hardware": {"platform": "RN02", "version": "1.0.64"}},
             s.NAME: {"name": "Home", "locale": "zh"},

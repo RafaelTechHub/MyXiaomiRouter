@@ -61,6 +61,7 @@ final class PrinterMdns {
         throw new IOException();
     }
 
+    boolean ipp;
     String printer() throws IOException {
         word();
         if((word()&32768)==0)return null;
@@ -78,7 +79,7 @@ final class PrinterMdns {
                 List<String> target=name();
                 if(position==end&&target.size()==4&&target.subList(1,4).equals(owner)){
                     String instance=target.get(0).replaceAll("\\p{C}","").trim();
-                    if(!instance.isEmpty())return instance;
+                    if(!instance.isEmpty()){ipp="_ipp".equalsIgnoreCase(owner.get(0));return instance;}
                 }
             }
             position=end;
@@ -86,7 +87,7 @@ final class PrinterMdns {
         return null;
     }
 
-    static Map<String,String> discover(String router){
+    static Map<String,String> discover(String router,Set<String> ippHosts){
         Map<String,String> result=new LinkedHashMap<>();
         try(MulticastSocket socket=new MulticastSocket(0)){
             InetAddress group=InetAddress.getByName("224.0.0.251");
@@ -110,7 +111,9 @@ final class PrinterMdns {
                     if(packet.getPort()!=5353||!(addr instanceof Inet4Address)||!addr.isSiteLocalAddress()
                             ||router.equals(addr.getHostAddress()))continue;
                     try{
-                        String label=new PrinterMdns(Arrays.copyOf(data,packet.getLength())).printer();
+                        PrinterMdns parser=new PrinterMdns(Arrays.copyOf(data,packet.getLength()));
+                        String label=parser.printer();
+                        if(parser.ipp)ippHosts.add(addr.getHostAddress());
                         if(label!=null)result.putIfAbsent(addr.getHostAddress(),label);
                     }catch(IOException ignored){}
                 }

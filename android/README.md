@@ -1,4 +1,6 @@
-# MyXiaomiRouter for Android · 0.9.0 preview
+# MyXiaomiRouter for Android · 0.11.0 preview
+
+**Printer health and PDF test pages** · Refresh to see reported paper jams, missing paper, toner and offline warnings. The app checks printer readiness before sending a single test page and checks again after submission.
 
 **Automatic printer discovery** runs on sign-in and router refresh. Open the network map in Overview or Devices (Android) to select a printer. The dashboard discovers on its host network. Docker needs host networking. A printer must answer IPv4 mDNS on the router-facing LAN. The app combines IPP, IPPS, LPD and raw printer announcements by responding address. A saved nickname stays visible. Advertising a service does not guarantee IPP support. For sleeping printers, wake them and refresh. If multicast is blocked, enter the IP manually.
 
@@ -10,7 +12,7 @@ This is a native Android app for Android 8.0 and later. It connects to a Xiaomi 
 
 ## Install
 
-1. [Download Android 0.9.0](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.13/MyXiaomiRouter-Android.apk). This preview uses the same development signing key as 0.5.0.
+1. [Download Android 0.11.0](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.14/MyXiaomiRouter-Android.apk). This preview uses the same development signing key as 0.5.0.
 2. Open the APK in the phone's Files app. If Android asks, allow installation for that file manager only. Revoke that permission after installation.
 3. Join the router's Wi-Fi, open MyXiaomiRouter and enter the router address and administrator password. The default address is `192.168.31.1`.
 4. For HTTPS, compare the SHA-256 fingerprint with a trusted copy before accepting. You can compare it with **Review certificate** in the Windows app for the same router. If the certificate changes, verify it independently before forgetting and re-adding the profile. HTTP requires explicit confirmation and does not encrypt router traffic.

@@ -207,9 +207,14 @@ def diagram(app):
         groups.setdefault(kind if kind in (1, 2, 3) else 4, []).append(
             (name, ips or "No address", mac, d)
         )
-    if not groups:
+    if not groups and not app.data.get("_printers"):
         return
     card = app.card("Connected devices")
+    for ip, item in app.data.get("_printers", {}).items():
+        if item.get("status"):
+            ui.label(card, f"{item['name']} · {ip} · {item['status']}", wraplength=680)
+    if not groups:
+        return
     controls = ui.panel(card)
     web = hasattr(controls, "props")
     count = sum(map(len, groups.values()))
@@ -242,7 +247,7 @@ def diagram(app):
         if d.get("_printer"):
             info = d["_printer"]
             services = ", ".join(sorted(x[1:].upper() for x in info["services"]))
-            ui.label(detail, f"Printer · {info['name']} · mDNS · {services}", wraplength=540)
+            ui.label(detail, f"Printer · {info['name']} · mDNS · {services} · {info.get('status', '')}", wraplength=540)
         for addr in ip.split(", "):
             try:
                 printers.address(addr)

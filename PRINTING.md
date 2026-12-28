@@ -8,7 +8,9 @@ On Windows or the LAN dashboard, open **Overview → Printers · IPP**. On Andro
 
 Alternatively, select a **network map** node and use **Find printers** or **Printers and queue**. Choose the Pi for USB printers. A USB printer has no separate LAN address. Printer icons are name hints. Only a successful IPP response confirms support.
 
-The app checks that address on TCP 631 for CUPS queues, then tries a direct printer at /ipp/print. Select the queue to check status, inspect active jobs or send one small plain-text test page. Some printers require PDF or another format. Acceptance means the job reached the queue. Check the paper or queue before retrying.
+The app checks that address on TCP 631 for CUPS queues, then tries a direct printer at /ipp/print. Select the queue to check status, inspect active jobs or send a one-page test. The app checks the queue first and prefers PDF. It falls back to plain text only when advertised and PDF is absent. If formats are omitted it tries PDF once. A stopped queue or a blocking fault prevents submission.
+
+On sign-in and refresh, the map checks up to eight discovered IPP hosts and lists reported faults, including paper jams, missing paper, open covers and low toner. A previously discovered printer that disappears is flagged for this session. Missing advertisements or timeouts may mean sleep, blocked multicast or a network interruption. They cannot identify a paper fault. IPPS-only or raw-only services may lack status. Select the queue to check again. After a test submission the app checks once more after three seconds. It does not automatically retry or continuously poll. Acceptance means the job reached the queue. Check the paper or queue before retrying.
 
 For documents, use your operating system's print dialog. On Windows open Settings → Bluetooth & devices → Printers & scanners → Add device. On Android enable a compatible print service in Print settings and select Print in the document app. If automatic detection fails, use the Pi address or the queue URI where supported. Documents do not pass through MyXiaomiRouter.
 

@@ -12,6 +12,7 @@ import wifi_wps
 import monitoring
 from settings import *
 import printer_mdns
+import printers
 import advanced as adv
 import management as mg
 import network_setup as setup
@@ -28,7 +29,8 @@ GRAY = "#476183"
 
 def network_snapshot(r):
     data = snapshot(r)
-    data["_printers"] = printer_mdns.discover(r.host)
+    data["_printers"] = printers.monitor(printer_mdns.discover(r.host), getattr(r, "_known_printers", {}))
+    r._known_printers = data["_printers"]
     return data
 
 

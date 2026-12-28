@@ -76,7 +76,10 @@ def nodes(devices, found):
         match = None
         for entry in device.get("ip") or []:
             if isinstance(entry, dict) and isinstance(entry.get("ip"), str) and entry["ip"] in pending:
-                match = pending.pop(entry["ip"])
+                if not pending[entry["ip"]].get("missing"):
+                    match = pending.pop(entry["ip"])
         yield dict(device, _printer=match) if match else device
     for ip, info in pending.items():
+        if info.get("missing"):
+            continue
         yield {"name": info["name"], "online": 1, "ip": [{"ip": ip}], "_printer": info}

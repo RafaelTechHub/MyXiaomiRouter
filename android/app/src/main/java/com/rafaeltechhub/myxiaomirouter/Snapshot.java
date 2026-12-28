@@ -41,6 +41,30 @@ final class Snapshot {
         JSONObject hw=obj(status,"hardware");
         return "RN02".equals(hw.optString("platform"))&&"1.0.64".equals(hw.optString("version"));
     }
+    final Map<String,String> printerHealth=new LinkedHashMap<>(),knownPrinters=new LinkedHashMap<>();
+    void refreshPrinters(String host,Snapshot previous){
+        Set<String> ipp=new LinkedHashSet<>();
+        Map<String,String> found=PrinterMdns.discover(host,ipp);
+        printers(found);
+        knownPrinters.putAll(found);
+        if(previous!=null)for(Map.Entry<String,String> old:previous.knownPrinters.entrySet()){
+            if(!found.containsKey(old.getKey())&&knownPrinters.size()<64){
+                knownPrinters.put(old.getKey(),old.getValue());
+                printerHealth.put(old.getKey(),"Offline or no longer advertising");
+            }
+        }
+        if(ipp.isEmpty())return;
+        java.util.concurrent.ExecutorService pool=java.util.concurrent.Executors.newFixedThreadPool(8);
+        try{
+            Map<String,java.util.concurrent.Future<String>> checks=new LinkedHashMap<>();
+            for(String ip:ipp)if(checks.size()<8)checks.put(ip,pool.submit(()->Ipp.health(ip)));
+            long end=System.nanoTime()+2500000000L;
+            for(String ip:checks.keySet()){
+                try{printerHealth.put(ip,checks.get(ip).get(Math.max(1,end-System.nanoTime()),java.util.concurrent.TimeUnit.NANOSECONDS));}
+                catch(Exception error){printerHealth.put(ip,"Status unavailable");}
+            }
+        }finally{pool.shutdownNow();}
+    }
     final List<Device> extraPrinters=new ArrayList<>();
     void printers(Map<String,String> hosts){
         Map<String,String> pending=new LinkedHashMap<>(hosts);

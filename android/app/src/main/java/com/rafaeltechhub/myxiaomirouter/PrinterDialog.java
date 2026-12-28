@@ -34,9 +34,7 @@ final class PrinterDialog {
                 String[] titles=new String[paths.length];
                 for(int k=0;k<paths.length;k++){
                     Map<String,String> row=rows.get(paths[k]);
-                    String state=row.get("printer-state");
-                    titles[k]=row.getOrDefault("printer-name",paths[k])+" · "+
-                        ("3".equals(state)?"Idle":"4".equals(state)?"Printing":"5".equals(state)?"Stopped":"Unknown")+
+                    titles[k]=row.getOrDefault("printer-name",paths[k])+" · "+Ipp.describe(row)+
                         " · Jobs "+row.getOrDefault("queued-job-count","?");
                 }
                 a.runOnUiThread(()->{
@@ -50,7 +48,7 @@ final class PrinterDialog {
                             .setNegativeButton("Print test page",(e,j)->action(a,client,path,2)).show();
                     }).setNegativeButton("Close",null).show();
                 });
-            }catch(Exception e){message(a,"No printers found. Check the private IPv4 address and IPP sharing.");}
+            }catch(Exception e){message(a,"Printer offline or IPP unavailable. Check power, address and sharing.");}
         }).start();
     }
     static void action(Activity a,Ipp client,String path,int op){
@@ -63,7 +61,11 @@ final class PrinterDialog {
                     text.append("#").append(row.getOrDefault("job-id","?")).append("   ")
                         .append(state>=3&&state<states.length?states[state]:"Unknown").append("\n");
                 }
-                message(a,op==2?"Test page accepted. Check the printer.":text.length()==0?"No active jobs":text.toString());
+                if(op==2)Thread.sleep(3000);
+                String status;
+                try{status=client.status(path);}catch(Exception e){status="Status unavailable. Check printer before retrying.";}
+                message(a,(op==2?"Test page accepted. Check output.":text.length()==0?"No active jobs":text.toString())+"\n"+status);
+            }catch(Ipp.NotReady e){message(a,e.getMessage());
             }catch(Exception e){message(a,"IPP request failed. Check the queue before retrying.");}
         }).start();
     }

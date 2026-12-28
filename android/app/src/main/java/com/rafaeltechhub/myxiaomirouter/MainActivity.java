@@ -331,6 +331,7 @@ public final class MainActivity extends Activity {
     }
     void load(RouterClient client,String password,String pin){load(client,password,pin,false);}
     void load(RouterClient client,String password,String pin,boolean keep){
+        Snapshot previous=client==router?data:null;
         String[] sealed={null};
         run(password==null?"Updating router data…":"Signing in…",()->{
             if(password!=null){
@@ -346,7 +347,7 @@ public final class MainActivity extends Activity {
                 client.login(plain);
             }
             Snapshot snapshot=Snapshot.read(client);
-            snapshot.printers(PrinterMdns.discover(client.host));
+            snapshot.refreshPrinters(client.host,previous);
             return snapshot;
         },fresh->{
             router=client;data=fresh;
@@ -437,6 +438,8 @@ public final class MainActivity extends Activity {
         LinearLayout map=box(body,false);
         LinearLayout c=card((data.devices.size()+data.extraPrinters.size())+" network nodes");
         text(c,"Sorted by combined traffic at last refresh",13,muted,false);
+        for(String ip:data.printerHealth.keySet())
+            text(c,data.knownPrinters.get(ip)+" · "+ip+"\n"+data.printerHealth.get(ip),14,accent,true);
         Button printers=new Button(this);
         printers.setText("Find printers");
         printers.setOnClickListener(v->PrinterDialog.open(this, router.host));
@@ -554,6 +557,6 @@ public final class MainActivity extends Activity {
         Compatibility.render(this);
         if(data.editable)Advanced.render(this);
         button(body,"Disconnect / switch router",true,this::logout);
-        text(body,"MyXiaomiRouter for Android   ·   0.9.0",12,muted,false);
+        text(body,"MyXiaomiRouter for Android   ·   0.11.0",12,muted,false);
     }
 }

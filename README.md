@@ -1,6 +1,8 @@
 # MyXiaomiRouter for Windows 11, Raspberry Pi OS and Android
 
-**Xiaomi and Redmi sign-in** · Enter the router's LAN address and its local administrator password. Leave the username as **admin** for a password-only MiWiFi page. Change it only if your device uses another local account. The app recognizes SHA-256 and older SHA-1 MiWiFi challenges with supported page metadata. Unknown methods stop before credentials are submitted. ISP-specific portals, cloud-only login and other authentication protocols may be incompatible. Firmware outside the validated BE6500 RN02 1.0.64 configuration stays read-only. AX3000 and Redmi hardware require live verification.
+**Xiaomi and Redmi sign-in** · Enter the router's LAN address and its local administrator password. Leave the username as **admin** for a password-only MiWiFi page. Change it only if your device uses another local account. The app recognizes SHA-256 and older SHA-1 MiWiFi challenges with supported page metadata. Unknown methods stop before credentials are submitted. ISP-specific portals, cloud-only login and other authentication protocols may be incompatible. Other firmware uses per-setting checks. AX3000 and Redmi hardware require live verification.
+
+**Detected settings** · On other compatible firmware, open Overview in Windows or the LAN/Pi settings dashboard, or Router details on Android. The app checks the authenticated web interface for a known save action and reads the current value. It can offer router name, status LED, target wake time, automatic channel adjustment, multi-link operation, Xiaomi IoT relay and UPnP. Discovery sends no changes. Review one change at a time. The app rechecks the firmware and previous value before saving and reads back the result. A listed action can still be rejected by firmware. If verification fails, refresh before retrying. Other settings remain protected.
 
 **Expandable network tree** · On Windows and the LAN dashboard, select Devices in the Overview or Internet network path to expand the tree. Filter by connection or select a node for details. Select Devices again to collapse it.
 
@@ -10,16 +12,16 @@ Open the LAN dashboard and choose **Enable browser notifications** to receive de
 
 **Android** · Open Devices → Printers → Refresh printers. Discovery, toner checks and controls are user-initiated. No printer tasks run in the background.
 
-## Downloads · v1.0.16
+## Downloads · v1.0.17
 
 Open **Internet → WAN performance assessment** for throughput, loss, jitter and bufferbloat graphs. The active test leaves routing alone. Comparing links in failover mode temporarily switches the network on Windows and Pi.
 
 | Platform | Download |
 | --- | --- |
-| Windows 11 | [Desktop](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.16/MyXiaomiRouter.exe) · [LAN dashboard](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.16/MyXiaomiRouter-LAN.exe) |
-| Android 8+ | [APK · 0.13.0 preview](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.16/MyXiaomiRouter-Android.apk) |
-| Raspberry Pi | [Native package](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.16/MyXiaomiRouter-Pi.tar.gz) · [Docker bundle](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.16/MyXiaomiRouter-Pi-Docker-bundle.tar) |
-| Docker ARM64 | [Image archive](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.16/MyXiaomiRouter-linux-arm64.tar.gz) · [SHA-256 checksums](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.16/SHA256SUMS.txt) |
+| Windows 11 | [Desktop](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.17/MyXiaomiRouter.exe) · [LAN dashboard](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.17/MyXiaomiRouter-LAN.exe) |
+| Android 8+ | [APK · 0.14.0 preview](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.17/MyXiaomiRouter-Android.apk) |
+| Raspberry Pi | [Native package](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.17/MyXiaomiRouter-Pi.tar.gz) · [Docker bundle](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.17/MyXiaomiRouter-Pi-Docker-bundle.tar) |
+| Docker ARM64 | [Image archive](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.17/MyXiaomiRouter-linux-arm64.tar.gz) · [SHA-256 checksums](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.17/SHA256SUMS.txt) |
 
 ```sh
 docker pull ghcr.io/rafaeltechhub/myxiaomirouter:latest
@@ -27,7 +29,7 @@ docker pull ghcr.io/rafaeltechhub/myxiaomirouter:latest
 
 The [Android preview](android/README.md) connects directly to the router. It has its own version and a smaller feature set than the desktop and LAN apps.
 
-This independent English-language router manager includes a native Windows application and an optional HTTPS dashboard for phones and computers on a trusted LAN. Xiaomi BE6500 (RN02) China firmware 1.0.64 is the validated configuration target. Other compatible firmware opens in read-only mode.
+This independent English-language router manager includes a native Windows application and an optional HTTPS dashboard for phones and computers on a trusted LAN. Xiaomi BE6500 (RN02) China firmware 1.0.64 is the validated configuration target. Other compatible firmware uses per-setting detection.
 
 ## Connecting to your router
 
@@ -82,7 +84,7 @@ In the desktop app or the LAN dashboard's full settings, open **Overview** or **
 
 Choose **Show disconnect history** for events matching the selected MAC address. For all devices, open **System → Read router logs** and filter by Wi-Fi, Channel or WAN. Times come from the router. The app reads supported events from retained logs in memory. Roaming, sleep and changes to a device's private MAC address can affect this history. Keep raw system log downloads private because they may contain passwords.
 
-## [Release v1.0.16](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/tag/v1.0.16)
+## [Release v1.0.17](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/tag/v1.0.17)
 
 **Network map** — Open Connected devices (Devices on Android) to see all clients together. Select a node for details or filter by connection. Icons suggest device types from names and fall back to the connection type when a name is unfamiliar. Use the MAC address to confirm identity.
 
@@ -178,13 +180,13 @@ For a new installation, use the commands below on a 64-bit Pi with Docker Engine
 
 ```sh
 sudo systemctl enable --now docker
-sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.16
+sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.17
 sudo docker run -d --name myxiaomi --network host --restart unless-stopped \
   --stop-timeout 90 --cap-drop ALL --security-opt no-new-privileges:true \
   -e LAN_ADDRESS=192.168.31.50 \
   -v myxiaomi-data:/var/lib/myxiaomi \
   --tmpfs /run/myxiaomi:mode=0700,uid=10001,gid=10001 \
-  ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.16
+  ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.17
 sudo docker ps --filter name=myxiaomi
 sudo docker exec -it myxiaomi python pi_server.py pair
 ```
@@ -206,8 +208,8 @@ Use the current [compose.yaml](compose.yaml) from this repository. In a new dire
 ```sh
 sudo systemctl enable --now docker
 curl -fsSLO https://raw.githubusercontent.com/RafaelTechHub/MyXiaomiRouter/main/compose.yaml
-printf 'LAN_ADDRESS=192.168.31.50\nMYXIAOMI_IMAGE=ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.16\n' > .env
-sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.16
+printf 'LAN_ADDRESS=192.168.31.50\nMYXIAOMI_IMAGE=ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.17\n' > .env
+sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.17
 sudo docker compose up -d
 sudo docker compose ps
 sudo docker compose exec myxiaomi python pi_server.py pair
@@ -347,7 +349,7 @@ Profiles are stored in %LOCALAPPDATA%/MyXiaomiRouter/routers.json with an addres
 ### Compatibility
 
 - Xiaomi BE6500 (RN02) firmware 1.0.64 has a configuration adapter. Menu entries also depend on available responses and dual-WAN mode.
-- Other models and releases that accept the existing Xiaomi sign-in challenge and return management status open in read-only mode. Depending on available responses, the app displays identity, connected devices, WAN details, Wi-Fi networks, DHCP and reservations. Firmware installation, routing changes and configuration forms are unavailable.
+- Other models and releases that accept the existing Xiaomi sign-in challenge and return management status open with individually detected settings. Depending on available responses, the app displays identity, connected devices, WAN details, Wi-Fi networks, DHCP and reservations. Firmware installation and routing changes remain unavailable.
 - Detection runs after sign-in at the address you supply. Routers using an incompatible login protocol or status interface cannot connect. Compatibility outside RN02 was tested with simulated responses. No alternative hardware or regional firmware has been verified.
 
 ## Sign-in options
@@ -361,7 +363,7 @@ Use a trusted wired connection. Plain HTTP is available for initial setup. The s
 
 See the [screen comparison and verification notes](PARITY.md). Use **Internet → Check uplinks and DNS** for router diagnostics. Speed test contacts an external service only when selected.
 
-Refresh rereads the router and discards unsaved edits. The interface detects data sources independently. An unavailable control can indicate a rejected read or expired session. Reconnect before retrying. Writes require RN02 firmware 1.0.64. A firmware upgrade to another release makes subsequent configuration read-only until its API is validated.
+Refresh rereads the router and discards unsaved edits. The interface detects data sources independently. An unavailable control can indicate a rejected read or expired session. Reconnect before retrying. Full configuration requires RN02 firmware 1.0.64. After an upgrade, refresh to detect available controls.
 
 - Overview shows uptime, traffic and identity. Devices searches clients and controls internet access. Internet shows current WAN details.
 - Wireless edits SSIDs, security, passwords, visibility and transmit power. Enter the desired Wi-Fi password before saving. Wi-Fi features manages TWT, MLO, automatic channel adjustment, IoT relay and mesh roaming.

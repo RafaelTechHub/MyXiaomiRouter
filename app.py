@@ -624,6 +624,10 @@ class App(tk.Tk):
                     ("Connection", "HTTPS" if self.r.https else "HTTP"),
                 ],
             )
+            if self.data.get("detected"):
+                import model_controls
+                model_controls.render(self)
+                return
             self.ui.label(
                 self.card("Read-only compatibility mode"),
                 "This model or firmware has not been validated for changes. The tabs show the information available from this router. Refresh to check again.",

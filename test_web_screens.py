@@ -257,6 +257,21 @@ class Screens(unittest.TestCase):
         self.assertIn("Save wireless settings", self.draw())
         self.assertFalse(self.r.posts)
 
+    def test_detected_control(self):
+        from test_model_controls import Device
+        self.r = Device()
+        self.w = BrowserScreens(self.r, "192.168.31.22", compatibility=True)
+        self.addCleanup(self.w.close)
+        self.w.loaded(s.snapshot(self.r))
+        self.assertIn("Target wake time", self.draw())
+        with patch("app.network_snapshot", side_effect=s.snapshot):
+            self.click("Enable")
+            self.draw()
+            self.assertFalse(self.r.posts)
+            self.confirm()
+            self.assertIn("Disable", self.draw())
+            self.assertEqual(self.r.posts, [("xqnetwork/set_twt", {"on": 1})])
+
     def test_compatibility_pages(self):
         self.r.https = True
         view = BrowserScreens(self.r, "192.168.31.22", compatibility=True)

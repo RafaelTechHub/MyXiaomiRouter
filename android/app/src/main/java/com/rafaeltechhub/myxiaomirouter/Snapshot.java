@@ -6,6 +6,7 @@ import org.json.*;
 final class Snapshot {
     static final String DASH="—";
     String model, firmware, name, policy="Single WAN";
+    final Map<ModelControl,List<String>> detected=new LinkedHashMap<>();
     boolean editable, hasClients;
     long uptime;
     double down,up;
@@ -101,6 +102,7 @@ final class Snapshot {
         d.model=value(hw.opt("platform"),hw.opt("model"));
         d.firmware=value(hw.opt("version"));
         d.editable=supported(status);
+        if(!d.editable && ModelControl.matches(d,status))ModelControl.detect(r,d);
         d.name=value(r.optional(RouterClient.NAME).opt("name"),"Xiaomi router");
         d.clients(r.optional("misystem/devicelist"));
         JSONObject wifi=r.optional("xqnetwork/wifi_detail_all");

@@ -549,10 +549,29 @@ public final class MainActivity extends Activity {
                         data.name=saved;prefs.edit().putString("name."+current.host,saved).apply();draw();notice.setText("Name verified on router");
                     }));
             });
-        }else text(c,"Read-only compatibility mode",13,accent,true);
+        }else if(data.detected.isEmpty())text(c,"Read-only compatibility mode",13,accent,true);
+        else {
+            LinearLayout controls=card("Detected settings");
+            Snapshot before=data;
+            RouterClient current=router;
+            before.detected.forEach((control,values)->{
+                String value=values.get(0);
+                boolean rename=control==ModelControl.NAME;
+                EditText entry=rename?input(controls,control.title,value,false):null;
+                String toggle=value.equals("1")?"Disable ":"Enable ";
+                button(controls,rename?"Review name":toggle+control.title,false,()->{
+                    String next=rename?entry.getText().toString():value.equals("1")?"0":"1";
+                    if(!control.valid(next)){notice.setText("Use 1–31 bytes without surrounding spaces or < > &.");return;}
+                    confirm(rename?"Rename to "+next+"?":toggle+control.title+"?",
+                        current.host+" · "+(control==ModelControl.UPNP?"UPnP can open incoming ports.":"Wireless changes may disconnect clients."),
+                        ()->run("Saving and verifying…",()->{current.saveDetected(before,control,next);return next;},
+                            saved->load(current,null,null)));
+                });
+            });
+        }
         Compatibility.render(this);
         if(data.editable)Advanced.render(this);
         button(body,"Disconnect / switch router",true,this::logout);
-        text(body,"MyXiaomiRouter for Android   ·   0.13.0",12,muted,false);
+        text(body,"MyXiaomiRouter for Android   ·   0.14.0",12,muted,false);
     }
 }

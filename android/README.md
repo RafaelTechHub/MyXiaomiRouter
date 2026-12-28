@@ -1,6 +1,8 @@
-# MyXiaomiRouter for Android · 0.13.0 preview
+# MyXiaomiRouter for Android · 0.14.0 preview
 
-**Xiaomi and Redmi sign-in** · Enter the router's LAN address and its local administrator password. Leave the username as **admin** for a password-only MiWiFi page. Change it only if your device uses another local account. The app recognizes SHA-256 and older SHA-1 MiWiFi challenges with supported page metadata. Unknown methods stop before credentials are submitted. ISP-specific portals, cloud-only login and other authentication protocols may be incompatible. Firmware outside the validated BE6500 RN02 1.0.64 configuration stays read-only. AX3000 and Redmi hardware require live verification.
+**Xiaomi and Redmi sign-in** · Enter the router's LAN address and its local administrator password. Leave the username as **admin** for a password-only MiWiFi page. Change it only if your device uses another local account. The app recognizes SHA-256 and older SHA-1 MiWiFi challenges with supported page metadata. Unknown methods stop before credentials are submitted. ISP-specific portals, cloud-only login and other authentication protocols may be incompatible. Other firmware uses per-setting checks. AX3000 and Redmi hardware require live verification.
+
+**Detected settings** · On other compatible firmware, open Overview in Windows or the LAN/Pi settings dashboard, or Router details on Android. The app checks the authenticated web interface for a known save action and reads the current value. It can offer router name, status LED, target wake time, automatic channel adjustment, multi-link operation, Xiaomi IoT relay and UPnP. Discovery sends no changes. Review one change at a time. The app rechecks the firmware and previous value before saving and reads back the result. A listed action can still be rejected by firmware. If verification fails, refresh before retrying. Other settings remain protected.
 
 **Printers on demand** · Open Devices → Printers. Only **Refresh printers** starts discovery and reads supply levels. The dashboard retains the last results during the session. Reopening it or refreshing router data does not poll printers. Select a printer's controls or choose **Enter printer IP** for an IPP queue check. A test page requires explicit confirmation. No printer scheduler, background notifications or boot permissions are used. Battery Saver also slows visible Home traffic updates from five to twenty seconds.
 
@@ -10,7 +12,7 @@ This is a native Android app for Android 8.0 and later. It connects to a Xiaomi 
 
 ## Install
 
-1. [Download Android 0.13.0](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.16/MyXiaomiRouter-Android.apk). This preview uses the same development signing key as 0.5.0.
+1. [Download Android 0.14.0](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.17/MyXiaomiRouter-Android.apk). This preview uses the same development signing key as 0.5.0.
 2. Open the APK in the phone's Files app. If Android asks, allow installation for that file manager only. Revoke that permission after installation.
 3. Join the router's Wi-Fi, open MyXiaomiRouter and enter the router address and administrator password. The default address is `192.168.31.1`.
 4. For HTTPS, compare the SHA-256 fingerprint with a trusted copy before accepting. You can compare it with **Review certificate** in the Windows app for the same router. If the certificate changes, verify it independently before forgetting and re-adding the profile. HTTP requires explicit confirmation and does not encrypt router traffic.
@@ -70,7 +72,7 @@ Open **Router → Backup & firmware** on RN02 1.0.64. Keep the app open during t
 2. **Review backup** sends a trusted archive from this router (up to 16 MiB) to the router. Check only the sections you intend to replace. The app checks the archive again before restoring. Avoid concurrent administration. You may need the old Wi-Fi or admin password afterward.
 3. **Inspect firmware** reads a local RN02 release image up to 128 MiB. Verify the displayed SHA-256 against a trusted source. The app checks layout, model, version and file consistency but cannot establish publisher authenticity. It blocks older versions. Approve installation only after backing up.
 4. **Check online** asks the router for an update. Use **Update status** to refresh download progress, stop a download or approve installation. Only approve a download you initiated.
-5. Leave power connected throughout installation. After reboot, reconnect and check firmware and settings. An accepted request does not guarantee successful installation. If a transfer times out, check router state before trying again. Unrecognized firmware opens in read-only mode.
+5. Leave power connected throughout installation. After reboot, reconnect and check firmware and settings. An accepted request does not guarantee successful installation. If a transfer times out, check router state before trying again. Unrecognized firmware uses per-setting checks.
 
 **Router → Advanced networking** includes MAC cloning, Ethernet negotiation, IPv6 firewall, WAN IPv6 modes and LAN client addressing. Keep a record of existing values. A change can interrupt access.
 

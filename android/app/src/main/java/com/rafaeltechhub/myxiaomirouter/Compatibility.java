@@ -47,7 +47,7 @@ final class Compatibility {
 
     static Map<String,String> features(Snapshot d){
         Map<String,String> rows=new LinkedHashMap<>();
-        rows.put("Router settings",d.editable?"Editable":"Read only");
+        rows.put("Router settings",d.editable?"Editable":d.detected.isEmpty()?"Read only":d.detected.size()+" editable");
         rows.put("Device list",d.hasClients?"Available":"No data");
         rows.put("Wi-Fi details",d.wireless.isEmpty()?"No data":"Available");
         rows.put("Dual WAN",!d.wan2.isEmpty()?"Enabled":"Single WAN".equals(d.policy)?"Off":"Unknown");

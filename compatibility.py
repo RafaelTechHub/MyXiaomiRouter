@@ -87,7 +87,7 @@ def render(app):
     count = sum(state in {"Available", "Read only"} for _, _, state in entries)
     card = app.card("Router compatibility")
     ui.label(card, f"{model}   ·   Firmware {version}", 12, BLUE, True)
-    access = "Validated for changes" if validated else "Read-only access"
+    access = "Validated for changes" if validated else (f"{len(app.data['detected'])} editable settings" if app.data.get("detected") else "Read-only access")
     ui.label(card, f"{access}   ·   {count} of {len(entries)} feature pages available")
     controls = ui.panel(card)
     detail = ui.panel(card)

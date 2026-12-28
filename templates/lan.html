@@ -49,7 +49,7 @@ details form{padding:12px 0}.pill{background:#dff7ec;color:#11684d;border-radius
 {% if notice %}<p class="notice">{{notice}}</p>{% endif %}
 {% include 'printer-alerts.html' %}
 <section class="hero"><small>{{model}} &nbsp; / &nbsp; {{host}}</small><h1>{{name}}</h1>
-{{'Connected' if editable else 'Read-only compatibility mode'}}</section>
+{{'Connected' if editable else 'Check detected settings in Overview'}}</section>
 <p><a href="/settings">See supported features and choose whether to check for router firmware updates →</a></p>
 <div class="grid">{% for title,value,unit in [('Download',down,'Mbps'),('Upload',up,'Mbps'),('Online',online,'devices')] %}<div class="stat"><small>{{title}}</small><b>{{value}}</b><small>{{unit}}</small></div>{% endfor %}</div>
 <nav><a class="secondary" href="/settings">{{'All settings & tests' if editable else 'Router details'}} →</a>

@@ -326,6 +326,10 @@ def snapshot(r):
                     result[path] = {key: clean(value)} if key else clean(value)
             except (RuntimeError, KeyError, TypeError, ValueError):
                 continue
+        import model_controls
+        controls = model_controls.detect(r, result)
+        if controls:
+            result["detected"] = controls
         return result
     for path in (
         NAME,

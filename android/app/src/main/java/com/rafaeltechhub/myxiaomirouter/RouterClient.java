@@ -243,6 +243,12 @@ final class RouterClient {
     }
     JSONObject change(String path,Map<String,String> fields,boolean query)throws Exception{
         if(!Snapshot.supported(get(STATUS)))throw new Rejected();
+        return sendChange(path,fields,query);
+    }
+    String controlPage(ModelControl control)throws Exception{
+        return request(session.substring(0,session.length()-5)+"/web/"+control.page,null);
+    }
+    private JSONObject sendChange(String path,Map<String,String> fields,boolean query)throws Exception{
         StringBuilder form=new StringBuilder();
         for(Map.Entry<String,String> e:fields.entrySet()){
             if(form.length()>0)form.append('&');
@@ -253,6 +259,21 @@ final class RouterClient {
         JSONObject reply=new JSONObject(request(session+path,form.toString()));
         if(reply.optInt("code",-1)!=0)throw new Rejected();
         return reply;
+    }
+    void saveDetected(Snapshot data,ModelControl control,String next)throws Exception{
+        List<String> previous=data.detected.get(control);
+        if(previous==null||!control.valid(next)||!ModelControl.matches(data,get(STATUS))
+                ||!previous.equals(control.read(this,controlPage(control))))throw new Rejected();
+        if(previous.get(0).equals(next))return;
+        Map<String,String> fields=new LinkedHashMap<>();
+        fields.put(control.param,next);
+        if(control==ModelControl.NAME)fields.put("locale",previous.get(1));
+        sendChange(control.write,fields,control==ModelControl.NAME||control==ModelControl.UPNP);
+        for(int i=1;i<=3;i++){
+            Thread.sleep(500L*i);
+            if(Arrays.asList(next,previous.get(1)).equals(control.read(this,controlPage(control))))return;
+        }
+        throw new IOException();
     }
     void rename(String name) throws Exception {
         if(!name.equals(name.trim())||name.isEmpty()||name.getBytes(UTF_8).length>31||

@@ -79,7 +79,7 @@ class Navigation:
             self.control(line, title, command, OCEAN).pack(side="right", padx=3)
         info = f"{model}   ·   {version}    /    {root.last}"
         if not writable:
-            info += "    /    Read only"
+            info += "    /    Compatibility"
         tk.Label(line, text=info, bg=OCEAN, fg="#e4f3ff",
                  font=("Segoe UI", 10)).pack(side="left")
         self.nav = tk.Frame(self.header, bg=DEEP)

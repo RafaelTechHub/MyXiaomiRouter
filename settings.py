@@ -298,6 +298,7 @@ def snapshot(r):
         raise RuntimeError("Unsupported router status format.")
     if not validated(result):
         # Only common read endpoints. Retain allowlisted fields for display.
+        candidates = {}
         for path, key, fields in (
             (NAME, None, "name"),
             (DEV, "list", "name oname ip mac online"),
@@ -308,6 +309,7 @@ def snapshot(r):
         ):
             try:
                 value = r.api(path)
+                candidates[path] = value
                 if key:
                     value = value[key]
 
@@ -327,7 +329,9 @@ def snapshot(r):
             except (RuntimeError, KeyError, TypeError, ValueError):
                 continue
         import model_controls
-        controls = model_controls.detect(r, result)
+        pages = {}
+        controls = model_controls.detect(r, result, pages=pages)
+        model_controls.network(r, result, candidates, pages)
         if controls:
             result["detected"] = controls
         return result

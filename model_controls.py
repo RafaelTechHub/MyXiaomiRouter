@@ -17,8 +17,10 @@ CONTROLS = {
 }
 
 
-def detect(r, data, only=None):
-    found, pages = {}, {}
+def detect(r, data, only=None, pages=None):
+    found = {}
+    if pages is None:
+        pages = {}
     if any(v.strip() in ("", "Unknown") for v in s.identity(data)):
         return found
     for title, (page, read, key, write, _) in CONTROLS.items():
@@ -100,3 +102,132 @@ def render(app):
             ui.label(row, title + (" · On" if value == "1" else " · Off"), 11, side="left")
             ui.button(row, "Disable" if value == "1" else "Enable",
                       lambda t=title, v=value: review(t, str(1 - int(v))), False)
+
+
+# Only these forms use the compatible-firmware path. Never retain raw credentials.
+FORMS = {
+    s.WIFI: ("Wireless", "setting/wifi", "xqnetwork/set_all_wifi"),
+    s.DHCP: ("DHCP", "setting/lannetset", "xqnetwork/set_lan_dhcp"),
+    s.WAN: ("Internet", "setting/wan", "xqnetwork/set_wan"),
+}
+
+
+def advertised(page, endpoint):
+    return isinstance(page, str) and bool(re.search(
+        r"/api/" + re.escape(endpoint) + r"""(?=['"?#\s])""", page))
+
+
+def configuration(path, reply):
+    import advanced
+    info = reply["info"]
+    if path == s.WIFI:
+        s.require(str(reply["bsd"]) in ("0", "1") and len(info) == 2, "Unsupported radios")
+        radios = []
+        for x in info:
+            keys = "ssid ssid_len_limit channel status bandwidth hidden encryption txpwr"
+            radio = {k: x[k] for k in keys.split()}
+            s.require(isinstance(x["ssid"], str) and x["ssid"].strip()
+                      and str(x["hidden"]) in ("0", "1") and str(x["status"]) in ("0", "1")
+                      and str(x["bandwidth"]).isdigit() and int(x["ssid_len_limit"]) > 0
+                      and x["encryption"] in s.SEC.values() and x["txpwr"] in s.POWER.values(),
+                      "Unsupported radio settings")
+            if x["channel"] != "auto":
+                s.number(x["channel"], 0, 196)
+            radios.append(radio)
+        return dict(info=radios, bsd=reply["bsd"])
+    if path == s.DHCP:
+        s.dhcp_payload(reply, s.dhcp_values(reply))
+        keys = "ignore start limit startip endip leasetimeNum leasetimeUnit dns1 dns2 router"
+        lan = info["lanIp"][0]
+        clean = {k: info[k] for k in keys.split() if k in info}
+        clean["lanIp"] = [dict(ip=lan["ip"], mask=lan["mask"])]
+        return dict(info=clean)
+    details = info["details"]
+    s.require(details["wanType"] == "dhcp" and str(details["peerdns"]) in ("0", "1"),
+              "Requires a DHCP uplink")
+    dns = [] if str(details["peerdns"]) == "1" else details["dns"]
+    s.require(isinstance(dns, list) and len(dns) <= 2 and
+              (str(details["peerdns"]) == "1" or bool(dns)), "Unsupported DNS")
+    fields = dict(zip(("dns1", "dns2"), dns + ["", ""]))
+    advanced.wan_payload("DHCP", fields, None)
+    return fields
+
+
+def network(r, data, candidates, pages):
+    if any(v.strip() in ("", "Unknown") for v in s.identity(data)):
+        return
+    upgrade = pages.get("setting/upgrade")
+    if advertised(upgrade, "xqsystem/check_rom_update"):
+        data["firmware_check"] = True
+        try:
+            state = r.api("xqsystem/upgrade_status")
+            code = s.number(state["status"], 0, 12)
+            text = {3: "Downloading", 5: "Awaiting installation", 6: "Download failed",
+                    7: "Storage full", 8: "Download failed", 9: "Verification failed",
+                    10: "Installation failed", 11: "Awaiting installation",
+                    12: "Awaiting installation"}.get(code, f"Router status {code}")
+            if code == 3:
+                text += f" · {s.number(state['percent'], 0, 100)}%"
+            data["update_status"] = text
+        except (RuntimeError, KeyError, TypeError, ValueError):
+            pass
+    if advertised(upgrade, "xqsystem/upload_rom"):
+        data["firmware_upload"] = True
+    for read, (name, page, write) in FORMS.items():
+        if read not in data:
+            continue
+        try:
+            if page not in pages:
+                pages[page] = r.request(r.prefix + "/web/" + page, html=True)
+            if advertised(pages[page], write):
+                config = configuration(read, candidates[read])
+                data.setdefault("forms", {})[name] = config
+                if read != s.WAN:
+                    data[read] = config
+        except (RuntimeError, KeyError, ValueError, IndexError, AttributeError, TypeError):
+            continue
+
+
+def apply_form(r, data, read, write, payload, check, get):
+    name, page, endpoint = FORMS[read]
+    previous = data.get("forms", {}).get(name)
+    s.require(previous and write == endpoint and get == (read == s.DHCP),
+              "Unsupported configuration.")
+    s.require(s.identity({s.STATUS: r.api(s.STATUS)}) == s.identity(data)
+              and advertised(r.request(r.prefix + "/web/" + page, html=True), endpoint)
+              and configuration(read, r.api(read)) == previous,
+              "Configuration changed. Refresh before saving.")
+    if read == s.WAN:
+        import advanced
+        s.require(payload == advanced.wan_payload("DHCP", payload, None), "Invalid WAN mode.")
+    elif read == s.DHCP:
+        s.require(payload.get("ignore") == 0 and "leasetime" in payload, "Invalid pool.")
+    else:
+        s.require(payload["bsd"] == int(previous["bsd"]), "Keep current band steering.")
+    if get:
+        r.api(endpoint + "?" + urlencode(payload))
+    else:
+        r.api(endpoint, payload)
+    for delay in (1, 2, 4, 6):
+        time.sleep(delay)
+        try:
+            if check(r.api(read)):
+                return True
+        except (RuntimeError, KeyError, TypeError, ValueError, IndexError):
+            continue
+    raise RuntimeError("Change sent but unconfirmed. Reconnect and refresh before retrying.")
+
+
+def wan(app):
+    import advanced
+    card = app.card("WAN · DHCP")
+    app.ui.label(card, "Leave both fields empty for ISP DNS. The connection stays on DHCP.")
+    fields = {k: app.ui.field(card, label, app.data["forms"]["Internet"][k])
+              for k, label in (("dns1", "Primary DNS"), ("dns2", "Secondary DNS"))}
+
+    def review():
+        payload = advanced.wan_payload("DHCP", {k: v.get().strip() for k,v in fields.items()}, None)
+        app.apply("Update DNS on the primary DHCP uplink.", s.WAN, FORMS[s.WAN][2],
+                  payload, lambda reply: advanced.wan_matches(reply, payload))
+
+    app.submit(card, "Save WAN DNS", review)

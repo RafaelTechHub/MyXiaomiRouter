@@ -260,6 +260,24 @@ final class RouterClient {
         if(reply.optInt("code",-1)!=0)throw new Rejected();
         return reply;
     }
+    String formPage(NetworkForm form)throws Exception{
+        return request(session.substring(0,session.length()-5)+"/web/setting/"+form.page,null);
+    }
+    void saveForm(Snapshot d,String path,Map<String,String> fields,boolean query)throws Exception{
+        for(NetworkForm form:d.forms){
+            if(!form.write.equals(path))continue;
+            if(query!=(form==NetworkForm.DHCP)||!ModelControl.matches(d,get(STATUS))
+                ||!NetworkForm.advertised(formPage(form),path))throw new Rejected();
+            JSONObject live=get(form.read);
+            if(!form.supports(live))throw new Rejected();
+            if(form==NetworkForm.DHCP&&!"0".equals(fields.get("ignore")))throw new Rejected();
+            if(form==NetworkForm.WAN&&!"dhcp".equals(fields.get("wanType")))throw new Rejected();
+            if(form==NetworkForm.WIFI&&!live.optString("bsd").equals(fields.get("bsd")))throw new Rejected();
+            sendChange(path,fields,query);
+            return;
+        }
+        throw new Rejected();
+    }
     void saveDetected(Snapshot data,ModelControl control,String next)throws Exception{
         List<String> previous=data.detected.get(control);
         if(previous==null||!control.valid(next)||!ModelControl.matches(data,get(STATUS))

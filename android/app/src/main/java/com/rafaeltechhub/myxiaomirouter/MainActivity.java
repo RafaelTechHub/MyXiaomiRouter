@@ -549,7 +549,7 @@ public final class MainActivity extends Activity {
                         data.name=saved;prefs.edit().putString("name."+current.host,saved).apply();draw();notice.setText("Name verified on router");
                     }));
             });
-        }else if(data.detected.isEmpty())text(c,"Read-only compatibility mode",13,accent,true);
+        }else if(data.detected.isEmpty())text(c,data.forms.isEmpty()?"Read-only compatibility mode":"See Advanced settings",13,accent,true);
         else {
             LinearLayout controls=card("Detected settings");
             Snapshot before=data;
@@ -570,8 +570,8 @@ public final class MainActivity extends Activity {
             });
         }
         Compatibility.render(this);
-        if(data.editable)Advanced.render(this);
+        Advanced.render(this);
         button(body,"Disconnect / switch router",true,this::logout);
-        text(body,"MyXiaomiRouter for Android   ·   0.14.0",12,muted,false);
+        text(body,"MyXiaomiRouter for Android   ·   0.15.0",12,muted,false);
     }
 }

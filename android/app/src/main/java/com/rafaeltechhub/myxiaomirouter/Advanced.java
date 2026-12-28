@@ -16,22 +16,51 @@ final class Advanced {
     static final String PORTS="misystem/get_ps_map", SERVICE="misystem/get_ps_service?service=";
     private final MainActivity a;
     private final RouterClient r;
+    private final Snapshot profile;
     private final LinearLayout pane;
     interface Reader { void show(JSONObject value); }
     interface Builder { void build() throws Exception; }
 
     static void render(MainActivity a){
-        if(a.data.editable)new Advanced(a);
+        if(a.data.editable||!a.data.forms.isEmpty())new Advanced(a);
     }
 
     private Advanced(MainActivity activity){
-        a=activity;r=a.router;
+        a=activity;r=a.router;profile=a.data;
         LinearLayout c=a.card("Advanced settings");
+        pane=a.box(c,false);
+        if(!profile.editable){
+            for(NetworkForm form:profile.forms)a.button(c,form.title,false,()->read(form.read,x->{
+                if(!form.supports(x)){note("Settings changed. Refresh first.");return;}
+                if(form==NetworkForm.DHCP)dhcp(x);
+                else if(form==NetworkForm.WIFI)wifi(x);
+                else wanDns(x);
+            }));
+            return;
+        }
         a.button(c,"DHCP server",false,()->read(DHCP,this::dhcp));
         a.button(c,"Wireless networks",false,()->read(WIFI,this::wifi));
         a.button(c,"Ethernet ports",false,()->read(PORTS,this::ports));
         a.button(c,"Wi-Fi features and UPnP",false,this::switches);
-        pane=a.box(c,false);
+    }
+
+    private void wanDns(JSONObject x){
+        final String[] old;
+        try{old=NetworkForm.dns(x);}catch(Exception bad){note("Unsupported WAN DNS.");return;}
+        note("Primary DHCP uplink. Leave both fields blank to use ISP DNS.");
+        EditText first=edit("Primary DNS",old[0],false),second=edit("Secondary DNS",old[1],false);
+        review("Review WAN DNS",()->{
+            String one=val(first).trim(),two=val(second).trim();
+            check(!one.isEmpty()||two.isEmpty(),"Enter primary DNS first.");
+            if(!one.isEmpty())address(one);
+            if(!two.isEmpty())address(two);
+            Map<String,String> p=new LinkedHashMap<>();
+            p.put("wanType","dhcp");p.put("dns1",one);p.put("dns2",two);
+            p.put("autoset",one.isEmpty()?"1":"0");
+            save(one.isEmpty()?"Use ISP DNS":"Use DNS "+one+" "+two,NetworkForm.WAN.write,p,false,
+                ()->Arrays.equals(old,NetworkForm.dns(r.get(NetworkForm.WAN.read))),
+                ()->Arrays.equals(new String[]{one,two},NetworkForm.dns(r.get(NetworkForm.WAN.read))));
+        });
     }
 
     private static final String[][] SWITCHES={
@@ -100,7 +129,8 @@ final class Advanced {
         a.confirm("Review changes",detail+"\n\nApply to "+r.host+"? Connections may be interrupted.",()->
             a.run("Saving and checking router settings…",()->{
                 if(!unchanged.call())return "Configuration changed. Refresh before saving.";
-                r.change(path,fields,get);
+                if(profile.editable)r.change(path,fields,get);
+                else r.saveForm(profile,path,fields,get);
                 for(int i=1;i<=3;i++){
                     Thread.sleep(600L*i);
                     if(verified.call())return "";
@@ -164,7 +194,7 @@ final class Advanced {
         a.field(pane,"DHCP",enabled?"Enabled":"Disabled");
         Callable<Boolean> unchanged=()->same(x,r.get(DHCP).optJSONObject("info"),
             "lanIp ignore start end limit startip endip leasetimeNum leasetimeUnit dns1 dns2 router");
-        if(enabled)a.button(pane,"Disable DHCP",false,()->save(
+        if(enabled&&profile.editable)a.button(pane,"Disable DHCP",false,()->save(
             "Stop issuing LAN addresses. Devices may lose access without another DHCP server.",
             NET+"set_lan_dhcp",Collections.singletonMap("ignore","1"),true,unchanged,
             ()->r.get(DHCP).getJSONObject("info").optInt("ignore",-1)==1));

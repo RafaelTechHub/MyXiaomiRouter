@@ -37,7 +37,7 @@ final class Compatibility {
     }
     static void verify(Snapshot d,JSONObject status)throws WanSettings.Problem{
         JSONObject hw=Snapshot.obj(status,"hardware");
-        if(!eligible(d)||!d.model.equals(hw.optString("platform"))||!d.firmware.equals(hw.optString("version")))
+        if(!eligible(d)||!(d.model.equals(hw.optString("platform"))||(d.checkAdvertised&&ModelControl.matches(d,status)))||!d.firmware.equals(hw.optString("version")))
             throw new WanSettings.Problem("Could not verify the router model and firmware. Refresh before checking again.");
     }
     static String check(RouterClient router,Snapshot d)throws Exception{
@@ -47,7 +47,7 @@ final class Compatibility {
 
     static Map<String,String> features(Snapshot d){
         Map<String,String> rows=new LinkedHashMap<>();
-        rows.put("Router settings",d.editable?"Editable":d.detected.isEmpty()?"Read only":d.detected.size()+" editable");
+        rows.put("Router settings",d.editable?"Editable":d.detected.isEmpty()&&d.forms.isEmpty()?"Read only":(d.detected.size()+d.forms.size())+" editable");
         rows.put("Device list",d.hasClients?"Available":"No data");
         rows.put("Wi-Fi details",d.wireless.isEmpty()?"No data":"Available");
         rows.put("Dual WAN",!d.wan2.isEmpty()?"Enabled":"Single WAN".equals(d.policy)?"Off":"Unknown");
@@ -59,6 +59,9 @@ final class Compatibility {
             rows.put("Dynamic DNS","Router → Network services");
             rows.put("VPN and QoS","Single WAN".equals(d.policy)?"Available":"Requires single WAN");
         }
+        for(NetworkForm form:d.forms)rows.put(form.title,"Advanced settings");
+        if(d.uploadAdvertised)rows.put("Firmware upload","Detected · Installation locked");
+        if(!d.upgradeStatus.isEmpty())rows.put("Firmware update",d.upgradeStatus);
         rows.put("Firmware check",eligible(d)?"On request":"Unknown version or model");
         return rows;
     }

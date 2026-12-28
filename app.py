@@ -628,6 +628,8 @@ class App(tk.Tk):
                 import model_controls
                 model_controls.render(self)
                 return
+            if self.data.get("forms"):
+                return
             self.ui.label(
                 self.card("Read-only compatibility mode"),
                 "This model or firmware has not been validated for changes. The tabs show the information available from this router. Refresh to check again.",
@@ -653,6 +655,9 @@ class App(tk.Tk):
                     )
                 ],
             )
+        elif t in self.data.get("forms", {}):
+            import model_controls
+            {"Wireless": self.wifi, "DHCP": self.dhcp, "Internet": lambda: model_controls.wan(self)}[t]()
         elif t == "Wireless":
             self.pair_button()
             self.table(
@@ -759,6 +764,9 @@ class App(tk.Tk):
             return
 
         def job():
+            if not validated(self.data):
+                import model_controls
+                return model_controls.apply_form(self.r, self.data, read, write, data, check, get)
             if read == mg.MULTI and write == mg.SET_PS:
                 changed = mg.save_dual(self.r, data, self.data[read], both=both)
                 verified = "DHCP and Google DNS verified on both WANs. " if both else ""
@@ -2202,12 +2210,13 @@ class App(tk.Tk):
             self.ui.clear(self.body)
             self.wifi(1 - shared)
 
-        self.ui.button(
-            self.ui.panel(self.body),
-            "Use separate names" if shared else "Combine bands",
-            switch,
-            False,
-        )
+        if validated(self.data):
+            self.ui.button(
+                self.ui.panel(self.body),
+                "Use separate names" if shared else "Combine bands",
+                switch,
+                False,
+            )
         self.ui.label(
             self.body, "Unified bands" if shared else "Separate bands", 11, BLUE, True
         )
@@ -2367,7 +2376,7 @@ class App(tk.Tk):
             ],
         )
         disabled = int(d["info"]["ignore"])
-        if not disabled:
+        if not disabled and validated(self.data):
             self.ui.button(
                 self.ui.panel(f),
                 "Disable DHCP",

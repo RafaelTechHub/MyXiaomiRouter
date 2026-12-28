@@ -257,6 +257,18 @@ class Screens(unittest.TestCase):
         self.assertIn("Save wireless settings", self.draw())
         self.assertFalse(self.r.posts)
 
+    def test_compatible_forms(self):
+        from test_model_controls import AX3000
+        self.r = AX3000()
+        self.w = BrowserScreens(self.r, "192.168.31.22", compatibility=True)
+        self.addCleanup(self.w.close)
+        self.w.loaded(s.snapshot(self.r))
+        for page, text in (("Overview", "Downloading"), ("DHCP", "Save DHCP"),
+                           ("Internet", "Save WAN DNS"), ("Wireless", "Save wireless settings")):
+            self.w.show(page)
+            self.assertIn(text, self.draw())
+        self.assertFalse(self.r.posts)
+
     def test_detected_control(self):
         from test_model_controls import Device
         self.r = Device()

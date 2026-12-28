@@ -60,5 +60,6 @@ enum ModelControl {
                 if(current!=null)d.detected.put(control,current);
             }catch(Exception unavailable){ /* Other controls remain independent. */ }
         }
+        NetworkForm.detect(r,d,pages);
     }
 }

@@ -7,6 +7,9 @@ final class Snapshot {
     static final String DASH="—";
     String model, firmware, name, policy="Single WAN";
     final Map<ModelControl,List<String>> detected=new LinkedHashMap<>();
+    final Set<NetworkForm> forms=EnumSet.noneOf(NetworkForm.class);
+    boolean checkAdvertised,uploadAdvertised;
+    String upgradeStatus="";
     boolean editable, hasClients;
     long uptime;
     double down,up;

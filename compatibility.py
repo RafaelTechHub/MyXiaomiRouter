@@ -23,7 +23,7 @@ def rows(data, sections):
             if name == "Overview":
                 continue
             if name in pages:
-                state = "Available" if validated else "Read only"
+                state = "Available" if validated or name in data.get("forms", {}) else "Read only"
             elif not validated and name not in BASIC:
                 state = "Model or version unverified"
             elif name in {"Failover test", "Adaptive balancing", "WAN2 settings"} and (
@@ -50,7 +50,7 @@ def can_check(data):
     model, version = s.identity(data)
     return bool(
         isinstance(hw, dict)
-        and model == hw.get("platform")
+        and (model == hw.get("platform") or data.get("firmware_check"))
         and model.casefold() != "unknown"
         and re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,31}", model)
         and VERSION.fullmatch(version)
@@ -87,7 +87,13 @@ def render(app):
     count = sum(state in {"Available", "Read only"} for _, _, state in entries)
     card = app.card("Router compatibility")
     ui.label(card, f"{model}   ·   Firmware {version}", 12, BLUE, True)
-    access = "Validated for changes" if validated else (f"{len(app.data['detected'])} editable settings" if app.data.get("detected") else "Read-only access")
+    if data := app.data.get("forms"):
+        ui.label(card, "Editable pages · " + ", ".join(data), 11, BLUE)
+    if app.data.get("firmware_check"):
+        ui.label(card, "Firmware checks detected · " + app.data.get("update_status", "Status unavailable"), 11, BLUE)
+    if app.data.get("firmware_upload"):
+        ui.label(card, "Firmware upload detected · Installation requires a verified model.", 11, BLUE)
+    access = "Validated for changes" if validated else (f"{len(app.data['detected'])} editable settings" if app.data.get("detected") else ("Compatible settings" if app.data.get("forms") else "Read-only access"))
     ui.label(card, f"{access}   ·   {count} of {len(entries)} feature pages available")
     controls = ui.panel(card)
     detail = ui.panel(card)

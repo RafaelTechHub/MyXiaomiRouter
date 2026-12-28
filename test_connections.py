@@ -55,3 +55,50 @@ class Logs(unittest.TestCase):
         with self.assertRaises(ValueError):
             mg.system_log_data(r)
         transfer.assert_called_once()
+
+
+class DeviceRules(unittest.TestCase):
+    def setUp(self):
+        self.addr="02:00:00:00:00:02"
+        self.r=Mock(client_mac="02:00:00:00:00:04")
+        self.row=dict(mac=self.addr,online=1,type=2,isap=0,pctlv2=0,
+                      ip=[{"ip":"192.168.31.90"}],authority={"wan":1})
+        self.devices={"list":[self.row]}
+        self.old=c.client_state(self.devices,self.addr,self.r.client_mac)
+
+    def test_protected(self):
+        for change in [dict(isap=1),dict(online=0),dict(pctlv2=1),dict(ip=[])]:
+            with patch.dict(self.row,change),self.assertRaises(ValueError):
+                c.client_state(self.devices,self.addr,self.r.client_mac)
+        with self.assertRaises(ValueError):
+            c.client_state(self.devices,self.addr,self.addr)
+        self.devices["list"].append(self.row)
+        with self.assertRaises(ValueError):
+            c.client_state(self.devices,self.addr,self.r.client_mac)
+
+    def test_stale(self):
+        self.row["authority"]["wan"]=0
+        self.r.api.return_value=self.devices
+        with self.assertRaises(ValueError):
+            c.save_rule(self.r,None,self.addr,self.old)
+        self.r.api.assert_called_once_with(c.s.DEV)
+
+    def test_wifi_list(self):
+        from test_router import HW
+        state=dict(model=0,enable=1,macfilter=[])
+        writes=[]
+        def api(path):
+            if path==c.s.DEV:return self.devices
+            if path==mg.FILTER:return state
+            if path==c.s.STATUS:return HW
+            writes.append(path.split("?")[0])
+            state["macfilter"]=[] if state["macfilter"] else [{"mac":self.addr}]
+            return {}
+        self.r.api.side_effect=api
+        for _ in range(2):
+            c.save_rule(self.r,None,self.addr,self.old,c.blocklist(state))
+        self.assertEqual(writes,["xqnetwork/manually_add","xqnetwork/edit_device"])
+        for change in [dict(model=1),dict(enable=0)]:
+            with patch.dict(state,change),self.assertRaises(ValueError):
+                c.save_rule(self.r,None,self.addr,self.old,frozenset())
+        self.assertEqual(len(writes),2)

@@ -52,7 +52,10 @@ final class Snapshot {
         String name,ip,mac,link,access;
         double down,up;
         long seconds;
+        boolean manageable;
         Device(JSONObject x){
+            manageable="0".equals(x.optString("isap"))&&"0".equals(x.optString("pctlv2"))
+                &&"1".equals(x.optString("online"))&&obj(x,"authority").optString("wan").matches("[01]");
             mac=value(x.opt("mac"));
             name=value(x.opt("name"),x.opt("oname"),mac);
             ip=value(x.opt("ip"));

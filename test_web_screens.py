@@ -173,6 +173,39 @@ class Screens(unittest.TestCase):
             self.confirm()
             send.assert_called_once_with("192.168.31.50", "/printers/Office")
 
+    def test_device_rules(self):
+        import copy
+        mac = "AA:BB:CC:DD:EE:02"
+        self.r.client_mac = "AA:BB:CC:DD:EE:04"
+        device = dict(name="Tablet", online=1, type=2, mac=mac, isap=0, pctlv2=0,
+                      authority={"wan":1}, ip=[{"ip":"192.168.31.30"}])
+        self.w.data[s.DEV] = {"list":[device]}
+        self.w.data[m.FILTER] = dict(model=0, enable=1, macfilter=[])
+        self.w.show("Overview")
+        self.click("Tablet\n192.168.31.30")
+        self.assertIn("Block Wi-Fi", self.draw())
+        self.click("Block internet")
+        self.draw()
+        self.assertTrue(self.w.modal)
+        self.assertFalse(self.r.posts)
+        live = copy.deepcopy(self.w.data)
+        requests = []
+        def api(path):
+            if path.startswith("xqsystem/set_mac_filter?"):
+                requests.append(path)
+                live[s.DEV]["list"][0]["authority"]["wan"] = 0
+                return {}
+            return live[path]
+        with patch.object(self.r, "api", side_effect=api), patch("app.network_snapshot",return_value=live):
+            self.confirm()
+        self.assertEqual(requests, ["xqsystem/set_mac_filter?mac=AA%3ABB%3ACC%3ADD%3AEE%3A02&wan=0"])
+        self.click("Tablet\n192.168.31.30")
+        self.assertIn("Allow internet", self.draw())
+        self.w.peer = "192.168.31.30"
+        self.w.show("Overview")
+        self.click("Tablet\n192.168.31.30")
+        self.assertNotIn("Allow internet",self.draw())
+
     def test_device_map(self):
         from test_connections import archive
 

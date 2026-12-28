@@ -179,6 +179,77 @@ def positions(count):
         yield side, (index // 2 + 0.5) / rows
 
 
+def client_state(reply, address, own, peer=None):
+    """Identify exactly one online client and protect both dashboard endpoints."""
+    rows = [row for row in reply["list"] if profiles.device_key(row.get("mac")) == address]
+    s.require(len(rows) == 1 and str(rows[0].get("online")) == "1",
+              "Device offline or ambiguous. Refresh the map.")
+    row = rows[0]
+    ips = frozenset(x["ip"] for x in row.get("ip", []) if isinstance(x, dict) and x.get("ip"))
+    s.require(ips and peer not in ips, "Cannot target the dashboard client or an unknown IP.")
+    s.require(str(row.get("isap")) == "0" and str(row.get("pctlv2")) == "0",
+              "Protected client or access point.")
+    return mg.device_permission(reply, address, own), ips, str(row.get("type"))
+
+
+def blocklist(reply):
+    s.require(str(reply.get("model")) == "0" and str(reply.get("enable")) == "1"
+              and isinstance(reply.get("macfilter"), list), "Active Wi-Fi blocklist required.")
+    return frozenset(mg.mac(x["mac"]) for x in reply["macfilter"])
+
+
+def save_rule(r, peer, address, previous, members=None):
+    from settings import require
+    require(client_state(r.api(s.DEV), address, r.client_mac, peer) == previous,
+            "Client changed. Refresh the map.")
+    if members is None:
+        target = 1 - previous[0]
+        s.save(r, s.DEV, "xqsystem/set_mac_filter", dict(mac=address, wan=target),
+               lambda reply: mg.device_permission(reply, address, r.client_mac) == target, True)
+        return
+    require(previous[2] in ("2", "3") and blocklist(r.api(mg.FILTER)) == members,
+            "Wireless filter changed. Refresh first.")
+    remove = address in members
+    fields = dict(model=0, mac=address, option=int(remove))
+    if not remove:
+        fields["name"] = "Device " + address[-5:]
+    s.save(r, mg.FILTER, s.NET + ("edit_device" if remove else "manually_add"), fields,
+           lambda reply: blocklist(reply) == members.symmetric_difference({address}), True)
+
+
+def rule_buttons(app, parent, name, address):
+    if not s.validated(app.data):
+        return
+    r, peer = app.r, getattr(app, "peer", None)
+    try:
+        before = client_state(app.data[s.DEV], address, r.client_mac, peer)
+    except (KeyError, AttributeError, ValueError, TypeError):
+        return
+
+    def action(title, warning, members=None):
+        def review():
+            if not app.ui.messagebox.askokcancel("Device access",
+                    f"{title} for {name}?\n{address}\n\n{warning}", default="cancel"):
+                return
+            def done(_):
+                app.ui.messagebox.showinfo("Device access", title + " verified on the router.")
+                app.refresh()
+            app.run(lambda: save_rule(r, peer, address, before, members), done,
+                    "Verifying device access…")
+        app.ui.button(app.ui.panel(parent), title, review, False, "left")
+
+    action("Block internet" if before[0] else "Allow internet",
+           "Changes internet access for this MAC address. Local network access stays available.")
+    if before[2] in ("2", "3"):
+        try:
+            members = blocklist(app.data[mg.FILTER])
+        except (KeyError, AttributeError, ValueError, TypeError):
+            return
+        action("Remove Wi-Fi block" if address in members else "Block Wi-Fi",
+               "Changes the Wi-Fi blocklist. A blocked device can disconnect and disappear. "
+               "To undo, open Access control and remove this MAC.", members)
+
+
 def diagram(app, container=None):
     ui = app.ui
     names = profiles.device_names(app.r.host)
@@ -250,6 +321,7 @@ def diagram(app, container=None):
             f"{link}   ·   {ip}   ·   {mac or 'mDNS only'}   ·   Internet {access}",
             wraplength=580,
         )
+        rule_buttons(app, detail, name, mac)
         if d.get("_printer"):
             info = d["_printer"]
             services = ", ".join(sorted(x[1:].upper() for x in info["services"]))
@@ -395,7 +467,7 @@ def diagram(app, container=None):
 
             plot.bind("<Configure>", draw)
         ui.label(
-            detail, "Select a device to name it, find printers or check traffic and disconnects.", 10
+            detail, "Select a device for access rules, names, traffic and disconnects.", 10
         )
 
     show()

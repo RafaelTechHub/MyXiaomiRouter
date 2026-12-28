@@ -109,7 +109,7 @@ public final class MainActivity extends Activity {
             case "Network map":case "Port forwarding":case "Dual WAN policy":return "tree";
             case "Wireless networks":case "Wi-Fi filter":case "Wi-Fi QR":case "Radio settings":return "wifi";
             case "Phone speed test":case "QoS":case "DNS benchmark":return "speed";
-            case "Network health":case "Admin access":case "VPN client":case "Access":case "DMZ":return "shield";
+            case "Device access":case "Network health":case "Admin access":case "VPN client":case "Access":case "DMZ":return "shield";
             case "Xiaomi firmware":case "Backup & firmware":case "Check for firmware updates":return "down";
             case "Live traffic":case "Failover test":return "activity";
             case "System tools":case "Advanced networking":case "Advanced settings":case "Detected settings":return "settings";
@@ -542,8 +542,17 @@ public final class MainActivity extends Activity {
         EditText input=new EditText(this);
         input.setHint("Nickname on this phone");input.setSingleLine(true);
         input.setText(prefs.getString(id,""));
-        AlertDialog dialog=b.setView(input).setNegativeButton("Cancel",null).setPositiveButton("Save name",null)
+        LinearLayout options=box(null,false);
+        options.setPadding(dp(18),0,dp(18),0);
+        options.addView(input);
+        AlertDialog dialog=b.setView(options).setNegativeButton("Cancel",null).setPositiveButton("Save name",null)
             .setNeutralButton("Reset",(v,i)->{prefs.edit().remove(id).apply();draw();}).show();
+        if(data.editable&&d.manageable&&!d.mac.equalsIgnoreCase(router.clientMac)){
+            button(options,"Device access",false,()->{
+                dialog.dismiss();
+                DeviceAccess.open(this,d);
+            });
+        }
         dialog.getButton(-1).setOnClickListener(v->{
             String name=input.getText().toString().trim();
             if(name.isEmpty()||name.length()>48||name.matches(".*\\p{Cc}.*")){
@@ -622,6 +631,6 @@ public final class MainActivity extends Activity {
         Compatibility.render(this);
         Advanced.render(this);
         button(body,"Switch router",true,this::logout);
-        text(body,"MyXiaomiRouter for Android   ·   0.17.0",12,muted,false);
+        text(body,"MyXiaomiRouter for Android   ·   0.18.0",12,muted,false);
     }
 }

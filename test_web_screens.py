@@ -109,6 +109,20 @@ class Screens(unittest.TestCase):
         self.w.dispatch(MultiDict({"revision": "fresh", "cmd": "accept"}))
         self.draw()
 
+    def test_device_branch(self):
+        self.w.data[s.DEV]["list"] = [dict(name="BranchNode", online=1, type=1,
+            mac="AA:BB:CC:DD:EE:FF", ip=[dict(ip="192.168.31.50")])]
+        self.w.show("Overview")
+        self.assertIn('aria-expanded="false"',self.draw())
+        self.click("Toggle devices")
+        html=self.draw()
+        self.assertIn('aria-expanded="true"',html)
+        self.assertEqual(html.count("BranchNode"),1)
+        self.click("BranchNode\n192.168.31.50")
+        self.assertIn("Edit device name",self.draw())
+        self.click("Toggle devices")
+        self.assertIn('aria-expanded="false"',self.draw())
+
     def test_toner_bar_and_history(self):
         self.w.data["_printers"] = {"192.168.31.51": {
             "name":"Office", "services":{"_ipp"}, "status":"Idle",

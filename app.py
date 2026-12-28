@@ -235,6 +235,9 @@ class App(tk.Tk):
             return
         self.balance_log = []
         self.balance_status = "Automatic balancing is off"
+        watch = self.__dict__.pop("printer_watch", None)
+        if watch:
+            watch.stop.set()
         if self.r:
             self.r.session.close()
         self.r = None
@@ -258,6 +261,7 @@ class App(tk.Tk):
         self.host = field(
             box, "Router IPv4 address", getattr(self, "last", "192.168.31.1")
         )
+        self.username = field(box, "Router username", "admin")
         self.pw = field(box, "Administrator password", secret=True)
         self.secure = tk.BooleanVar(value=transport.pin_path(self.host.get()).exists())
         security = panel(box)
@@ -317,6 +321,7 @@ class App(tk.Tk):
     def host_changed(self, *args):
         ip = self.host.get().strip()
         self.pw.set("")
+        self.username.set("admin")
         self.remember.set(False)
         self.selector.current(list(self.book).index(ip) + 1 if ip in self.book else 0)
         try:
@@ -358,8 +363,10 @@ class App(tk.Tk):
                     return
                 item = profiles.profile(name, self.secure.get())
             password, remember = self.pw.get(), self.remember.get()
+            username = self.username.get()
             self.list_profiles(profiles.update(ip, item))
             if not remove:
+                self.username.set(username)
                 self.pw.set(password)
                 self.remember.set(remember)
             self.note.config(text="Profile removed" if remove else "Profile saved")
@@ -398,7 +405,7 @@ class App(tk.Tk):
         if self.busy:
             return
         try:
-            vault(self.host.get(), "")
+            vault(self.host.get(), "", self.username.get())
             self.note.config(text="Saved login removed.")
         except Exception as e:
             messagebox.showerror("Credentials", str(e))
@@ -437,15 +444,16 @@ class App(tk.Tk):
         if self.busy:
             return
         host, pw, remember = self.host.get(), self.pw.get(), self.remember.get()
+        username = self.username.get()
         secure = self.secure.get()
         self.pw.set("")
 
         def job():
             r = Router(host, secure)
             try:
-                password = pw or vault(host)
+                password = pw or vault(host, username=username)
                 require(password, "Enter your router administrator password.")
-                r.login(password)
+                r.login(password, username)
                 result = network_snapshot(r)
             except Exception:
                 r.session.close()
@@ -453,7 +461,7 @@ class App(tk.Tk):
             warning = None
             if remember and pw:
                 try:
-                    vault(host, password)
+                    vault(host, password, username)
                 except RuntimeError as e:
                     warning = str(e)
             return r, result, warning
@@ -470,6 +478,11 @@ class App(tk.Tk):
 
     def dashboard(self, result):
         self.r, self.data = result
+        if self.ui is sys.modules[__name__] and not self.__dict__.get("printer_watch"):
+            import printer_watch
+            self.printer_watch = printer_watch.Watch(self.r.host)
+            self.printer_watch.start()
+            printer_watch.desktop(self, self.printer_watch)
         self.last = self.r.host
         if (
             getattr(self, "pending_region", None)
@@ -808,7 +821,17 @@ class App(tk.Tk):
             )
             links.append((f"WAN{index}", role, wan_summary(self.data.get(path))))
         count = (self.data.get(STATUS, {}).get("count") or {}).get("online")
-        charts.network_flow(parent, links, count)
+        def toggle_devices(opened):
+            self.ui.clear(branch)
+            lower = getattr(self, "_overview_tree", None) if self.current == "Overview" else None
+            if lower is not None:
+                self.ui.clear(lower)
+            target = branch if opened else lower
+            if target is not None:
+                connections.diagram(self, target)
+
+        charts.network_flow(parent, links, count, toggle_devices)
+        branch = self.ui.panel(parent)
         if dual and mode == "0":
             speeds = [str(policy.get(f"bandwidth_wan{i}", "")) for i in (1, 2)]
             if all(v.isdecimal() and len(v) <= 5 and int(v) > 0 for v in speeds):
@@ -1285,6 +1308,7 @@ class App(tk.Tk):
         self.ui.button(actions, "Start guided test", begin)
 
     def overview(self):
+        self._overview_tree = None
         desktop = self.ui is sys.modules[__name__]
         if desktop:
             self.uplink_summary()
@@ -1311,7 +1335,8 @@ class App(tk.Tk):
         resources = monitoring.resource_rows()
         if resources:
             self.facts("Dashboard host resources", resources)
-        connections.diagram(self)
+        self._overview_tree = self.ui.panel(self.body, padx=22, pady=14)
+        connections.diagram(self, self._overview_tree)
         import printers
         printers.panel(self, self.card("Printers · IPP"), None)
         self.topology()

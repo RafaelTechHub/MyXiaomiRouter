@@ -116,6 +116,10 @@ class Node:
     def index(self, key):
         return list(self.rows).index(key)
 
+    def device_chart(self, height, paint, command, expanded):
+        return Node(self, "chart", height=height, paint=paint, command=command,
+                    text="Toggle devices", expanded=expanded).ignore
+
     def chart(self, height, paint):
         chart = Node(self, "chart", height=height, paint=paint)
         return chart.ignore
@@ -199,7 +203,7 @@ class UI:
         return self.owner.output(kw["initialfile"])
 
 
-def svg(props):
+def svg(props, overlay=""):
     parts = []
 
     def text(x, y, value, color="#10274d", bold=False, anchor="w"):
@@ -217,7 +221,7 @@ def svg(props):
     return (
         f'<div class="scroll"><svg viewBox="0 0 660 {props["height"]}">'
         + "".join(parts)
-        + "</svg></div>"
+        + overlay + "</svg></div>"
     )
 
 
@@ -254,6 +258,12 @@ class Renderer:
             tag = "h2" if p["size"] >= 13 else "strong" if p["bold"] else "p"
             return f"<{tag}>{title}</{tag}>" if title else ""
         if k == "chart":
+            if "expanded" in p and not self.busy and not locked:
+                self.actions[key] = w
+                state = "true" if p["expanded"]() else "false"
+                return svg(p, f'<foreignObject x="12" y="48" width="114" height="114">'
+                           f'<button name="cmd" value="{key}" aria-label="Toggle devices" aria-expanded="{state}" '
+                           'style="cursor:pointer;width:100%;height:100%;background:transparent;border:0"></button></foreignObject>')
             return svg(p)
         if k == "traffic":
             return '<div class="traffic">' + p["svg"] + '</div>'

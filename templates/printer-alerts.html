@@ -1,0 +1,59 @@
+{% if csrf %}
+<section aria-label="Printer alerts" id="printer-alerts">
+  <strong>Printer alerts</strong>
+  <button type="button" id="printer-permission" class="secondary">Enable browser notifications</button>
+  <small id="printer-mode">Checking printer status…</small>
+  <div role="status" aria-live="polite" id="printer-messages"></div>
+</section>
+<script nonce="{{g.nonce}}">
+(()=>{
+  const button=document.querySelector('#printer-permission');
+  const mode=document.querySelector('#printer-mode');
+  const messages=document.querySelector('#printer-messages');
+  const supported=window.isSecureContext && 'Notification' in window;
+  const key='mxr-printer-notify';
+  let enabled=false, seen=[], ended=false;
+  try {enabled=localStorage.getItem(key)==='yes';seen=JSON.parse(localStorage.getItem(key+'-seen')||'[]');}catch(e){}
+  function controls(){
+    button.hidden=!supported;
+    button.textContent=enabled?'Mute browser notifications':'Enable browser notifications';
+    mode.textContent=enabled?'Background alerts enabled while signed in':'Dashboard alerts only';
+  }
+  button.onclick=async()=>{
+    if(enabled)enabled=false;
+    else {
+      try{enabled=(await Notification.requestPermission())==='granted';}catch(e){}
+      if(!enabled){mode.textContent='Notifications unavailable. Check site permissions.';return;}
+    }
+    try{localStorage.setItem(key,enabled?'yes':'no');}catch(e){}
+    controls();
+  };
+  enabled=enabled&&supported&&Notification.permission==='granted';
+  controls();
+  async function poll(){
+    try{
+      const response=await fetch('/printer-alerts',{method:'POST',body:new URLSearchParams({csrf:{{csrf|tojson}}})});
+      if(response.status===403){ended=true;messages.textContent='Sign in again for printer alerts.';button.hidden=true;mode.textContent='';return;}
+      if(!response.ok)throw new Error();
+      const events=await response.json();
+      messages.replaceChildren();
+      for(const event of events){
+        const line=document.createElement('p');
+        line.className='notice';
+        line.textContent=event.name+' · '+event.ip+' · '+event.detail;
+        messages.appendChild(line);
+        if(enabled&&!seen.includes(event.id)){
+          try{
+            new Notification('MyXiaomiRouter · Printer alert',{body:line.textContent,tag:event.id});
+            seen.push(event.id);seen=seen.slice(-64);
+            localStorage.setItem(key+'-seen',JSON.stringify(seen));
+          }catch(e){mode.textContent='System notifications unavailable. Dashboard alerts are active.';}
+        }
+      }
+    }catch(e){messages.textContent='Printer updates unavailable. Reconnecting…';}
+    finally{if(!ended)setTimeout(poll,30000);}
+  }
+  poll();
+})();
+</script>
+{% endif %}

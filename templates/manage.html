@@ -70,6 +70,7 @@ code.readonly{display:block;padding:10px;background:#edf4ff;overflow-wrap:anywhe
 <div class="mobile"><select aria-label="Settings section" name="page" {% if busy or active %}disabled{% endif %}>{% for title,names in sections if names %}<optgroup label="{{title}}">{% for name in names %}<option {{'selected' if name==current}}>{{name}}</option>{% endfor %}</optgroup>{% endfor %}</select><button {% if busy or active %}disabled{% endif %}>Go</button></div>
 </form></aside>
 <main>
+{% include 'printer-alerts.html' %}
 <div class="row"><h1>{{current}}</h1><form method="post">{{hidden()}}<button name="cmd" value="refresh" class="secondary" {% if busy or active %}disabled{% endif %}>Refresh</button></form></div>
 <small>Tests use the LAN host’s network connection. Keep sharing running until cleanup completes.</small>
 {% if active %}<p class="busy">Automatic balancing is active. Keep this tab open. Stop and restore before switching pages.</p>{% endif %}

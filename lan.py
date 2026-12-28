@@ -206,6 +206,17 @@ def create_app(host, code):
     # Only devices paired with the host code can return to the router picker.
     # A single-use QR sign-in is limited to its original router.
     paired_sessions = set()
+    app.printer_watches = {}
+
+    def watch_printers(ip):
+        import printer_watch
+        with lock:
+            if ip not in app.printer_watches:
+                monitor = printer_watch.Watch(ip)
+                app.printer_watches[ip] = monitor
+                monitor.start()
+
+    app.watch_printers = watch_printers
     screens = {}
     issues = []
     pending = {}
@@ -222,7 +233,7 @@ def create_app(host, code):
                 ticket[2].session.close()
                 ticket = None
 
-    def issue(ip, password):
+    def issue(ip, password, username="admin"):
         nonlocal ticket
         ip = router.address(ip)
         book = routers()
@@ -230,7 +241,7 @@ def create_app(host, code):
             raise ValueError("Choose a configured router and enter its password.")
         client = router.Router(ip, book[ip][1])
         try:
-            client.login(password)
+            client.login(password, username)
             client.api(s.STATUS)
         except Exception:
             client.session.close()
@@ -299,6 +310,8 @@ def create_app(host, code):
 
     def shutdown():
         with lock:
+            for monitor in app.printer_watches.values():
+                monitor.stop.set()
             revoke()
             for key in list(sessions):
                 discard(key)
@@ -390,6 +403,17 @@ def create_app(host, code):
         finally:
             scan_lock.release()
         return render_template("lan.html", book=routers(), found=found)
+
+    @app.post("/printer-alerts")
+    def printer_alerts():
+        key = request.cookies.get(COOKIE, "")
+        with lock:
+            expire()
+            if key not in sessions or request.form.get("csrf") != sessions[key][2]:
+                abort(403)
+            host = sessions[key][0].host
+        watch_printers(host)
+        return app.printer_watches[host].alerts()
 
     @app.post("/traffic")
     def sample_traffic():
@@ -519,12 +543,12 @@ def create_app(host, code):
                     r = None
                     try:
                         r = router.Router(ip, book[ip][1])
-                        r.login(request.form["password"])
+                        r.login(request.form["password"], request.form.get("username", "admin"))
                         r.api(s.STATUS)
-                    except (RuntimeError, ValueError, KeyError, OSError):
+                    except (RuntimeError, ValueError, KeyError, OSError) as exc:
                         if r:
                             r.session.close()
-                        error = "Connection failed. Check your password and the router certificate on the LAN host."
+                        error = str(exc) if isinstance(exc, router.UnsupportedLogin) else "Connection failed. Check the username, password and router certificate on the LAN host."
                     else:
                         token = secrets.token_urlsafe(32)
                         pending.pop(key, None)
@@ -715,6 +739,11 @@ def start_service(host, port=8443):
     except Exception:
         server.stop()
         raise
+    if port and host != "127.0.0.1":
+        try:
+            service.watch_printers(next(iter(routers())))
+        except ValueError:
+            pass  # Profile errors are reported at sign-in.
     return server, code, fingerprint
 
 
@@ -853,6 +882,9 @@ def main(share=None):
         if not ip or ip not in book:
             return
         protocol = "HTTPS" if book[ip][1] else "HTTP (unencrypted router link)"
+        username = simpledialog.askstring("One-time admin QR", "Router username", initialvalue="admin", parent=root)
+        if username is None:
+            return
         password = simpledialog.askstring(
             "One-time admin QR",
             f"{ip} • {protocol}\nAnyone who scans first gets admin access.\nRouter password",
@@ -867,7 +899,7 @@ def main(share=None):
 
         def authenticate():
             try:
-                link = srv.wsgi_app.issue_login(ip, password)
+                link = srv.wsgi_app.issue_login(ip, password, username)
                 if not srv.ready:
                     srv.wsgi_app.cancel_login()
                 result.append(
@@ -922,6 +954,9 @@ def main(share=None):
             link, _ = pairing_qr(host)
 
             server, code, fingerprint = start_service(host)
+            import printer_watch
+            for watch in list(server.wsgi_app.printer_watches.values()):
+                printer_watch.desktop(root, watch)
             normal_qr()
             pairing.configure(text=code)
             card.pack(fill="x", pady=6, before=verification)

@@ -7,7 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libtk8.6 curl i
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 HOME=/var/lib/myxiaomi LOCALAPPDATA=/var/lib/myxiaomi RUNTIME_DIRECTORY=/run/myxiaomi
 COPY --chown=10001:10001 container/empty/ /var/lib/myxiaomi/
 COPY --chown=10001:10001 container/empty/ /run/myxiaomi/
-COPY adaptive.py advanced.py app.py charts.py compatibility.py connections.py printers.py printer_mdns.py printer_snmp.py network_icons.py discovery.py dns_benchmark.py failover.py lan.py management.py network_setup.py pi_server.py profiles.py router.py settings.py web_controls.py web_screens.py wifi_qr.py wifi_wps.py ./
+COPY adaptive.py advanced.py app.py charts.py compatibility.py connections.py printers.py printer_mdns.py printer_snmp.py printer_watch.py network_icons.py discovery.py dns_benchmark.py failover.py lan.py management.py network_setup.py pi_server.py profiles.py router.py settings.py web_controls.py web_screens.py wifi_qr.py wifi_wps.py ./
 COPY templates/*.html ./templates/
 COPY monitoring.py traffic.py router_health.py performance.py speed_test.py ./
 USER 10001:10001

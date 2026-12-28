@@ -1,5 +1,7 @@
 ## Raspberry Pi OS (64-bit)
 
+For a custom local MiWiFi account, add `--username NAME` to the `pi_server.py login` command. The default username is `admin`. Keep passwords at the interactive prompt.
+
 [Printer setup and queue management](PRINTING.md) · Select a device in the map to check IPP printers and send a test page. USB and network print server setup runs only on Raspberry Pi OS.
 
 Use a Pi on a trusted LAN with a reserved private IPv4 address. The Pi serves the dashboard without a Windows PC or graphical session. Installation needs internet access for packages. Extract the Pi archive into a new directory and replace the example address with the Pi's address.

@@ -19,8 +19,60 @@ def address(value):
     return str(ip)
 
 
-def vault(host, password=None):
-    return _credential("MyXiaomiRouter/" + address(host), password)
+class UnsupportedLogin(RuntimeError):
+    def __init__(self):
+        super().__init__(
+            "This page does not advertise a supported Xiaomi or Redmi MiWiFi login. "
+            "Check the router address and finish setup in its local interface. No password was sent."
+        )
+
+
+DEVICE = r"""\bdeviceId['"]?\s*[:=]\s*['"]((?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2})['"]"""
+LOGIN_KEY = r"""\bEncrypt['"]?\s*[:=]\s*\{[^{}]{0,1024}?\bkey['"]?\s*:\s*['"]([0-9a-fA-F]{32})['"]"""
+MODE = r"""\bnewEncryptMode['"]?\s*(?:=(?!=)|:)\s*"""
+MODE_VALUE = r"""(?:parseInt\s*\(\s*)?['"]?([01])['"]?(?=\s*[,;)}\r\n]|\s*$)"""
+
+
+def login_info(page, init):
+    device = re.search(DEVICE, page, re.I)
+    key = re.search(LOGIN_KEY, page)
+    if not device or not key:
+        raise UnsupportedLogin()
+    modes = list(re.finditer(MODE, page))
+    parsed = (re.match(MODE_VALUE, page[m.end() :]) for m in modes)
+    values = {match[1] if match else None for match in parsed}
+    if modes:
+        if len(values) != 1 or None in values:
+            raise UnsupportedLogin()
+        mode = values.pop()
+    else:
+        try:
+            info = init()
+        except RuntimeError:
+            info = {}
+        mode = str(info.get("newEncryptMode", ""))
+        if (
+            not mode
+            and re.search(r"\b(?:CryptoJS\.SHA1|Sha1\.hash)\s*\(", page)
+            and not re.search("sha256", page, re.I)
+        ):
+            mode = "0"
+    if mode not in ("0", "1"):
+        raise UnsupportedLogin()
+    return device[1], key[1], mode
+
+
+def account(value):
+    name = value.strip() or "admin"
+    if len(name) > 64 or not name.isprintable():
+        raise ValueError("Use a router username of up to 64 printable characters.")
+    return name
+
+
+def vault(host, password=None, username="admin"):
+    name = account(username)
+    suffix = "" if name == "admin" else "/" + hashlib.sha256(name.encode()).hexdigest()
+    return _credential("MyXiaomiRouter/" + address(host) + suffix, password)
 
 
 def _credential(key, password=None):
@@ -198,7 +250,7 @@ class Router:
             and str(obj.get("code")) in ("0", "1")
         ):
             return {"code": int(obj["code"])}
-        if not isinstance(obj, dict) or obj.get("code") != 0:
+        if not isinstance(obj, dict) or str(obj.get("code")) != "0":
             code = obj.get("code") if isinstance(obj, dict) else None
             if path.endswith("/api/xqsystem/set_country_code") and str(code) == "1606":
                 raise RuntimeError(
@@ -209,25 +261,27 @@ class Router:
             )
         return obj
 
-    def login(self, password):
+    def login(self, password, username="admin"):
+        username = account(username)
         page = self.request("/web", html=True)
-        mac = re.search(r"var deviceId = '([a-fA-F0-9:]{17})'", page)
-        key = re.search(r"var Encrypt\s*=\s*\{\s*key:\s*'([a-f0-9]{32})'", page)
-        if not (mac and key and "newEncryptMode = parseInt('1')" in page):
-            raise RuntimeError("Unsupported router sign-in page.")
-        self.client_mac = mac[1].upper()
-        nonce = f"0_{mac[1]}_{int(time.time())}_{secrets.randbelow(10000)}"
+        mac, key, mode = login_info(
+            page, lambda: self.request("/api/xqsystem/init_info")
+        )
+        self.client_mac = mac.upper()
+        nonce = f"0_{mac}_{int(time.time())}_{secrets.randbelow(10000)}"
 
         def digest(s):
-            return hashlib.sha256(s.encode()).hexdigest()
+            return hashlib.new(
+                "sha256" if mode == "1" else "sha1", s.encode()
+            ).hexdigest()
 
         result = self.request(
             "/api/xqsystem/login",
             dict(
-                username="admin",
+                username=username,
                 logtype=2,
                 nonce=nonce,
-                password=digest(nonce + digest(password + key[1])),
+                password=digest(nonce + digest(password + key)),
             ),
         )
         token = result.get("token", "")

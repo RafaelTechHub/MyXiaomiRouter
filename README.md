@@ -1,23 +1,25 @@
 # MyXiaomiRouter for Windows 11, Raspberry Pi OS and Android
 
-**SNMP printer monitoring** · Sign in or refresh, then open Connected devices (Devices on Android). A toner or supply gauge turns amber at 20% or below. Open **Status history** for the latest 30 readings per printer, stored locally on the app host. Alerts appear in the app on refresh.
+**Xiaomi and Redmi sign-in** · Enter the router's LAN address and its local administrator password. Leave the username as **admin** for a password-only MiWiFi page. Change it only if your device uses another local account. The app recognizes SHA-256 and older SHA-1 MiWiFi challenges with supported page metadata. Unknown methods stop before credentials are submitted. ISP-specific portals, cloud-only login and other authentication protocols may be incompatible. Firmware outside the validated BE6500 RN02 1.0.64 configuration stays read-only. AX3000 and Redmi hardware require live verification.
 
-**Printer health and PDF test pages** · Refresh to see reported paper jams, missing paper, toner and offline warnings. The app checks printer readiness before sending a single test page and checks again after submission.
+**Expandable network tree** · On Windows and the LAN dashboard, select Devices in the Overview or Internet network path to expand the tree. Filter by connection or select a node for details. Select Devices again to collapse it.
 
-**Automatic printer discovery** runs on sign-in and router refresh. Open the network map in Overview or Devices (Android) to select a printer. The dashboard discovers on its host network. Docker needs host networking. A printer must answer IPv4 mDNS on the router-facing LAN. The app combines IPP, IPPS, LPD and raw printer announcements by responding address. A saved nickname stays visible. Advertising a service does not guarantee IPP support. For sleeping printers, wake them and refresh. If multicast is blocked, enter the IP manually.
+**Background printer alerts** · Windows desktop checks while signed in, including when minimized. The Windows LAN launcher, Pi and Docker dashboard check while running. Every five minutes the host checks for low toner or supply (20% or less), paper shortages, jams and offline printers. The APK uses manual checks only.
 
-[Printer setup and queue management](PRINTING.md) · Select a device in the map to check IPP printers and send a test page. USB and network print server setup runs only on Raspberry Pi OS.
+Open the LAN dashboard and choose **Enable browser notifications** to receive desktop browser alerts. Allow notifications for this HTTPS site. The dashboard shows alerts even if browser notifications are blocked. Keep a signed-in tab open. The host continues sampling when the tab closes, but browser delivery stops when the session expires. [Printer instructions](PRINTING.md)
 
-## Downloads · v1.0.15
+**Android** · Open Devices → Printers → Refresh printers. Discovery, toner checks and controls are user-initiated. No printer tasks run in the background.
+
+## Downloads · v1.0.16
 
 Open **Internet → WAN performance assessment** for throughput, loss, jitter and bufferbloat graphs. The active test leaves routing alone. Comparing links in failover mode temporarily switches the network on Windows and Pi.
 
 | Platform | Download |
 | --- | --- |
-| Windows 11 | [Desktop](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.15/MyXiaomiRouter.exe) · [LAN dashboard](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.15/MyXiaomiRouter-LAN.exe) |
-| Android 8+ | [APK · 0.12.0 preview](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.15/MyXiaomiRouter-Android.apk) |
-| Raspberry Pi | [Native package](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.15/MyXiaomiRouter-Pi.tar.gz) · [Docker bundle](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.15/MyXiaomiRouter-Pi-Docker-bundle.tar) |
-| Docker ARM64 | [Image archive](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.15/MyXiaomiRouter-linux-arm64.tar.gz) · [SHA-256 checksums](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.15/SHA256SUMS.txt) |
+| Windows 11 | [Desktop](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.16/MyXiaomiRouter.exe) · [LAN dashboard](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.16/MyXiaomiRouter-LAN.exe) |
+| Android 8+ | [APK · 0.13.0 preview](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.16/MyXiaomiRouter-Android.apk) |
+| Raspberry Pi | [Native package](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.16/MyXiaomiRouter-Pi.tar.gz) · [Docker bundle](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.16/MyXiaomiRouter-Pi-Docker-bundle.tar) |
+| Docker ARM64 | [Image archive](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.16/MyXiaomiRouter-linux-arm64.tar.gz) · [SHA-256 checksums](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.16/SHA256SUMS.txt) |
 
 ```sh
 docker pull ghcr.io/rafaeltechhub/myxiaomirouter:latest
@@ -80,7 +82,7 @@ In the desktop app or the LAN dashboard's full settings, open **Overview** or **
 
 Choose **Show disconnect history** for events matching the selected MAC address. For all devices, open **System → Read router logs** and filter by Wi-Fi, Channel or WAN. Times come from the router. The app reads supported events from retained logs in memory. Roaming, sleep and changes to a device's private MAC address can affect this history. Keep raw system log downloads private because they may contain passwords.
 
-## [Release v1.0.15](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/tag/v1.0.15)
+## [Release v1.0.16](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/tag/v1.0.16)
 
 **Network map** — Open Connected devices (Devices on Android) to see all clients together. Select a node for details or filter by connection. Icons suggest device types from names and fall back to the connection type when a name is unfamiliar. Use the MAC address to confirm identity.
 
@@ -176,13 +178,13 @@ For a new installation, use the commands below on a 64-bit Pi with Docker Engine
 
 ```sh
 sudo systemctl enable --now docker
-sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.15
+sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.16
 sudo docker run -d --name myxiaomi --network host --restart unless-stopped \
   --stop-timeout 90 --cap-drop ALL --security-opt no-new-privileges:true \
   -e LAN_ADDRESS=192.168.31.50 \
   -v myxiaomi-data:/var/lib/myxiaomi \
   --tmpfs /run/myxiaomi:mode=0700,uid=10001,gid=10001 \
-  ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.15
+  ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.16
 sudo docker ps --filter name=myxiaomi
 sudo docker exec -it myxiaomi python pi_server.py pair
 ```
@@ -204,8 +206,8 @@ Use the current [compose.yaml](compose.yaml) from this repository. In a new dire
 ```sh
 sudo systemctl enable --now docker
 curl -fsSLO https://raw.githubusercontent.com/RafaelTechHub/MyXiaomiRouter/main/compose.yaml
-printf 'LAN_ADDRESS=192.168.31.50\nMYXIAOMI_IMAGE=ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.15\n' > .env
-sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.15
+printf 'LAN_ADDRESS=192.168.31.50\nMYXIAOMI_IMAGE=ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.16\n' > .env
+sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.16
 sudo docker compose up -d
 sudo docker compose ps
 sudo docker compose exec myxiaomi python pi_server.py pair

@@ -31,8 +31,11 @@ final class RouterClient {
     }
 
     private static String sha(byte[] input) throws GeneralSecurityException {
+        return hashBytes(input,"SHA-256");
+    }
+    private static String hashBytes(byte[] input,String algorithm)throws GeneralSecurityException{
         StringBuilder out=new StringBuilder();
-        for(byte b:MessageDigest.getInstance("SHA-256").digest(input))
+        for(byte b:MessageDigest.getInstance(algorithm).digest(input))
             out.append(String.format(Locale.ROOT,"%02X",b&255));
         return out.toString();
     }
@@ -170,19 +173,56 @@ final class RouterClient {
         if(!m.find())throw new IOException();
         return m.group(1);
     }
-    static String challenge(String page,String pw,long seconds,int salt) throws Exception {
-        String mac=match(page,"var deviceId = '([a-fA-F0-9:]{17})'");
-        String key=match(page,"var Encrypt\\s*=\\s*\\{\\s*key:\\s*'([a-f0-9]{32})'");
-        if(!page.contains("newEncryptMode = parseInt('1')"))throw new IOException();
+    static final class UnsupportedLogin extends IOException {}
+    static final String DEVICE="(?i)\\bdeviceId['\"]?\\s*[:=]\\s*['\"]((?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2})['\"]";
+    static final String KEY="\\bEncrypt['\"]?\\s*[:=]\\s*\\{[^{}]{0,1024}?\\bkey['\"]?\\s*:\\s*['\"]([0-9a-fA-F]{32})['\"]";
+    static final String MODE="\\bnewEncryptMode['\"]?\\s*(?:=(?!=)|:)\\s*";
+    static final String VALUE="(?:parseInt\\s*\\(\\s*)?['\"]?([01])['\"]?(?=\\s*[,;)}\\r\\n]|\\s*$)";
+    String username="admin";
+
+    static String loginMode(String page,String fallback)throws UnsupportedLogin {
+        Matcher m=Pattern.compile(MODE).matcher(page);
+        String mode=null;
+        while(m.find()){
+            Matcher value=Pattern.compile(VALUE).matcher(page).region(m.end(),page.length());
+            if(!value.lookingAt()||(mode!=null&&!mode.equals(value.group(1))))throw new UnsupportedLogin();
+            mode=value.group(1);
+        }
+        if(mode!=null)return mode;
+        if(fallback.equals("0")||fallback.equals("1"))return fallback;
+        if(fallback.isEmpty()&&Pattern.compile("\\b(?:CryptoJS\\.SHA1|Sha1\\.hash)\\s*\\(").matcher(page).find()
+                &&!page.toLowerCase(Locale.ROOT).contains("sha256"))return "0";
+        throw new UnsupportedLogin();
+    }
+
+    static String challenge(String page,String pw,long seconds,int salt)throws Exception{
+        return challenge(page,pw,seconds,salt,"admin","");
+    }
+    static String challenge(String page,String pw,long seconds,int salt,String user,String fallback)throws Exception{
+        String mac=match(page,DEVICE);
+        String key=match(page,KEY);
+        String hash=loginMode(page,fallback).equals("1")?"SHA-256":"SHA-1";
         String nonce="0_"+mac+"_"+seconds+"_"+salt;
-        String first=sha((pw+key).getBytes(UTF_8)).toLowerCase(Locale.ROOT);
-        return "username=admin&logtype=2&nonce="+URLEncoder.encode(nonce,"UTF-8")+"&password="+
-               sha((nonce+first).getBytes(UTF_8)).toLowerCase(Locale.ROOT);
+        String first=hashBytes((pw+key).getBytes(UTF_8),hash).toLowerCase(Locale.ROOT);
+        String name=user.trim().isEmpty()?"admin":user.trim();
+        if(name.length()>64||name.matches(".*\\p{Cc}.*"))throw new IllegalArgumentException();
+        return "username="+URLEncoder.encode(name,"UTF-8")+"&logtype=2&nonce="+URLEncoder.encode(nonce,"UTF-8")+"&password="+
+            hashBytes((nonce+first).getBytes(UTF_8),hash).toLowerCase(Locale.ROOT);
     }
     void login(String pw) throws Exception {
         String page=request("/web",null);
-        clientMac=match(page,"var deviceId = '([a-fA-F0-9:]{17})'").toUpperCase(Locale.ROOT);
-        String form=challenge(page,pw,System.currentTimeMillis()/1000,new SecureRandom().nextInt(10000));
+        String fallback="";
+        if(!Pattern.compile(DEVICE).matcher(page).find()||!Pattern.compile(KEY).matcher(page).find())
+            throw new UnsupportedLogin();
+        if(!Pattern.compile(MODE).matcher(page).find()){
+            try{
+                JSONObject init=new JSONObject(request("/api/xqsystem/init_info",null));
+                if(init.optInt("code",-1)==0)fallback=init.optString("newEncryptMode","");
+            }catch(IOException|org.json.JSONException ignored){}
+        }
+        clientMac=match(page,DEVICE).toUpperCase(Locale.ROOT);
+        String form=challenge(page,pw,System.currentTimeMillis()/1000,new SecureRandom().nextInt(10000),username,fallback);
+
         JSONObject reply=new JSONObject(request("/api/xqsystem/login",form));
         String token=reply.optString("token","");
         if(reply.optInt("code",-1)!=0||!token.matches("[a-zA-Z0-9]+"))throw new Rejected();

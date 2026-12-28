@@ -20,6 +20,8 @@ public final class MainActivity extends Activity {
     SharedPreferences prefs;
     RouterClient router;
     Snapshot data;
+    PrinterStatus printStatus;
+    boolean showPrinters;
     LinearLayout root,body;
     TextView notice,download,upload;
     Graph graph;
@@ -62,6 +64,7 @@ public final class MainActivity extends Activity {
         if(tab!=0){tab=0;draw();}else confirm("Disconnect?","Close this router session?",this::logout);
     }
     void logout(){
+        printStatus=null;showPrinters=false;
         generation++;picker=null;router=null;data=null;history.clear();tab=0;polling=false;busy=false;cancel.set(true);draw();
     }
     GradientDrawable tile(int color,int radius){
@@ -140,11 +143,10 @@ public final class MainActivity extends Activity {
     private Bitmap pendingImage;
     void screenTools(){
         new AlertDialog.Builder(this).setTitle("Screen controls")
-            .setItems(new String[]{"Save screenshot","Save and share screenshot","Print or save PDF","Scroll to top"},(dialog,i)->{
-                if(i==3){((ScrollView)body.getParent()).smoothScrollTo(0,0);return;}
+            .setItems(new String[]{"Save screenshot","Save and share screenshot","Scroll to top"},(dialog,i)->{
+                if(i==2){((ScrollView)body.getParent()).smoothScrollTo(0,0);return;}
                 confirm("Capture visible screen?","Network details may be visible. Password fields will be hidden.",()->{
-                    if(i==2){PrintScreen.open(this,root);return;}
-                    pendingImage=PrintScreen.capture(root);
+                    pendingImage=ScreenCapture.capture(root);
                     try{
                         startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                             .setType("image/png").putExtra(Intent.EXTRA_TITLE,"Router-"+System.currentTimeMillis()+".png"),701+i);
@@ -217,7 +219,6 @@ public final class MainActivity extends Activity {
         body=box(null,false);body.setPadding(dp(13),dp(2),dp(13),dp(10));scroll.addView(body);
         if(data==null){login();return;}
         if(tab==0)overview();else if(tab==1)devices();else if(tab==2)internet();else settings();
-        button(body,"Print screen",false,()->confirm("Print visible screen?","The printout includes visible network information.",()->PrintScreen.open(this,root)));
         LinearLayout nav=box(root,true);nav.setBackgroundColor(panel);nav.setPadding(dp(5),dp(3),dp(5),dp(3));
         for(int i=0;i<tabs.length;i++){
             final int n=i;button(nav,tabs[i],tab==i,()->{tab=n;draw();});
@@ -230,6 +231,8 @@ public final class MainActivity extends Activity {
         String last=prefs.getString("last","192.168.31.1");
         text(c,"Router address",13,ink,true);
         EditText host=input(c,"Private IPv4 address",last,false);
+        text(c,"Router username",13,ink,true);
+        EditText account=input(c,"admin",prefs.getString("account."+last,"admin"),false);
         text(c,"Administrator password",13,ink,true);
         EditText pass=input(c,"Password","",true);
         CheckBox https=new CheckBox(this);https.setText("Use HTTPS");https.setTextColor(ink);
@@ -243,7 +246,7 @@ public final class MainActivity extends Activity {
         };
         host.addTextChangedListener(new android.text.TextWatcher(){
             public void beforeTextChanged(CharSequence s,int i,int n,int m){}
-            public void onTextChanged(CharSequence s,int i,int n,int m){pass.setText("");update.run();}
+            public void onTextChanged(CharSequence s,int i,int n,int m){pass.setText("");account.setText(prefs.getString("account."+s.toString().trim(),"admin"));update.run();}
             public void afterTextChanged(android.text.Editable s){}
         });
         https.setOnCheckedChangeListener((v,on)->update.run());
@@ -255,6 +258,10 @@ public final class MainActivity extends Activity {
             String ip;
             try{ip=RouterClient.validateHost(host.getText().toString());}catch(Exception e){notice.setText("Enter a private IPv4 address.");return;}
             String pw=pass.getText().toString();
+            String username=account.getText().toString().trim().isEmpty()?"admin":account.getText().toString().trim();
+            if(pw.isEmpty()&&!username.equals(prefs.getString("account."+ip,"admin"))){
+                pass.setError("Enter the password for this account.");return;
+            }
             boolean keep=remember.isChecked();
             if(pw.isEmpty()&&(!keep||!prefs.contains("vault."+ip))){pass.setError("Enter your router password.");return;}
             boolean secure=https.isChecked();
@@ -265,10 +272,10 @@ public final class MainActivity extends Activity {
                 run("Checking certificate…",()->RouterClient.fingerprint(ip),digest->{
                     notice.setText("Verify the router certificate");
                     confirm("Trust "+ip+"?","Compare this SHA-256 fingerprint with a trusted copy before saving it.\n\n"+digest,
-                        ()->connect(ip,pw,true,digest,keep));
+                        ()->connect(ip,username,pw,true,digest,keep));
                 });
-            }else if(secure)connect(ip,pw,true,saved,keep);
-            else confirm("Use HTTP?","The connection to "+ip+" is unencrypted. Use only on a trusted LAN.",()->connect(ip,pw,false,null,keep));
+            }else if(secure)connect(ip,username,pw,true,saved,keep);
+            else confirm("Use HTTP?","The connection to "+ip+" is unencrypted. Use only on a trusted LAN.",()->connect(ip,username,pw,false,null,keep));
         });
         Set<String> saved=prefs.getStringSet("profiles",Collections.emptySet());
         if(!saved.isEmpty()){
@@ -282,15 +289,15 @@ public final class MainActivity extends Activity {
                 }));
                 button(profiles,"Forget "+ip,false,()->confirm("Forget router?","Remove this address and its trusted certificate from the phone?",()->{
                     Set<String> copy=new HashSet<>(saved);copy.remove(ip);
-                    prefs.edit().putStringSet("profiles",copy).remove("name."+ip).remove("secure."+ip).remove("vault."+ip).remove("pin."+ip).remove("last").apply();draw();
+                    prefs.edit().putStringSet("profiles",copy).remove("name."+ip).remove("account."+ip).remove("secure."+ip).remove("vault."+ip).remove("pin."+ip).remove("last").apply();draw();
                 }));
             }
         }
     }
-    void connect(String ip,String pw,boolean secure,String pin,boolean keep){
+    void connect(String ip,String username,String pw,boolean secure,String pin,boolean keep){
         if(afterUnlock!=null||busy)return;
         Runnable login=()->{
-            try{load(new RouterClient(ip,secure,pin),pw,pin,keep);}
+            try{RouterClient client=new RouterClient(ip,secure,pin);client.username=username;load(client,pw,pin,keep);}
             catch(Exception ex){notice.setText("Unable to set up router connection.");}
         };
         if(!keep&&!pw.isEmpty()){login.run();return;}
@@ -331,7 +338,6 @@ public final class MainActivity extends Activity {
     }
     void load(RouterClient client,String password,String pin){load(client,password,pin,false);}
     void load(RouterClient client,String password,String pin,boolean keep){
-        Snapshot previous=client==router?data:null;
         String[] sealed={null};
         run(password==null?"Updating router data…":"Signing in…",()->{
             if(password!=null){
@@ -346,15 +352,15 @@ public final class MainActivity extends Activity {
                 }
                 client.login(plain);
             }
-            Snapshot snapshot=Snapshot.read(client);
-            snapshot.refreshPrinters(client.host,previous);
-            PrinterPanel.record(this,client.host,snapshot,previous);
-            return snapshot;
+            return Snapshot.read(client);
         },fresh->{
+            if(password!=null){printStatus=null;showPrinters=false;}
             router=client;data=fresh;
             Set<String> saved=new HashSet<>(prefs.getStringSet("profiles",Collections.emptySet()));saved.add(client.host);
             SharedPreferences.Editor editor=prefs.edit().putStringSet("profiles",saved).putString("last",client.host)
                 .putString("name."+client.host,data.name).putBoolean("secure."+client.host,client.secure);
+            if(!client.username.equals(prefs.getString("account."+client.host,"admin")))editor.remove("vault."+client.host);
+            editor.putString("account."+client.host,client.username);
             if(pin!=null)editor.putString("pin."+client.host,pin);
             if(password!=null&&keep)editor.putString("vault."+client.host,sealed[0]);
             editor.apply();sample();draw();
@@ -373,7 +379,7 @@ public final class MainActivity extends Activity {
             }catch(Exception ex){
                 main.post(()->{if(id==generation){
                     busy=false;
-                    notice.setText(ex instanceof WanSettings.Problem?ex.getMessage():ex instanceof IllegalArgumentException?"Check the entered value.":ex instanceof RouterClient.Rejected?
+                    notice.setText(ex instanceof RouterClient.UnsupportedLogin?"Unsupported MiWiFi login format. Check the local router address and initial setup. No password sent.":ex instanceof WanSettings.Problem?ex.getMessage():ex instanceof IllegalArgumentException?"Check the entered value.":ex instanceof RouterClient.Rejected?
                         "Router declined the request. Check credentials or reconnect.":"Request unconfirmed. Check the LAN, address and certificate, then refresh.");
                 }});
             }
@@ -389,7 +395,10 @@ public final class MainActivity extends Activity {
     }
     void schedule(){
         main.removeCallbacks(tick);
-        if(visible&&tab==0&&data!=null)main.postDelayed(tick,5000);
+        if(visible&&tab==0&&data!=null){
+            PowerManager power=getSystemService(PowerManager.class);
+            main.postDelayed(tick,power!=null&&power.isPowerSaveMode()?20000:5000);
+        }
     }
     final Runnable tick=new Runnable(){
         public void run(){
@@ -436,14 +445,11 @@ public final class MainActivity extends Activity {
         for(String warning:data.health)text(check,warning,14,ink,false);
     }
     void devices(){
+        button(body,showPrinters?"Hide printers":"Printers",false,()->{showPrinters=!showPrinters;draw();});
+        if(showPrinters)PrinterPanel.dashboard(this);
         LinearLayout map=box(body,false);
-        LinearLayout c=card((data.devices.size()+data.extraPrinters.size())+" network nodes");
+        LinearLayout c=card(data.devices.size()+" network nodes");
         text(c,"Sorted by combined traffic at last refresh",13,muted,false);
-        for(String ip:data.printerHealth.keySet())PrinterPanel.show(this,c,ip);
-        Button printers=new Button(this);
-        printers.setText("Find printers");
-        printers.setOnClickListener(v->PrinterDialog.open(this, router.host));
-        c.addView(printers);
         EditText search=input(c,"Search name, IP or MAC","",false);
         LinearLayout list=box(body,false);
         showClients(map,list,"");
@@ -456,9 +462,7 @@ public final class MainActivity extends Activity {
     void showClients(LinearLayout map,LinearLayout list,String query){
         list.removeAllViews();
         List<Snapshot.Device> matches=new ArrayList<>();
-        List<Snapshot.Device> nodes=new ArrayList<>(data.devices);
-        nodes.addAll(data.extraPrinters);
-        for(Snapshot.Device d:nodes){
+        for(Snapshot.Device d:data.devices){
             if(!(display(d)+" "+d.link+" "+d.name+" "+d.ip+" "+d.mac).toLowerCase(Locale.ROOT).contains(query))continue;
             matches.add(d);
         }
@@ -476,27 +480,19 @@ public final class MainActivity extends Activity {
     String key(Snapshot.Device d){
         return "device."+router.host+"."+d.mac.toUpperCase(Locale.ROOT).replace('-',':');
     }
-    String display(Snapshot.Device d){return prefs.getString(key(d),d.printer==null?d.name:d.printer);}
+    String display(Snapshot.Device d){return prefs.getString(key(d),d.name);}
     void inspect(Snapshot.Device d){
-        if(d.printer!=null&&Snapshot.DASH.equals(d.mac)){PrinterDialog.open(this,d.ip);return;}
         String id=key(d);
         AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle(display(d)).setMessage(
-            (d.printer==null?"":"mDNS printer   "+d.printer+"\n")+"Reported name   "+d.name+"\n"+d.link+"\nIP   "+d.ip+"\nMAC   "+d.mac+"\nInternet   "+d.access+
+            "Reported name   "+d.name+"\n"+d.link+"\nIP   "+d.ip+"\nMAC   "+d.mac+"\nInternet   "+d.access+
             "\nOnline   "+duration(d.seconds)+"\nDownload   "+rate(d.down)+"\nUpload   "+rate(d.up));
         if(!d.mac.matches("(?i)([0-9a-f]{2}[:-]){5}[0-9a-f]{2}")||d.mac.matches("(?i)(00[:-]){5}00|(ff[:-]){5}ff")){
             b.setPositiveButton("Close",null).show();return;
         }
         EditText input=new EditText(this);
-        LinearLayout options=new LinearLayout(this);
-        options.setOrientation(LinearLayout.VERTICAL);
-        options.addView(input);
-        Button printing=new Button(this);
-        printing.setText("Printers and queue");
-        printing.setOnClickListener(v->PrinterDialog.open(this,d.ip.split("[, ]")[0]));
-        options.addView(printing);
         input.setHint("Nickname on this phone");input.setSingleLine(true);
         input.setText(prefs.getString(id,""));
-        AlertDialog dialog=b.setView(options).setNegativeButton("Cancel",null).setPositiveButton("Save name",null)
+        AlertDialog dialog=b.setView(input).setNegativeButton("Cancel",null).setPositiveButton("Save name",null)
             .setNeutralButton("Reset",(v,i)->{prefs.edit().remove(id).apply();draw();}).show();
         dialog.getButton(-1).setOnClickListener(v->{
             String name=input.getText().toString().trim();
@@ -557,6 +553,6 @@ public final class MainActivity extends Activity {
         Compatibility.render(this);
         if(data.editable)Advanced.render(this);
         button(body,"Disconnect / switch router",true,this::logout);
-        text(body,"MyXiaomiRouter for Android   ·   0.12.0",12,muted,false);
+        text(body,"MyXiaomiRouter for Android   ·   0.13.0",12,muted,false);
     }
 }

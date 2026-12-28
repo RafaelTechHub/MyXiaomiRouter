@@ -72,10 +72,10 @@ def run(host, state):
                     if isinstance(payload, str):
                         conn.sendall(control(server.wsgi_app, payload).encode())
                         continue
-                    ip, pw = payload
+                    ip, pw, username = [*payload, "admin"] if len(payload)==2 else payload
                     del payload
                     try:
-                        link = server.wsgi_app.issue_login(ip, pw)
+                        link = server.wsgi_app.issue_login(ip, pw, username)
                     finally:
                         del pw
                     conn.sendall(link.encode())
@@ -112,6 +112,7 @@ def main():
         "--address", type=router.address, default=os.environ.get("LAN_ADDRESS")
     )
     parser.add_argument("--router", type=router.address, default="192.168.31.1")
+    parser.add_argument("--username", type=router.account, default="admin")
     parser.add_argument("--name")
     parser.add_argument("--https-fingerprint")
     args = parser.parse_args()
@@ -215,7 +216,7 @@ def main():
                 "Anyone scanning first gets admin access. Default router link uses HTTP."
             )
             payload = (
-                json.dumps([args.router, getpass.getpass("Router password: ")]).encode()
+                json.dumps([args.router, getpass.getpass("Router password: "), args.username]).encode()
                 + b"\n"
             )
             with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:

@@ -17,16 +17,6 @@ public class PrinterMdnsTest {
         assert "Lab".equals(new PrinterMdns(response).printer());
         response[response.length-1]=(byte)255;
         try{new PrinterMdns(response).printer();throw new AssertionError();}catch(IOException ok){}
-        Snapshot snapshot=new Snapshot();
-        snapshot.clients(new JSONObject("{\"list\":[{\"online\":1,\"ip\":[{\"ip\":\"192.168.1.4\"}]}]}"));
-        Map<String,String> hosts=new HashMap<>();
-        hosts.put("192.168.1.4","Lab");
-        hosts.put("192.168.1.6","Extra");
-        snapshot.printers(hosts);
-        assert snapshot.devices.size()==1 && "Lab".equals(snapshot.devices.get(0).printer);
-        assert snapshot.extraPrinters.size()==1;
-        snapshot.printers(Collections.emptyMap());
-        assert snapshot.extraPrinters.isEmpty()&&snapshot.devices.get(0).printer==null;
         if(args.length>0)System.out.println(new PrinterMdns(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(args[0]))).printer());
         System.out.println("Printer discovery checks passed");
     }

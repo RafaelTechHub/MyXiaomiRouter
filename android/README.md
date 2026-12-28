@@ -1,12 +1,8 @@
-# MyXiaomiRouter for Android · 0.12.0 preview
+# MyXiaomiRouter for Android · 0.13.0 preview
 
-**SNMP printer monitoring** · Sign in or refresh, then open Connected devices (Devices on Android). A toner or supply gauge turns amber at 20% or below. Open **Status history** for the latest 30 readings per printer, stored locally on the app host. Alerts appear in the app on refresh.
+**Xiaomi and Redmi sign-in** · Enter the router's LAN address and its local administrator password. Leave the username as **admin** for a password-only MiWiFi page. Change it only if your device uses another local account. The app recognizes SHA-256 and older SHA-1 MiWiFi challenges with supported page metadata. Unknown methods stop before credentials are submitted. ISP-specific portals, cloud-only login and other authentication protocols may be incompatible. Firmware outside the validated BE6500 RN02 1.0.64 configuration stays read-only. AX3000 and Redmi hardware require live verification.
 
-**Printer health and PDF test pages** · Refresh to see reported paper jams, missing paper, toner and offline warnings. The app checks printer readiness before sending a single test page and checks again after submission.
-
-**Automatic printer discovery** runs on sign-in and router refresh. Open the network map in Overview or Devices (Android) to select a printer. The dashboard discovers on its host network. Docker needs host networking. A printer must answer IPv4 mDNS on the router-facing LAN. The app combines IPP, IPPS, LPD and raw printer announcements by responding address. A saved nickname stays visible. Advertising a service does not guarantee IPP support. For sleeping printers, wake them and refresh. If multicast is blocked, enter the IP manually.
-
-[Printer setup and queue management](https://github.com/RafaelTechHub/MyXiaomiRouter/blob/main/PRINTING.md) · Select a device in the map to check IPP printers and send a test page. USB and network print server setup runs only on Raspberry Pi OS.
+**Printers on demand** · Open Devices → Printers. Only **Refresh printers** starts discovery and reads supply levels. The dashboard retains the last results during the session. Reopening it or refreshing router data does not poll printers. Select a printer's controls or choose **Enter printer IP** for an IPP queue check. A test page requires explicit confirmation. No printer scheduler, background notifications or boot permissions are used. Battery Saver also slows visible Home traffic updates from five to twenty seconds.
 
 **Network map** — Open Connected devices (Devices on Android) to see all clients together. Select a node for details or filter by connection. Icons suggest device types from names and fall back to the connection type when a name is unfamiliar. Use the MAC address to confirm identity.
 
@@ -14,7 +10,7 @@ This is a native Android app for Android 8.0 and later. It connects to a Xiaomi 
 
 ## Install
 
-1. [Download Android 0.12.0](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.15/MyXiaomiRouter-Android.apk). This preview uses the same development signing key as 0.5.0.
+1. [Download Android 0.13.0](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.16/MyXiaomiRouter-Android.apk). This preview uses the same development signing key as 0.5.0.
 2. Open the APK in the phone's Files app. If Android asks, allow installation for that file manager only. Revoke that permission after installation.
 3. Join the router's Wi-Fi, open MyXiaomiRouter and enter the router address and administrator password. The default address is `192.168.31.1`.
 4. For HTTPS, compare the SHA-256 fingerprint with a trusted copy before accepting. You can compare it with **Review certificate** in the Windows app for the same router. If the certificate changes, verify it independently before forgetting and re-adding the profile. HTTP requires explicit confirmation and does not encrypt router traffic.
@@ -56,7 +52,7 @@ Use HTTPS to protect credentials in transit. QR codes are generated locally with
 ### Android controls
 
 - **Devices** opens a single map of every returned device. Filter by connection, zoom with + and −, drag while zoomed, or use the square to fit all. Tap a node to view details or give it a local name.
-- **⋮** saves a screenshot, saves and shares a PNG, prints or returns to the top. In-app exports mask password fields. Network identifiers can still appear. The eye icon reveals a password on screen. Avoid system screenshots when secrets are visible.
+- **⋮** saves a screenshot, saves and shares a PNG or returns to the top. In-app exports mask password fields. Network identifiers can still appear. The eye icon reveals a password on screen. Avoid system screenshots when secrets are visible.
 - **Router → WAN setup** handles DHCP, static IPv4, PPPoE, port assignments and device policies. **Failover test** monitors an existing balanced connection and requires manual intervention upstream.
 - **Radio settings** reads channel options and detects compatible WPS forms. **System tools** covers router time, schedules, NFC, forced HTTPS and local connection events. **VPN client → Smart VPN** manages domain and device routing in single WAN mode. **Admin access** and **Wi-Fi filter** have separate lists.
 

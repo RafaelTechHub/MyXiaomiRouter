@@ -47,6 +47,7 @@ def canvas(parent, height, paint):
         paint(width, text, rect)
 
     view.bind("<Configure>", redraw)
+    redraw.view = view
     return redraw
 
 
@@ -200,8 +201,15 @@ def loss_history(parent, log):
     return canvas(parent, 138, paint)
 
 
-def network_flow(parent, links, clients):
+def network_flow(parent, links, clients, on_devices=None):
     """Draw the logical path and distinguish policy from measured reachability."""
+    expanded = False
+    def toggle(event=None):
+        nonlocal expanded
+        expanded = not expanded
+        on_devices(expanded)
+        redraw()
+
 
     def paint(w, text, rect):
         green = "#057562"
@@ -228,7 +236,7 @@ def network_flow(parent, links, clients):
         rect(left - 15, mid + 14, 25, 3, BLUE)
         rect(left + 9, mid - 6, 13, 23, INK)
         rect(left + 11, mid - 4, 9, 16, "white")
-        centered(left, mid + 36, "Devices")
+        centered(left, mid + 36, ("Devices  ▴" if expanded else "Devices  ▾") if on_devices else "Devices", BLUE)
         centered(
             left,
             mid + 54,
@@ -263,7 +271,21 @@ def network_flow(parent, links, clients):
             )
             text(w - 8, y + 21, "IPv6 " + summary["IPv6"].lower(), MUTED, False, "e")
 
-    return canvas(parent, 174, paint)
+    if on_devices and hasattr(parent, "device_chart"):
+        redraw = parent.device_chart(174, paint, toggle, lambda: expanded)
+        return redraw
+    redraw = canvas(parent, 174, paint)
+    if on_devices:
+        view = redraw.view
+        scale = view.winfo_fpixels("1i") / 96
+        def inside(event):
+            return abs(event.x-view.winfo_width()*0.105) <= 54*scale and 49*scale <= event.y <= 162*scale
+        view.configure(takefocus=True)
+        view.bind("<Motion>", lambda e: view.configure(cursor="hand2" if inside(e) else ""))
+        view.bind("<Button-1>", lambda e: toggle() if inside(e) else None)
+        view.bind("<Return>", toggle)
+        view.bind("<space>", toggle)
+    return redraw
 
 
 def link_path(parent, summary):

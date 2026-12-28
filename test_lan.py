@@ -19,6 +19,7 @@ class LauncherTests(unittest.TestCase):
 
         server = Mock(bind_addr=(HOST, 8443))
         server.wsgi_app.shutdown.return_value = []
+        server.wsgi_app.printer_watches = {}
 
         def check(root):
             root.withdraw()
@@ -107,6 +108,12 @@ class Browser(unittest.TestCase):
         self.assertEqual(response.status_code, 303)
         self.assertIn("HttpOnly", response.headers["Set-Cookie"])
         return re.search('name="csrf" value="([^"]+)"', self.get())[1]
+
+    def test_custom_account(self):
+        self.assertEqual(self.post("pair",code="sample").status_code,303)
+        self.assertIn('name="username"',self.get())
+        self.assertEqual(self.post("connect",host=IP,username="lab",password="dummy").status_code,303)
+        self.r.login.assert_called_once_with("dummy","lab")
 
     def redeem(self, link):
         return self.c.post(

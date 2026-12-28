@@ -179,7 +179,7 @@ def positions(count):
         yield side, (index // 2 + 0.5) / rows
 
 
-def diagram(app):
+def diagram(app, container=None):
     ui = app.ui
     names = profiles.device_names(app.r.host)
     groups = {}
@@ -209,8 +209,14 @@ def diagram(app):
             (name, ips or "No address", mac, d)
         )
     if not groups and not app.data.get("_printers"):
+        if container is not None:
+            ui.label(container, "No connected devices reported. Refresh to check again.")
         return
-    card = app.card("Connected devices")
+    if container is None:
+        card = app.card("Connected devices")
+    else:
+        card = container
+        ui.label(card, "Connected devices", 13, BLUE, True)
     for ip, item in app.data.get("_printers", {}).items():
         printer_snmp.panel(app, card, ip, item)
     if not groups:

@@ -48,6 +48,17 @@ public class ClientTest {
         }
         String response=RouterClient.challenge(reply("/web",""),"fixture",1700000000,5);
         assert response.endsWith("c7326f4af7f341064cec6040875abed71a012b2ae188fed321507803c30b8930");
+        String legacy="let deviceId=\"11:22:33:44:55:66\";const Encrypt={\"key\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"};";
+        String old=RouterClient.challenge(legacy+"newEncryptMode=0;","fixture",1700000000,5,"router user","");
+        assert old.startsWith("username=router+user&");
+        assert old.substring(old.indexOf("&password=")+10).length()==40;
+        assert RouterClient.challenge(legacy+"newEncryptMode=parseInt(\"1\",10);","fixture",1700000000,5).equals(response);
+        assert RouterClient.challenge(legacy,"fixture",1700000000,5,"admin","1").equals(response);
+        for(String bad:new String[]{"","newEncryptMode=2;","newEncryptMode=1;newEncryptMode=0;"}){
+            try{RouterClient.challenge(legacy+bad,"fixture",1700000000,5);throw new AssertionError();}
+            catch(RouterClient.UnsupportedLogin ok){}
+        }
+        System.out.println("MiWiFi login format checks passed");
         URL.setURLStreamHandlerFactory(protocol->"http".equals(protocol)?new URLStreamHandler(){
             protected URLConnection openConnection(URL u){return new MockConnection(u);}
             protected URLConnection openConnection(URL u,Proxy p){return openConnection(u);}

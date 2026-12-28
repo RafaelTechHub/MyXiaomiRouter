@@ -45,7 +45,11 @@ final class PrinterDialog {
                             .setMessage("ipp://"+ip+":631"+path+"\n\nFor documents use Android Print. A test sends one page over unencrypted IPP.")
                             .setNeutralButton("Close",null)
                             .setPositiveButton("Queue",(e,j)->action(a,client,path,10))
-                            .setNegativeButton("Print test page",(e,j)->action(a,client,path,2)).show();
+                             .setNegativeButton("Print test page",(e,j)->new AlertDialog.Builder(a)
+                                .setTitle("Send one test page?")
+                                .setMessage("Send a page to "+ip+path+" over unencrypted IPP?")
+                                .setNegativeButton("Cancel",null)
+                                .setPositiveButton("Print one page",(v,k)->action(a,client,path,2)).show()).show();
                     }).setNegativeButton("Close",null).show();
                 });
             }catch(Exception e){message(a,"Printer offline or IPP unavailable. Check power, address and sharing.");}
@@ -61,10 +65,10 @@ final class PrinterDialog {
                     text.append("#").append(row.getOrDefault("job-id","?")).append("   ")
                         .append(state>=3&&state<states.length?states[state]:"Unknown").append("\n");
                 }
-                if(op==2)Thread.sleep(3000);
+                if(op==2){message(a,"Test page accepted. Check output.");return;}
                 String status;
                 try{status=client.status(path);}catch(Exception e){status="Status unavailable. Check printer before retrying.";}
-                message(a,(op==2?"Test page accepted. Check output.":text.length()==0?"No active jobs":text.toString())+"\n"+status);
+                message(a,(text.length()==0?"No active jobs":text.toString())+"\n"+status);
             }catch(Ipp.NotReady e){message(a,e.getMessage());
             }catch(Exception e){message(a,"IPP request failed. Check the queue before retrying.");}
         }).start();

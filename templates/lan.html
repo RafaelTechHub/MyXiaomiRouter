@@ -41,11 +41,13 @@ details form{padding:12px 0}.pill{background:#dff7ec;color:#11684d;border-radius
 <form method="post"><input type="hidden" name="action" value="connect">
 <label>Router<select name="host">{% for ip,(title,secure) in book.items() %}<option value="{{ip}}">{{title}} · {{ip}} · {{'HTTPS' if secure else 'HTTP'}}</option>{% endfor %}</select></label>
 
+<label>Router username<input name="username" value="admin" maxlength="64" autocomplete="username"></label>
 <label>Router administrator password<input type="password" name="password" required autocomplete="current-password"></label>
 <button>Connect</button><small>HTTP router profiles use an unencrypted connection between the {{ machine }} and router. Manage profiles on the host.</small></form>{% endif %}</div>
 {% else %}
 <header><strong>MyXiaomiRouter</strong>{{ theme.picker() }}<a href="/">Refresh</a><form method="post">{{token()}}{% if switchable %}<button class="secondary" name="action" value="switch-router">Switch router</button>{% endif %} <button class="secondary" name="action" value="logout">Sign out</button></form></header>
 {% if notice %}<p class="notice">{{notice}}</p>{% endif %}
+{% include 'printer-alerts.html' %}
 <section class="hero"><small>{{model}} &nbsp; / &nbsp; {{host}}</small><h1>{{name}}</h1>
 {{'Connected' if editable else 'Read-only compatibility mode'}}</section>
 <p><a href="/settings">See supported features and choose whether to check for router firmware updates →</a></p>

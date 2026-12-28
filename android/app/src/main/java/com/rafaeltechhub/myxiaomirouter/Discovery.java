@@ -49,7 +49,7 @@ final class Discovery {
                 gateway=true;
             }else if(key.equalsIgnoreCase("SERVER")||key.equalsIgnoreCase("USN")){
                 value=value.toLowerCase(Locale.ROOT);
-                hint|=value.contains("xiaomi")||value.contains("miwifi")||value.contains("mirouter");
+                hint|=value.contains("xiaomi")||value.contains("redmi")||value.contains("miwifi")||value.contains("mirouter");
             }
         }
         return gateway?(hint?2:1):0;

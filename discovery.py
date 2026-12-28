@@ -37,7 +37,7 @@ def _candidate(packet, sender):
         return None
     # Neither display untrusted header content nor connect to LOCATION.
     hint = " ".join(fields.get(k, "") for k in ("server", "usn", "location"))
-    return host, any(word in hint for word in ("xiaomi", "miwifi", "mi-router"))
+    return host, any(word in hint for word in ("xiaomi", "redmi", "miwifi", "mi-router"))
 
 
 def find_routers():

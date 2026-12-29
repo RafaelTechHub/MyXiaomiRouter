@@ -2,10 +2,10 @@
 import tkinter as tk
 from tkinter import ttk
 
-OCEAN = "#167cda"
-DEEP = "#1065bf"
+OCEAN = "#1255a6"
+DEEP = "#103e7e"
 SKY = "#e5f2ff"
-ACCENT = "#116ec7"
+ACCENT = "#185bc4"
 
 
 # Windows' built-in fluent glyph font. Text fallback on other desktop systems.
@@ -28,8 +28,12 @@ GLYPHS = {
 def icon_action(button, name, hint=None):
     if name not in GLYPHS or button.tk.call("tk", "windowingsystem") != "win32":
         return button
-    button.configure(text=GLYPHS[name], font=("Segoe MDL2 Assets", 14),
-                     padx=12, pady=9, takefocus=True)
+    # Use a common square hit area regardless of the individual glyph width.
+    unit = round(button.winfo_fpixels("1i") / 96 * 40)
+    button._spacer = tk.PhotoImage(master=button, width=1, height=1)
+    button.configure(text=GLYPHS[name], font=("Segoe MDL2 Assets", 13),
+                     image=button._spacer, compound="center", width=unit, height=unit,
+                     padx=0, pady=0, highlightthickness=0, takefocus=True)
     button.description = hint or name
     pending = popup = None
 
@@ -63,28 +67,6 @@ def icon_action(button, name, hint=None):
     for event in ("<Leave>", "<ButtonPress>", "<FocusOut>", "<Destroy>", "<Unmap>"):
         button.bind(event, hide, add="+")
     return button
-
-
-COFFEE_URL = "https://buymeacoffee.com/rafaeltechhub"
-
-
-def open_coffee():
-    import webbrowser
-    from tkinter import messagebox
-
-    try:
-        if webbrowser.open_new_tab(COFFEE_URL):
-            return
-    except (OSError, webbrowser.Error):
-        pass
-    messagebox.showinfo("Buy Me a Coffee", "Open this page in your browser:\n" + COFFEE_URL)
-
-
-def coffee(parent):
-    return tk.Button(parent, text="☕  Buy me a coffee", command=open_coffee,
-                     font=("Segoe UI", 10, "bold"), fg="#172032", bg="#ffdd00",
-                     activebackground="#ffe85a", activeforeground="#172032",
-                     cursor="hand2", relief="flat", bd=0, padx=10, pady=7)
 
 
 def emblem(parent, background):
@@ -145,7 +127,7 @@ class Navigation:
         self.last = {}
         self.header = tk.Frame(root, bg=OCEAN)
         self.header.pack(fill="x")
-        line = tk.Frame(self.header, bg=OCEAN, padx=22, pady=5)
+        line = tk.Frame(self.header, bg=OCEAN, padx=20, pady=8)
         line.pack(fill="x")
         emblem(line, OCEAN).pack(side="left")
         tk.Label(line, text="MyXiaomiRouter", font=("Segoe UI", 15, "bold"),
@@ -164,7 +146,7 @@ class Navigation:
                  font=("Segoe UI", 10)).pack(side="left")
         self.nav = tk.Frame(self.header, bg=DEEP)
         self.nav.pack(fill="x")
-        self.sub = tk.Frame(root, bg="white", padx=14, pady=5)
+        self.sub = tk.Frame(root, bg="white", padx=17, pady=4)
         self.sub.pack(fill="x")
         root.links = {}
         for index, (_, pages) in enumerate(root.sections):
@@ -209,14 +191,11 @@ class Navigation:
             self.layout_width = None
         self.last[group] = title
         for key, tab in self.tabs.items():
-            tab.configure(bg="#084e9c" if key == group else DEEP)
+            tab.configure(bg=ACCENT if key == group else DEEP)
         for name in self.groups[group]:
             b = self.root.links[name]
             active = name == title
-            if hasattr(b, "description"):
-                b.configure(text=name if active else GLYPHS[name],
-                            font=("Segoe UI", 10, "bold") if active else ("Segoe MDL2 Assets", 14))
-            b.configure(bg=ACCENT if active else ("#16263e" if self.root.dark else "white"),
+            b.configure(relief="flat", bg=ACCENT if active else ("#16263e" if self.root.dark else "white"),
                         fg="white" if active else ("#e5efff" if self.root.dark else "#12396d"))
         self.layout_width = None
         self.layout()
@@ -238,7 +217,7 @@ class Navigation:
             if needed <= width:
                 break
         for i, b in enumerate(buttons):
-            b.grid(row=i//cols, column=i%cols, padx=3, pady=2, sticky="ew")
+            b.grid(row=i//cols, column=i%cols, padx=3, pady=2, sticky="nsew")
 
 
 def wan_info(app, name, summary, info, current):

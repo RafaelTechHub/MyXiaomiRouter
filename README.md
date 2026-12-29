@@ -4,8 +4,6 @@ Manage compatible Xiaomi and Redmi routers in English over your local network. E
 
 **[Download the latest release](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/latest)** · [Setup](#connecting-to-your-router) · [Performance tests](#wan-performance-assessment) · [Support the project](#support-the-project)
 
-[![Buy me a coffee](https://img.shields.io/badge/Buy_me_a_coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=000000)](https://buymeacoffee.com/rafaeltechhub)
-
 ## Screenshots
 
 **Windows network map** — Filter by Ethernet, 2.4 GHz or 5 GHz, then select a device to see its connection details.
@@ -25,14 +23,14 @@ These screenshots use simulated devices and traffic. Available controls depend o
 **Device access from the map** · On the validated RN02 firmware, select a connected client on the diagram. On Android, tap **Device access**. **Block internet** applies the router’s MAC-based WAN permission and leaves LAN access available. Select **Allow internet** to reverse it. **Block Wi-Fi** appears for wireless clients when the router’s Wi-Fi blocklist is already active. This may disconnect the device immediately. Remove its MAC under **Access control** or **Router → Wi-Fi filter** on Android. The map never enables filtering or switches list modes. Protected clients, access points and the management device are excluded. Randomized MAC addresses can change which rules apply. These controls do not filter individual ports or websites.
 
 
-**Visual controls · v1.0.22** — The LAN and Pi dashboards use icon shortcuts and relative download and upload bars. The longer bar indicates the higher current rate. Open Traffic for history. Android keeps four labeled tabs and uses icons for theme, refresh and screen controls. Long-press a toolbar action for its label. The icons are bundled for offline use.
+**Visual controls · v1.0.23** — The LAN and Pi dashboards use icon shortcuts and relative download and upload bars. The longer bar indicates the higher current rate. Open Traffic for history. Android keeps four labeled tabs and uses icons for theme, refresh and screen controls. Long-press a toolbar action for its label. The icons are bundled for offline use.
 
 
 **Xiaomi and Redmi sign-in** · Enter the router's LAN address and its local administrator password. Leave the username as **admin** for a password-only MiWiFi page. Change it only if your device uses another local account. The app recognizes SHA-256 and older SHA-1 MiWiFi challenges with supported page metadata. Unknown methods stop before credentials are submitted. ISP-specific portals, cloud-only login and other authentication protocols may be incompatible. Other firmware uses per-setting checks. AX3000 and Redmi hardware require live verification.
 
 **Detected settings** · On other compatible firmware, open Overview in Windows or the LAN/Pi settings dashboard, or Router details on Android. The app checks the authenticated web interface for a known save action and reads the current value. It can offer router name, status LED, target wake time, automatic channel adjustment, multi-link operation, Xiaomi IoT relay and UPnP. Discovery sends no changes. Review one change at a time. The app rechecks the firmware and previous value before saving and reads back the result. A listed action can still be rejected by firmware. If verification fails, refresh before retrying. Refresh to detect changes after a firmware update.
 
-**Compatible network settings in v1.0.22** · On Windows, LAN and Pi, look under Wireless, Internet and DHCP. On Android, open Router → Advanced settings. The app matches local management actions to supported response formats, independently for each page.
+**Compatible network settings in v1.0.23** · On Windows, LAN and Pi, look under Wireless, Internet and DHCP. On Android, open Router → Advanced settings. The app matches local management actions to supported response formats, independently for each page.
 
 | Area | When detected |
 |---|---|
@@ -52,18 +50,18 @@ Open the LAN dashboard and choose **Enable browser notifications** to receive de
 
 **Android** · Open Devices → Printers → Refresh printers. Discovery, toner checks and controls are user-initiated. No printer tasks run in the background.
 
-**Windows navigation** · The active page keeps its name. Hover over an icon or focus it with Tab for a label. Use the eye button to reveal or hide a password.
+**Windows navigation** · The active icon stays highlighted and the page name appears in the toolbar. Hover over an icon or focus it with Tab for a label. Use the eye button to reveal or hide a password.
 
-## Downloads · v1.0.22
+## Downloads · v1.0.23
 
 Open **Internet → WAN performance assessment** for throughput, loss, jitter and bufferbloat graphs. The active test leaves routing alone. Comparing links in failover mode temporarily switches the network on Windows and Pi.
 
 | Platform | Download |
 | --- | --- |
-| Windows 11 | [Desktop](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.22/MyXiaomiRouter.exe) · [LAN dashboard](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.22/MyXiaomiRouter-LAN.exe) |
-| Android 8+ | [APK · 0.19.0 preview](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.22/MyXiaomiRouter-Android.apk) |
-| Raspberry Pi | [Native package](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.22/MyXiaomiRouter-Pi.tar.gz) · [Docker bundle](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.22/MyXiaomiRouter-Pi-Docker-bundle.tar) |
-| Docker ARM64 | [Image archive](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.22/MyXiaomiRouter-linux-arm64.tar.gz) · [SHA-256 checksums](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.22/SHA256SUMS.txt) |
+| Windows 11 | [Desktop](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.23/MyXiaomiRouter.exe) · [LAN dashboard](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.23/MyXiaomiRouter-LAN.exe) |
+| Android 8+ | [APK · 0.20.0 preview](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.23/MyXiaomiRouter-Android.apk) |
+| Raspberry Pi | [Native package](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.23/MyXiaomiRouter-Pi.tar.gz) · [Docker bundle](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.23/MyXiaomiRouter-Pi-Docker-bundle.tar) |
+| Docker ARM64 | [Image archive](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.23/MyXiaomiRouter-linux-arm64.tar.gz) · [SHA-256 checksums](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.23/SHA256SUMS.txt) |
 
 ```sh
 docker pull ghcr.io/rafaeltechhub/myxiaomirouter:latest
@@ -126,7 +124,7 @@ In the desktop app or the LAN dashboard's full settings, open **Overview** or **
 
 Choose **Show disconnect history** for events matching the selected MAC address. For all devices, open **System → Read router logs** and filter by Wi-Fi, Channel or WAN. Times come from the router. The app reads supported events from retained logs in memory. Roaming, sleep and changes to a device's private MAC address can affect this history. Keep raw system log downloads private because they may contain passwords.
 
-## [Release v1.0.22](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/tag/v1.0.22)
+## [Release v1.0.23](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/tag/v1.0.23)
 
 **Network map** — Open Connected devices (Devices on Android) to see all clients together. Select a node for details or filter by connection. Icons suggest device types from names and fall back to the connection type when a name is unfamiliar. Use the MAC address to confirm identity.
 
@@ -222,13 +220,13 @@ For a new installation, use the commands below on a 64-bit Pi with Docker Engine
 
 ```sh
 sudo systemctl enable --now docker
-sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.22
+sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.23
 sudo docker run -d --name myxiaomi --network host --restart unless-stopped \
   --stop-timeout 90 --cap-drop ALL --security-opt no-new-privileges:true \
   -e LAN_ADDRESS=192.168.31.50 \
   -v myxiaomi-data:/var/lib/myxiaomi \
   --tmpfs /run/myxiaomi:mode=0700,uid=10001,gid=10001 \
-  ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.22
+  ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.23
 sudo docker ps --filter name=myxiaomi
 sudo docker exec -it myxiaomi python pi_server.py pair
 ```
@@ -250,8 +248,8 @@ Use the current [compose.yaml](compose.yaml) from this repository. In a new dire
 ```sh
 sudo systemctl enable --now docker
 curl -fsSLO https://raw.githubusercontent.com/RafaelTechHub/MyXiaomiRouter/main/compose.yaml
-printf 'LAN_ADDRESS=192.168.31.50\nMYXIAOMI_IMAGE=ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.22\n' > .env
-sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.22
+printf 'LAN_ADDRESS=192.168.31.50\nMYXIAOMI_IMAGE=ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.23\n' > .env
+sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.23
 sudo docker compose up -d
 sudo docker compose ps
 sudo docker compose exec myxiaomi python pi_server.py pair
@@ -499,8 +497,6 @@ Run .\build.ps1 with Python 3.15 and pip. Installing dependencies requires packa
 
 ## Support the project
 
-Find the yellow **Buy me a coffee** button in the Windows toolbar and LAN launcher, at the bottom of the LAN and Raspberry Pi dashboards, or under **Router** on Android. It opens the creator page in a browser only when selected. All router features remain available offline.
-
-[☕ Buy me a coffee](https://buymeacoffee.com/rafaeltechhub) to help me test more Xiaomi and Redmi models.
-
 If MyXiaomiRouter helps you manage your network, [star the repository](https://github.com/RafaelTechHub/MyXiaomiRouter) or [report a compatibility issue](https://github.com/RafaelTechHub/MyXiaomiRouter/issues). Include the router model and firmware version. Remove credentials, session tokens and personal network details from screenshots.
+
+<!-- [Buy me a coffee](https://buymeacoffee.com/rafaeltechhub) -->

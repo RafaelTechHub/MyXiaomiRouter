@@ -58,11 +58,6 @@ def run(t):
                     page.locator("svg.symbol").count(),
                     page.evaluate("document.documentElement.scrollWidth"),
                 )
-                support = page.get_by_role("link", name="Buy me a coffee")
-                assert support.count() == 1 and support.is_visible()
-                assert support.get_attribute("href") == "https://buymeacoffee.com/rafaeltechhub"
-                assert support.get_attribute("target") == "_blank"
-                assert "noreferrer" in support.get_attribute("rel")
                 if key == "login":
                     page.get_by_role("button", name="Show password").click(timeout=1200)
                     assert (
@@ -74,6 +69,9 @@ def run(t):
                         == "password"
                     )
                 if key == "dashboard":
+                    assert page.locator("header .icon-action").evaluate_all(
+                        "els => els.length > 0 && els.every(e => e.offsetWidth === 44 && e.offsetHeight === 44)"
+                    )
                     assert page.locator(".shortcuts a").count() >= 3
                     assert page.locator(".meter:visible").count() == 2
                 if key == "manage":

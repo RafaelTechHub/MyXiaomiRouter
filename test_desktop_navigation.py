@@ -72,15 +72,6 @@ class DesktopNavigation(unittest.TestCase):
         self.assertIn("8.8.4.4", entries())
         self.assertFalse(root.r.api.called)
 
-    def test_coffee(self):
-        with patch("webbrowser.open_new_tab",return_value=True) as launch:
-            control = next(w for w in descendants(self.root.toolbar)
-                           if isinstance(w,app.tk.Button) and "Buy me a coffee" in w.cget("text"))
-            launch.assert_not_called()
-            control.invoke()
-            launch.assert_called_once_with("https://buymeacoffee.com/rafaeltechhub")
-            self.assertFalse(self.root.r.api.called)
-
     def test_icon_controls(self):
         root = self.root
         if root.tk.call("tk", "windowingsystem") != "win32":
@@ -90,7 +81,12 @@ class DesktopNavigation(unittest.TestCase):
         target = root.links["WAN settings"]
         self.assertEqual(target.description, "WAN settings")
         self.assertEqual(len(target.cget("text")), 1)
+        positions = [(root.links[t].winfo_x(), root.links[t].winfo_width())
+                     for t in root.navigation.groups["Internet"]]
         target.invoke()
         root.update()
-        self.assertEqual(target.cget("text"), "WAN settings")
+        self.assertEqual(root.titlebar.cget("text"), "WAN settings")
+        self.assertEqual(positions, [(root.links[t].winfo_x(), root.links[t].winfo_width())
+                                     for t in root.navigation.groups["Internet"]])
+        self.assertEqual(len(set(w for _, w in positions)), 1)
         self.assertTrue(any(getattr(w,"description","") == "Refresh" for w in descendants(root.toolbar)))

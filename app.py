@@ -46,7 +46,7 @@ def label(parent, text, size=11, color=INK, bold=False, side="top", **kw):
         text=text,
         bg=parent["bg"],
         fg=color,
-        font=("Segoe UI", size, "bold" if bold else "normal"),
+        font=("Segoe UI Semibold" if bold else "Segoe UI", size),
         anchor="w",
         **kw,
     )
@@ -68,7 +68,7 @@ def button(parent, text, action, primary=True, side="right"):
         fg="white" if primary else INK,
         activebackground="#10499f" if primary else "#cddfff",
         activeforeground="white" if primary else INK,
-        font=("Segoe UI", 10, "bold"),
+        font=("Segoe UI Semibold", 10),
     )
     if text in ("Refresh", "Light / dark", "Remove", "Review certificate"):
         from desktop_navigation import icon_action
@@ -193,7 +193,8 @@ class App(tk.Tk):
         )
         self.minsize(870, 600)
         self.configure(bg=BG)
-        self.option_add("*Font", "{Segoe UI} 11")
+        self.option_add("*Font", "{Segoe UI} 10")
+        self.option_add("*TCombobox*Listbox.font", "{Segoe UI} 10")
         style = ttk.Style()
         style.theme_use("clam")
         style.map(
@@ -219,7 +220,11 @@ class App(tk.Tk):
         style.configure(
             "Treeview.Heading", background="#e5efff", foreground=INK, padding=7
         )
-        style.configure("TEntry", padding=4)
+        style.configure("Treeview", font=("Segoe UI", 10),
+                        rowheight=round(self.winfo_fpixels("1i") * 0.37))
+        style.configure("Treeview.Heading", font=("Segoe UI Semibold", 10))
+        for kind in ("TEntry", "TCombobox"):
+            style.configure(kind, padding=(9, 6))
         import appearance
         appearance.install(self)
         self.busy = False
@@ -522,12 +527,15 @@ class App(tk.Tk):
         main.pack(fill="both", expand=True)
         top = panel(main, BG)
         self.toolbar = top
-        desktop_navigation.coffee(top).pack(side="right", padx=4)
         button(top, "Refresh", self.refresh, False)
-        self.titlebar = label(top, "", 16, INK, True, "left")
+        self.titlebar = label(top, "", 17, INK, True, "left")
         self.note = label(top, "●  Connected  •  " + ("HTTPS" if self.r.https else "HTTP"),
                           10, BLUE, side="left", wraplength=440)
         self.note.pack_configure(padx=16)
+        def fit_status(event):
+            space = event.width - self.titlebar.winfo_reqwidth() - 104
+            self.note.configure(wraplength=max(140, space))
+        top.bind("<Configure>", fit_status, add="+")
         self.canvas = tk.Canvas(main, bg=BG, highlightthickness=0)
         scroll = ttk.Scrollbar(main, command=self.canvas.yview)
         scroll.pack(side="right", fill="y")
@@ -578,9 +586,9 @@ class App(tk.Tk):
         self.show(self.current)
 
     def card(self, title):
-        f = self.ui.panel(self.body, padx=22, pady=14)
+        f = self.ui.panel(self.body, padx=20, pady=16)
         if self.ui is sys.modules[__name__]:
-            label(f, title, 13, "#116ec7", True)
+            label(f, title, 13, INK, True)
             ttk.Separator(f, orient="horizontal").pack(fill="x", pady=(4, 9))
         else:
             self.ui.label(f, title, 13, INK, True)
@@ -590,7 +598,7 @@ class App(tk.Tk):
         f = self.card(title)
         for k, v in pairs:
             row = self.ui.panel(f)
-            self.ui.label(row, k, 10, GRAY, side="left", width=23)
+            self.ui.label(row, k, 10, GRAY, side="left", width=24)
             self.ui.label(row, str(v), 11, INK, True)
         return f
 

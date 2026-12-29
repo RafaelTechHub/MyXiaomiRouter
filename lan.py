@@ -797,8 +797,6 @@ def main(share=None):
     controls.pack(anchor="w", pady=4)
     ttk.Button(controls, text="Router profiles", command=lambda: lan_profiles.open_dialog(root)).pack(side="left")
     ttk.Button(controls, text="Light / dark", command=root.toggle_theme).pack(side="left", padx=6)
-    from desktop_navigation import coffee
-    coffee(controls).pack(side="left", padx=4)
     text("Only share with trusted administrators. Close this window to stop sharing.")
     details = tk.StringVar()
     url = tk.StringVar()

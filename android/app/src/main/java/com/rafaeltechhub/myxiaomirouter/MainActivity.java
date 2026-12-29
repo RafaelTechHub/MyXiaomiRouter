@@ -80,7 +80,11 @@ public final class MainActivity extends Activity {
     TextView text(LinearLayout p,String value,int size,int color,boolean bold){
         TextView t=new TextView(this);
         t.setText(value);t.setTextColor(color);t.setTextSize(size);t.setPadding(0,dp(4),0,dp(4));
-        t.setTypeface(Typeface.create("sans-serif",bold?Typeface.BOLD:Typeface.NORMAL));
+        t.setTypeface(Typeface.create(bold&&size<17?"sans-serif-medium":"sans-serif",
+            bold&&size>=17?Typeface.BOLD:Typeface.NORMAL));
+        t.setIncludeFontPadding(false);
+        t.setLineSpacing(dp(2),1f);
+        t.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
         p.addView(t);return t;
     }
     void icon(TextView v,String symbol,boolean above,int size){
@@ -92,14 +96,20 @@ public final class MainActivity extends Activity {
         v.setCompoundDrawablePadding(dp(above?3:9));
         v.setCompoundDrawablesRelative(above?null:mark,above?mark:null,null,null);
     }
-    void actionIcon(TextView button,String name,String description){
-        button.setContentDescription(description);
-        button.setTooltipText(description);
-        button.setText("");
-        button.setTextSize(1);
-        button.setPadding(dp(11),dp(10),dp(11),dp(10));
-        icon(button,name,false,22);
-        button.setCompoundDrawablePadding(0);
+    void actionIcon(LinearLayout bar,String name,String description,Runnable action){
+        ImageButton control=new ImageButton(this);
+        control.setContentDescription(description);
+        control.setTooltipText(description);
+        control.setImageResource(getResources().getIdentifier("nav_"+name,"drawable",getPackageName()));
+        control.setColorFilter(accent);
+        control.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        control.setPadding(dp(13),dp(13),dp(13),dp(13));
+        control.setBackground(new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x332d81ed),tile(soft,14),null));
+        LinearLayout.LayoutParams dims=new LinearLayout.LayoutParams(dp(48),dp(48));
+        dims.setMarginStart(dp(6));
+        bar.addView(control,dims);
+        control.setOnClickListener(v->{if(!busy)action.run();});
     }
     static String symbol(String title){
         switch(title){
@@ -122,17 +132,26 @@ public final class MainActivity extends Activity {
     }
     TextView button(LinearLayout p,String label,boolean primary,Runnable action){
         TextView b=text(p,label,13,primary?Color.WHITE:accent,true);
-        b.setGravity(Gravity.CENTER);b.setMinHeight(dp(48));b.setPadding(dp(7),dp(7),dp(7),dp(7));
+        b.setGravity(Gravity.CENTER);b.setMinHeight(dp(48));b.setPadding(dp(8),dp(10),dp(8),dp(10));
+        b.setIncludeFontPadding(false);
         b.setBackground(tile(primary?BLUE:soft,13));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(p.getOrientation()==0?0:-1,-2,p.getOrientation()==0?1:0);
-        lp.setMargins(dp(2),dp(5),dp(2),dp(5));b.setLayoutParams(lp);
+        int gap=p.getOrientation()==LinearLayout.HORIZONTAL?dp(3):0;
+        lp.setMargins(gap,dp(4),gap,dp(4));b.setLayoutParams(lp);
         String symbol=symbol(label);
-        if(symbol!=null)icon(b,symbol,p.getOrientation()==LinearLayout.HORIZONTAL,20);
+        if(symbol!=null){
+            boolean row=p.getOrientation()==LinearLayout.HORIZONTAL;
+            icon(b,symbol,row,20);
+            if(!row){
+                b.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+                b.setPadding(dp(16),dp(10),dp(16),dp(10));
+            }
+        }
         b.setOnClickListener(v->{if(!busy)action.run();});return b;
     }
     LinearLayout card(String title){
-        LinearLayout c=box(body,false);c.setBackground(tile(panel,20));c.setPadding(dp(17),dp(13),dp(17),dp(14));
-        ((LinearLayout.LayoutParams)c.getLayoutParams()).bottomMargin=dp(13);
+        LinearLayout c=box(body,false);c.setBackground(tile(panel,18));c.setPadding(dp(16),dp(12),dp(16),dp(12));
+        ((LinearLayout.LayoutParams)c.getLayoutParams()).bottomMargin=dp(12);
         TextView heading=text(c,title,17,ink,true);
         String symbol=symbol(title);
         if(symbol!=null)icon(heading,symbol,false,21);
@@ -141,10 +160,10 @@ public final class MainActivity extends Activity {
     void field(LinearLayout p,String label,String value){
         LinearLayout row=box(p,true);
         weight(text(row,label,13,muted,false));
-        TextView v=text(row,value,14,ink,true);v.setGravity(Gravity.END);weight(v);
+        TextView v=text(row,value,14,ink,true);v.setGravity(Gravity.CENTER_VERTICAL|Gravity.END);weight(v);
     }
     EditText input(LinearLayout p,String hint,String value,boolean secret){
-        EditText e=new EditText(this);e.setSingleLine();e.setTextSize(16);e.setTextColor(ink);e.setHintTextColor(muted);
+        EditText e=new EditText(this);e.setIncludeFontPadding(false);e.setMinHeight(dp(48));e.setSingleLine();e.setTextSize(16);e.setTextColor(ink);e.setHintTextColor(muted);
         e.setHint(hint);e.setInputType(InputType.TYPE_CLASS_TEXT|(secret?InputType.TYPE_TEXT_VARIATION_PASSWORD:InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS));
         e.setSaveEnabled(false);e.setText(value);e.setBackground(tile(soft,10));e.setPadding(dp(12),dp(14),dp(12),dp(14));
         if(!secret)p.addView(e,new LinearLayout.LayoutParams(-1,-2));
@@ -152,7 +171,9 @@ public final class MainActivity extends Activity {
             LinearLayout row=box(p,true);row.addView(e);weight(e);
             ImageButton eye=new ImageButton(this);
             eye.setBackground(tile(soft,10));
-            row.addView(eye,new LinearLayout.LayoutParams(dp(48),dp(48)));
+            LinearLayout.LayoutParams eyeSize=new LinearLayout.LayoutParams(dp(48),dp(48));
+            eyeSize.setMarginStart(dp(8));
+            row.addView(eye,eyeSize);
             visibilityIcon(eye,false);
             eye.setOnClickListener(v->{
                 boolean show=e.getTransformationMethod()!=null;
@@ -237,36 +258,30 @@ public final class MainActivity extends Activity {
         });
         setContentView(root);
         getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
-        LinearLayout top=box(root,true);top.setPadding(dp(17),dp(5),dp(12),0);
+        LinearLayout top=box(root,true);top.setPadding(dp(16),dp(8),dp(16),0);
         weight(text(top,data==null?"MyXiaomiRouter":tabs[tab],21,ink,true));
-        TextView toggle=button(top,dark?"☀":"☾",false,()->{
+        actionIcon(top,dark?"sun":"moon",dark?"Light theme":"Dark theme",()->{
             dark=!dark;prefs.edit().putBoolean("dark",dark).apply();draw();
         });
-        actionIcon(toggle,dark?"sun":"moon",dark?"Light theme":"Dark theme");
-        toggle.setLayoutParams(new LinearLayout.LayoutParams(dp(45),-2));
         if(data!=null){
-            TextView ref=button(top,"↻",false,()->load(router,null,null));
-            actionIcon(ref,"refresh","Refresh");
-            ref.setLayoutParams(new LinearLayout.LayoutParams(dp(45),-2));
-        }
-        if(data!=null){
-            TextView tools=button(top,"⋮",false,this::screenTools);
-            actionIcon(tools,"more","Screen controls");
-            tools.setLayoutParams(new LinearLayout.LayoutParams(dp(42),-2));
+            actionIcon(top,"refresh","Refresh",()->load(router,null,null));
+            actionIcon(top,"more","Screen controls",this::screenTools);
         }
         notice=text(root,data==null?"DIRECT LAN ACCESS":router.host+"   /   "+(router.secure?"HTTPS":"HTTP")+"   /   "+data.model,12,muted,true);
-        notice.setPadding(dp(18),dp(4),dp(14),dp(10));
+        notice.setPadding(dp(16),dp(6),dp(16),dp(12));
         ScrollView scroll=new ScrollView(this);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        body=box(null,false);body.setPadding(dp(13),dp(2),dp(13),dp(10));scroll.addView(body);
+        body=box(null,false);body.setPadding(dp(16),dp(4),dp(16),dp(12));scroll.addView(body);
         if(data==null){login();return;}
         if(tab==0)overview();else if(tab==1)devices();else if(tab==2)internet();else settings();
-        LinearLayout nav=box(root,true);nav.setBackgroundColor(panel);nav.setPadding(dp(5),dp(3),dp(5),dp(3));
+        LinearLayout nav=box(root,true);nav.setBackgroundColor(panel);nav.setPadding(dp(9),dp(4),dp(9),dp(4));
         for(int i=0;i<tabs.length;i++){
             final int n=i;
             TextView item=button(nav,tabs[i],tab==i,()->{tab=n;draw();});
             item.setSelected(tab==i);
-            item.setTextSize(11);
+            item.setTextSize(12);
+            item.setGravity(Gravity.CENTER);
+            item.setBackground(tile(tab==i?BLUE:panel,14));
             item.setPadding(0,dp(5),0,dp(5));
             item.setContentDescription(tabs[i]);
             icon(item,new String[]{"home","devices","globe","router"}[i],true,22);
@@ -484,6 +499,7 @@ public final class MainActivity extends Activity {
         icon(text(left,"Download",13,accent,true),"down",false,17);
         icon(text(right,"Upload",13,dark?0xff5bdfc0:0xff017260,true),"up",false,17);
         download=text(left,rate(data.down),16,ink,true);upload=text(right,rate(data.up),16,ink,true);
+        download.setFontFeatureSettings("tnum");upload.setFontFeatureSettings("tnum");
         graph=new Graph(this,dark,history,null);c.addView(graph,new LinearLayout.LayoutParams(-1,dp(142)));
         LinearLayout map=card("Network map");
         Graph tree=new Graph(this,dark,null,data);
@@ -591,19 +607,6 @@ public final class MainActivity extends Activity {
         show.run();
         ((ScrollView)body.getParent()).scrollTo(0,0);
     }
-    private void coffee(){
-        String url="https://buymeacoffee.com/rafaeltechhub";
-        TextView support=button(body,"☕  Buy me a coffee",false,()->{
-            try{
-                startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(url)));
-            }catch(ActivityNotFoundException|SecurityException unavailable){
-                notice.setText("Open in a browser · "+url);
-            }
-        });
-        support.setContentDescription("Buy me a coffee");
-        support.setBackground(tile(0xffffdd00,13));
-        support.setTextColor(0xff172032);
-    }
     void settings(){
         if(data.editable)new Services(this);
         LinearLayout c=card("Router details");
@@ -644,7 +647,6 @@ public final class MainActivity extends Activity {
         Compatibility.render(this);
         Advanced.render(this);
         button(body,"Switch router",true,this::logout);
-        coffee();
-        text(body,"MyXiaomiRouter for Android   ·   0.19.0",12,muted,false);
+        text(body,"MyXiaomiRouter for Android   ·   0.20.0",12,muted,false);
     }
 }

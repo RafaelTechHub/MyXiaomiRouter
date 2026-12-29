@@ -52,11 +52,17 @@ def canvas(parent, height, paint):
             view.create_image(x*scale, y*scale, image=img)
         view.icons = []
         rect.node = node
+        text.wan = getattr(view.winfo_toplevel(), "_wan_text", lambda value, limit: value)
         paint(width, text, rect)
 
     view.bind("<Configure>", redraw)
     redraw.view = view
     return redraw
+
+
+def caption(text, value, limit=16):
+    fmt = getattr(text, "wan", None)
+    return fmt(value, limit) if fmt else value
 
 
 def uplinks(parent, rows):
@@ -66,8 +72,8 @@ def uplinks(parent, rows):
             color = {True: BLUE, False: RED, None: MUTED}[state]
             rect(0, y, w, 46, "#f2f7ff")
             rect(0, y, 4, 46, color)
-            text(16, y + 22, name, INK, True)
-            text(85, y + 22, role, MUTED)
+            text(16, y + 22, caption(text, name, 16), INK, True)
+            text(216, y + 22, caption(text, role), MUTED)
             text(
                 w - 14,
                 y + 22,
@@ -105,7 +111,7 @@ def latency(parent, scores):
 
 def timeline(parent, points):
     def paint(w, text, rect):
-        start = 112
+        start = 204
         end = w - 72
         step = (end - start) / max(12, len(points))
         for i, (key, title) in enumerate(
@@ -117,7 +123,7 @@ def timeline(parent, points):
             )
         ):
             y = 19 + i * 32
-            text(0, y, title, MUTED, True)
+            text(0, y, caption(text, title, 13), MUTED, True)
             rect(start, y - 9, end - start, 18, "#edf3fc")
             for j, point in enumerate(points):
                 ok = getattr(point, key)
@@ -165,8 +171,8 @@ def weights(parent, speeds):
     ratio = first / (first + second) if first + second else 0.5
 
     def paint(w, text, rect):
-        text(0, 16, f"WAN1    {first} Mbps    {ratio:.1%}", BLUE, True)
-        text(w, 16, f"WAN2    {second} Mbps    {1 - ratio:.1%}", INK, True, "e")
+        text(0, 16, caption(text, "WAN1", 14) + f"    {first} Mbps    {ratio:.1%}", BLUE, True)
+        text(w, 16, caption(text, "WAN2", 14) + f"    {second} Mbps    {1 - ratio:.1%}", INK, True, "e")
         rect(0, 34, w * ratio, 14, BLUE)
         rect(w * ratio + 2, 34, max(0, w * (1 - ratio) - 2), 14, INK)
         text(
@@ -202,8 +208,8 @@ def loss_history(parent, log):
                     height,
                     color,
                 )
-        text(54, 122, "■ WAN1", BLUE, True)
-        text(140, 122, "■ WAN2", INK, True)
+        text(54, 122, caption(text, "■ WAN1", 14), BLUE, True)
+        text(244, 122, caption(text, "■ WAN2", 14), INK, True)
         text(w, 122, "Latest on right", MUTED, False, "e")
 
     return canvas(parent, 138, paint)

@@ -54,7 +54,7 @@ final class Providers {
     TextView choose(String label,String[] options,int initial){
         ui.note(label);
         TextView field=a.button(ui.pane,options[Math.max(0,Math.min(initial,options.length-1))],false,()->{});
-        field.setOnClickListener(v->{if(!a.busy)new AlertDialog.Builder(a).setTitle(label).setItems(options,(d,i)->field.setText(options[i])).show();});
+        field.setOnClickListener(v->{if(!a.busy)new AlertDialog.Builder(a).setTitle(label).setItems(java.util.Arrays.stream(options).map(a::wanText).toArray(String[]::new),(d,i)->field.setText(options[i])).show();});
         return field;
     }
     void form(JSONObject data,JSONObject x,int existing){

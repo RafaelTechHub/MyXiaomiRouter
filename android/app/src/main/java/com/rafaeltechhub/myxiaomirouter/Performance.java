@@ -213,6 +213,7 @@ final class Performance {
     static void render(MainActivity a){
         if(!a.data.editable)return;
         LinearLayout c=a.card("WAN performance assessment");
+        a.text(c,a.data.wan2.isEmpty()?"WAN1":"WAN1 / WAN2",14,a.accent,true);
         boolean both=a.data.policy.equals("Load balancing");
         TextView out=a.text(c,both?"Compare both links through this phone.":"Assess the active link. Phone-only dual comparison requires load balancing.",14,a.muted,false);
         LinearLayout area=a.box(c,false);

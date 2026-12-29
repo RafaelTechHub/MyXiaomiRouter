@@ -120,6 +120,14 @@ def measure(stop, progress, seconds=6, limits=(100_000_000, 40_000_000)):
 
 def render(app, parent):
     ui = app.ui
+    import management as mg
+    import dns_benchmark as bench
+    policy = getattr(app, "data", {}).get(mg.MULTI, {})
+    if isinstance(policy, dict) and policy.get("multiwan"):
+        context = bench.router_policy(policy)
+        if "Load balancing" in context:
+            context += " · WAN1 / WAN2"
+        ui.label(parent, context, 10, wraplength=560)
     controls = ui.panel(parent)
     output = ui.panel(parent)
 

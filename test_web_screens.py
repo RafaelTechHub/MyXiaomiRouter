@@ -86,6 +86,44 @@ class Screens(unittest.TestCase):
         self.addCleanup(self.w.close)
         self.w.loaded(data(self.r))
 
+    def test_named_graph_legends(self):
+        import charts, performance, profiles, tempfile
+        from pathlib import Path
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as td, patch("profiles.location", return_value=Path(td)/"routers.json"):
+            host = self.w.r.host
+            profiles.name_wan(host,"WAN1","Fiber")
+            profiles.name_wan(host,"WAN2","ISP & B")
+            render = Renderer(False, profiles.wan_formatter(host))
+            samples = [SimpleNamespace(sent=10, received=9)]
+            for plot, args in [
+                (charts.weights, ([700,500],)),
+                (charts.loss_history, ([("now", {"WAN1":samples,"WAN2":samples}, "ok")],)),
+                (charts.timeline, ([],)),
+                (performance.bars, ([("WAN1 down",100,"blue"),("WAN2 up",80,"blue")]," Mbps")),
+            ]:
+                parent = self.w.ui.panel(self.w.body)
+                plot(parent,*args)
+                output = render.node(parent)
+                self.assertIn("WAN1 · Fiber",output)
+                self.assertIn("WAN2 · ISP &amp;",output)
+
+    def test_wan_presentation(self):
+        import profiles, tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as td, patch("profiles.location", return_value=Path(td)/"routers.json"):
+            for port, label in (("WAN1","Fiber"), ("WAN2","Cable")):
+                profiles.name_wan(self.w.r.host, port, label)
+            fmt = profiles.wan_formatter(self.w.r.host)
+            for page in ("Multi-WAN", "DNS benchmark", "Failover test", "Internet"):
+                self.w.show(page)
+                self.draw()
+                html = Renderer(False, fmt).node(self.w.body)
+                self.assertIn("WAN1 · Fiber", html, page)
+                if page == "Multi-WAN":
+                    self.assertIn('value="Prefer WAN2, WAN1 backup"',html)
+                    self.assertIn('Prefer WAN2 · Cable, WAN1 · Fiber backup',html)
+
     def test_local_wan_label(self):
         import tempfile
         from pathlib import Path

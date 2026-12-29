@@ -139,6 +139,7 @@ final class WanSettings {
     static void render(MainActivity a){
         RouterClient r=a.router;
         LinearLayout c=a.card("DNS benchmark");
+        a.text(c,a.data.wan2.isEmpty()?"WAN1":"WAN1 / WAN2",14,a.accent,true);
         a.text(c,"Test from this phone’s current route. Only public resolvers passing every query qualify for saving.",13,a.muted,false);
         EditText servers=a.input(c,"IPv4 servers",DEFAULTS,false);
         LinearLayout output=a.box(c,false);

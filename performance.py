@@ -196,13 +196,14 @@ def fmt(value, unit="", signed=False):
 def bars(parent, entries, unit):
     def paint(width, text, rect):
         scale = max([1] + [v for _, v, _ in entries if v is not None])
-        span = max(24, width - 230)
+        left = 235 if any(str(t).startswith(("WAN1", "WAN2")) for t, _, _ in entries) else 116
+        span = max(24, width - left - 114)
         for i, (title, value, color) in enumerate(entries):
             y = 16 + 28*i
-            text(3, y, title, charts.INK, True)
-            rect(116, y-5, span, 10, charts.PALE)
+            text(3, y, charts.caption(text, title, 14), charts.INK, True)
+            rect(left, y-5, span, 10, charts.PALE)
             if value is not None:
-                rect(116, y-5, span*value/scale, 10, color)
+                rect(left, y-5, span*value/scale, 10, color)
             text(width-4, y, fmt(value, unit), color, True, "e")
     charts.canvas(parent, len(entries)*28+6, paint)
 

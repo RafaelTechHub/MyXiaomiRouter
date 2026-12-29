@@ -79,6 +79,14 @@ public final class MainActivity extends Activity {
     void weight(View v){v.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));}
     TextView text(LinearLayout p,String value,int size,int color,boolean bold){
         TextView t=new TextView(this);
+        // Keep getText() canonical for controls whose selections are saved.
+        t.setTransformationMethod(new android.text.method.TransformationMethod(){
+            public CharSequence getTransformation(CharSequence source,View view){
+                return source==null?null:wanText(source.toString());
+            }
+            public void onFocusChanged(View view,CharSequence text,boolean focused,
+                                       int direction,android.graphics.Rect previous){}
+        });
         t.setText(value);t.setTextColor(color);t.setTextSize(size);t.setPadding(0,dp(4),0,dp(4));
         t.setTypeface(Typeface.create(bold&&size<17?"sans-serif-medium":"sans-serif",
             bold&&size>=17?Typeface.BOLD:Typeface.NORMAL));
@@ -198,7 +206,7 @@ public final class MainActivity extends Activity {
     }
     EditText input(LinearLayout p,String hint,String value,boolean secret){
         EditText e=new EditText(this);e.setIncludeFontPadding(false);e.setMinHeight(dp(48));e.setSingleLine();e.setTextSize(16);e.setTextColor(ink);e.setHintTextColor(muted);
-        e.setHint(hint);e.setInputType(InputType.TYPE_CLASS_TEXT|(secret?InputType.TYPE_TEXT_VARIATION_PASSWORD:InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS));
+        e.setHint(wanText(hint));e.setInputType(InputType.TYPE_CLASS_TEXT|(secret?InputType.TYPE_TEXT_VARIATION_PASSWORD:InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS));
         e.setSaveEnabled(false);e.setText(value);
         GradientDrawable focused=tile(panel,8),rest=tile(panel,8);
         focused.setStroke(dp(2),accent);rest.setStroke(dp(1),muted);
@@ -251,7 +259,7 @@ public final class MainActivity extends Activity {
         eye.setImageBitmap(icon);
     }
     void confirm(String title,String detail,Runnable ok){
-        new AlertDialog.Builder(this).setTitle(title).setMessage(detail).setNegativeButton("Cancel",null)
+        new AlertDialog.Builder(this).setTitle(wanText(title)).setMessage(wanText(detail)).setNegativeButton("Cancel",null)
             .setPositiveButton("Continue",(dialog,id)->{if(!busy)ok.run();}).show();
     }
     private Runnable afterUnlock;
@@ -563,7 +571,7 @@ public final class MainActivity extends Activity {
         text(hero,data.policy,15,Color.WHITE,false);
         for(String port:new String[]{"WAN1","WAN2"}){
             if(port.equals("WAN2")&&data.wan2.isEmpty())continue;
-            if(!wanTitle(port).equals(port))text(hero,wanTitle(port),14,Color.WHITE,false);
+            if(!wanTitle(port).equals(port))text(hero,port,14,Color.WHITE,false);
         }
         text(hero,(data.hasClients?data.devices.size()+" online":"Clients unknown")+"    ·    Uptime "+duration(data.uptime),13,0xffe2efff,false);
         LinearLayout c=card("Live traffic");
@@ -655,11 +663,15 @@ public final class MainActivity extends Activity {
         LinearLayout c=card(title);
         for(Map.Entry<String,String> row:rows.entrySet())field(c,row.getKey(),row.getValue());
     }
+    String wanText(String value){
+        if(router==null||value==null||!value.contains("WAN"))return value;
+        return WanLabels.display(value,wanTitle("WAN1"),wanTitle("WAN2"));
+    }
     String wanTitle(String port){
         String name=prefs.getString("uplink."+router.host+"."+port,"");
         return name.isEmpty()?port:port+" · "+name;
     }
-    void editWanName(TextView control,String port){
+    void editWanName(String port){
         String key="uplink."+router.host+"."+port;
         EditText name=new EditText(this);
         name.setSingleLine();name.setHint("Local display name");
@@ -671,7 +683,7 @@ public final class MainActivity extends Activity {
             .setPositiveButton("Save",(dialog,which)->{
                 String value=name.getText().toString().trim();
                 prefs.edit().putString(key,value).apply();
-                control.setText(wanTitle(port));
+                draw();
                 notice.setText("Display name saved on this phone");
             }).show();
     }
@@ -679,14 +691,15 @@ public final class MainActivity extends Activity {
         LinearLayout names=card("Connection names");
         for(String port:new String[]{"WAN1","WAN2"}){
             if(port.equals("WAN2")&&data.wan2.isEmpty())continue;
-            TextView control=button(names,wanTitle(port),false,()->{});
-            control.setOnClickListener(v->editWanName(control,port));
+            TextView control=button(names,port,false,()->{});
+            control.setOnClickListener(v->editWanName(port));
             control.setTooltipText("Name "+port);
         }
         Performance.render(this);
         WanSettings.render(this);
         if(data.editable&&!data.wan2.isEmpty()){Adaptive.dns(this);Adaptive.render(this);}
         LinearLayout c=card("Phone speed test");
+        text(c,data.policy+" · "+(data.wan2.isEmpty()?"WAN1":"WAN1 / WAN2"),14,accent,true);
         text(c,"Uses this phone’s current network. Turn off mobile data and VPN to test your home Wi-Fi alone.",14,muted,false);
         TextView result=text(c,"",15,ink,true);
         TextView start=button(c,"Run speed test",true,()->confirm("Run speed test?","Transfer up to 100 MB of synthetic test data using four HTTPS connections to Cloudflare? Your data plan may be charged.",()->{
@@ -747,6 +760,6 @@ public final class MainActivity extends Activity {
         Compatibility.render(this);
         Advanced.render(this);
         button(body,"Switch router",true,this::logout);
-        text(body,"MyXiaomiRouter for Android   ·   0.23.0",12,muted,false);
+        text(body,"MyXiaomiRouter for Android   ·   0.24.0",12,muted,false);
     }
 }

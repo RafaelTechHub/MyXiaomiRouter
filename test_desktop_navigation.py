@@ -108,6 +108,24 @@ class DesktopNavigation(unittest.TestCase):
         self.assertIn("8.8.4.4", entries())
         self.assertFalse(root.r.api.called)
 
+    def test_wan_names_are_display_only(self):
+        root = self.root
+        for key, name in (("WAN1", "Fiber"), ("WAN2", "Cable")):
+            profiles.name_wan(root.r.host, key, name)
+        root._wan_text = profiles.wan_formatter(root.r.host)
+        panel = app.panel(root.body)
+        first = "Prefer WAN1, WAN2 backup"
+        second = "Prefer WAN2, WAN1 backup"
+        var = app.field(panel, "Routing mode", first, [first, second])
+        combo = next(w for w in descendants(panel) if isinstance(w, ttk.Combobox))
+        self.assertEqual(combo.get(), "Prefer WAN1 · Fiber, WAN2 · Cable backup")
+        combo.current(1)
+        combo.event_generate("<<ComboboxSelected>>")
+        self.assertEqual(var.get(), second)
+        var.set(first)
+        self.assertEqual(combo.current(), 0)
+        self.assertFalse(root.r.api.called)
+
     def test_icon_controls(self):
         root = self.root
         if root.tk.call("tk", "windowingsystem") != "win32":

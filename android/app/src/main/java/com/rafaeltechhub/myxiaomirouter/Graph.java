@@ -44,7 +44,15 @@ final class Graph extends View {
                 float x=dual?w*(i==0?.25f:.75f):center;
                 String link=(i==0?map.wan1:map.wan2).get("Link");
                 line(c,x,46,x,57,blue,2);line(c,x,57,center,57,blue,2);
-                node(c,x,0,w*.46f,"WAN"+(i+1),link,"Disconnected".equals(link)?0xffe45546:muted);
+                String title="WAN"+(i+1);
+                if(getContext() instanceof MainActivity)
+                    title=((MainActivity)getContext()).wanTitle(title);
+                pen.setTextSize(12);
+                if(pen.measureText(title)>w*.46f-12){
+                    int end=pen.breakText(title,true,Math.max(0,w*.46f-28),null);
+                    title=title.substring(0,Math.max(4,end))+"…";
+                }
+                node(c,x,0,w*.46f,title,link,"Disconnected".equals(link)?0xffe45546:muted);
             }
             line(c,center,57,center,135,blue,2);
             pen.setColor(0xffc34e13);c.drawRoundRect(center-76,68,center+76,115,14,14,pen);

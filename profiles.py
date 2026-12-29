@@ -1,6 +1,7 @@
 """Local address book and capability selection. No session or password storage."""
 
 import json
+import re
 import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -156,6 +157,22 @@ def name_device(host, mac, name):
     if not key or len(name) > 48 or (name and not name.isprintable()):
         raise ValueError("Use a valid device MAC and up to 48 printable characters.")
     _save_label(host, key, name, "device-names.json")
+
+
+def wan_formatter(host):
+    """Snapshot display labels once per render. Never decode labels into API values."""
+    names = {key: wan_label(host, key) for key in ("WAN1", "WAN2")}
+    def display(value, limit=None):
+        if not isinstance(value, str) or "WAN" not in value:
+            return value
+        def replace(match):
+            key = match.group()
+            label = names[key]
+            if limit and len(label) > limit:
+                return label[:limit-1] + "…"
+            return label
+        return re.sub(r"\bWAN[12]\b", replace, value)
+    return display
 
 
 def wan_label(host, port):

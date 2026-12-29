@@ -203,7 +203,7 @@ class UI:
         return self.owner.output(kw["initialfile"])
 
 
-def svg(props, overlay=""):
+def svg(props, overlay="", wan=None):
     parts = []
 
     def text(x, y, value, color="#10274d", bold=False, anchor="w"):
@@ -223,6 +223,7 @@ def svg(props, overlay=""):
         parts.append(f'<g transform="translate({x-22} {y-22})" color="{color}">{drawing}</g>')
 
     rect.node = node
+    text.wan = wan
     props["paint"](660, text, rect)
     return (
         f'<div class="scroll"><svg viewBox="0 0 660 {props["height"]}">'
@@ -232,7 +233,8 @@ def svg(props, overlay=""):
 
 
 class Renderer:
-    def __init__(self, busy):
+    def __init__(self, busy, wan=None):
+        self.wan = wan or (lambda value, limit=None: value)
         self.busy = busy
         self.fields = {}
         self.actions = {}
@@ -243,12 +245,13 @@ class Renderer:
         key = w.id
         k = w.kind
         p = w.props
-        title = esc(p.get("text", ""))
+        raw_title = p.get("text", "")
+        title = esc(self.wan(raw_title))
         locked = p.get("state") in ("disabled", "readonly")
         if k == "skip":
             return ""
         if k == "button":
-            if self.busy and title not in (
+            if self.busy and raw_title not in (
                 "Stop test",
                 "Stop and restore",
                 "WAN1 paused",
@@ -270,7 +273,7 @@ class Renderer:
                 return svg(p, f'<foreignObject x="12" y="48" width="114" height="114">'
                            f'<button name="cmd" value="{key}" aria-label="Toggle devices" aria-expanded="{state}" '
                            'style="cursor:pointer;width:100%;height:100%;background:transparent;border:0"></button></foreignObject>')
-            return svg(p)
+            return svg(p, wan=self.wan)
         if k == "traffic":
             return '<div class="traffic">' + p["svg"] + '</div>'
         if k == "wifi_code":
@@ -303,7 +306,7 @@ class Renderer:
                 columns = p.get("columns", ("Rule",))
                 select = p.get("selectmode") != "none"
                 header = ("<th>Pick</th>" if select else "") + "".join(
-                    f"<th>{esc(c)}</th>" for c in columns
+                    f"<th>{esc(self.wan(c))}</th>" for c in columns
                 )
                 body = []
                 for i, row in w.rows.items():
@@ -329,7 +332,7 @@ class Renderer:
                     body.append(
                         f"<tr{style}>"
                         + item
-                        + "".join(f"<td>{esc(c)}</td>" for c in row)
+                        + "".join(f"<td>{esc(self.wan(c))}</td>" for c in row)
                         + "</tr>"
                     )
                 return (
@@ -342,7 +345,7 @@ class Renderer:
             value = str(w.var.get())
             if p.get("choices"):
                 options = "".join(
-                    f'<option value="{esc(c)}" {"selected" if c == value else ""}>{esc(c)}</option>'
+                    f'<option value="{esc(c)}" {"selected" if c == value else ""}>{esc(self.wan(c))}</option>'
                     for c in p["choices"]
                 )
                 if value not in p["choices"]:

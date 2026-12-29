@@ -2,7 +2,8 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 {% import "theme.html" as theme with context %}
-<title>{{current}} · MyXiaomiRouter</title>
+{% macro display(value) %}{{wan(value) if wan is defined else value}}{% endmacro %}
+<title>{{display(current)}} · MyXiaomiRouter</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#eef4fc;color:#112d54;font:16px/1.5 system-ui,sans-serif}
 header{background:#102b52;color:white}header>div,.layout{max-width:1240px;margin:auto;padding:16px 24px}
@@ -102,12 +103,12 @@ code.readonly{display:block;padding:10px;background:#edf4ff;overflow-wrap:anywhe
 {% else %}
 <div class="layout">
 <aside><form method="post">{{hidden()}}<input type="hidden" name="cmd" value="page">
-<nav>{% for title,names in sections if names %}<strong>{{title}}</strong>{% for name in names %}<button name="page" value="{{name}}" class="{{'chosen' if name==current}}" {% if busy or active %}disabled{% endif %}>{{name}}</button>{% endfor %}{% endfor %}</nav>
-<div class="mobile"><select aria-label="Settings section" name="page" {% if busy or active %}disabled{% endif %}>{% for title,names in sections if names %}<optgroup label="{{title}}">{% for name in names %}<option {{'selected' if name==current}}>{{name}}</option>{% endfor %}</optgroup>{% endfor %}</select><button {% if busy or active %}disabled{% endif %}>Go</button></div>
+<nav>{% for title,names in sections if names %}<strong>{{title}}</strong>{% for name in names %}<button name="page" value="{{name}}" class="{{'chosen' if name==current}}" {% if busy or active %}disabled{% endif %}>{{display(name)}}</button>{% endfor %}{% endfor %}</nav>
+<div class="mobile"><select aria-label="Settings section" name="page" {% if busy or active %}disabled{% endif %}>{% for title,names in sections if names %}<optgroup label="{{title}}">{% for name in names %}<option value="{{name}}" {{'selected' if name==current}}>{{display(name)}}</option>{% endfor %}</optgroup>{% endfor %}</select><button {% if busy or active %}disabled{% endif %}>Go</button></div>
 </form></aside>
 <main>
 {% include 'printer-alerts.html' %}
-<div class="row"><h1>{{current}}</h1><form method="post">{{hidden()}}<button name="cmd" value="refresh" class="secondary" {% if busy or active %}disabled{% endif %}>Refresh</button></form></div>
+<div class="row"><h1>{{display(current)}}</h1><form method="post">{{hidden()}}<button name="cmd" value="refresh" class="secondary" {% if busy or active %}disabled{% endif %}>Refresh</button></form></div>
 <small>Tests run on the host. Keep sharing on until cleanup finishes.</small>
 {% if active %}<p class="busy">Automatic balancing is active. Keep this tab open. Stop and restore before switching pages.</p>{% endif %}
 {% if status %}<p class="{{'busy' if busy}}">{{status}}</p>{% endif %}

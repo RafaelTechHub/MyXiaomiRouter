@@ -198,6 +198,9 @@ class Navigation:
         for name in self.groups[group]:
             b = self.root.links[name]
             active = name == title
+            fmt = getattr(self.root, "_wan_text", None)
+            if fmt and name in ("WAN settings", "WAN2 settings"):
+                b.description = fmt("WAN1 settings" if name == "WAN settings" and fmt("WAN1") != "WAN1" else name)
             b.configure(relief="flat", bg=ACCENT if active else ("#16263e" if self.root.dark else "white"),
                         fg="white" if active else ("#e5efff" if self.root.dark else "#12396d"))
         self.layout_width = None

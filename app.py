@@ -40,12 +40,37 @@ def panel(parent, bg="white", **kw):
     return f
 
 
+def display_wan(widget, value, limit=None):
+    fmt = getattr(widget.winfo_toplevel(), "_wan_text", None)
+    return fmt(value, limit) if fmt else value
+
+
+class _WanText:
+    def configure(self, cnf=None, **kw):
+        if "text" in kw:
+            kw["text"] = display_wan(self, kw["text"])
+        return super().configure(cnf, **kw)
+    config = configure
+
+
+class _Label(_WanText, tk.Label):
+    pass
+
+
+class _Button(_WanText, tk.Button):
+    pass
+
+
 def label(parent, text, size=11, color=INK, bold=False, side="top", **kw):
     if kw.get("wraplength") or kw.get("width"):
         kw.setdefault("justify", "left")
-    w = tk.Label(
+    rendered = display_wan(parent, text)
+    if rendered != text and not kw.get("width"):
+        kw.setdefault("wraplength", 610)
+        kw.setdefault("justify", "left")
+    w = _Label(
         parent,
-        text=text,
+        text=rendered,
         bg=parent["bg"],
         fg=color,
         font=("Segoe UI Semibold" if bold else "Segoe UI", size),
@@ -57,9 +82,11 @@ def label(parent, text, size=11, color=INK, bold=False, side="top", **kw):
 
 
 def button(parent, text, action, primary=True, side="right"):
-    b = tk.Button(
+    rendered = display_wan(parent, text)
+    b = _Button(
         parent,
-        text=text,
+        text=rendered,
+        wraplength=240 if rendered != text else 0,
         command=action,
         relief="flat",
         cursor="hand2",
@@ -86,7 +113,24 @@ def field(parent, title, value="", choices=None, secret=False):
     caption.configure(wraplength=round(row.winfo_fpixels("1i") * 1.68))
     var = tk.StringVar(value=value)
     if choices:
-        w = ttk.Combobox(row, textvariable=var, values=list(choices), state="readonly")
+        keys = list(choices)
+        labels = [display_wan(parent, key) for key in keys]
+        if labels == keys:
+            w = ttk.Combobox(row, textvariable=var, values=keys, state="readonly")
+        else:
+            # Bind selections by index so names never reach a saved setting.
+            w = ttk.Combobox(row, values=labels, state="readonly")
+            def sync(*_):
+                if w.winfo_exists():
+                    w.set(display_wan(parent, var.get()))
+            def select(event):
+                index = w.current()
+                if index >= 0:
+                    var.set(keys[index])
+            sync()
+            token = var.trace_add("write", sync)
+            w.bind("<<ComboboxSelected>>", select)
+            w.bind("<Destroy>", lambda e: var.trace_remove("write", token))
     else:
         w = ttk.Entry(row, textvariable=var, show="*" if secret else "")
     if secret and title in ("Wi-Fi password", "Administrator password", "ISP password"):
@@ -469,7 +513,7 @@ class App(tk.Tk):
             if ok:
                 done(result)
             else:
-                messagebox.showerror("MyXiaomiRouter", result)
+                messagebox.showerror("MyXiaomiRouter", display_wan(self, result))
 
         threading.Thread(target=worker, daemon=True).start()
         poll()
@@ -512,6 +556,7 @@ class App(tk.Tk):
 
     def dashboard(self, result):
         self.r, self.data = result
+        self._wan_text = profiles.wan_formatter(self.r.host)
         if self.ui is sys.modules[__name__] and not self.__dict__.get("printer_watch"):
             import printer_watch
             self.printer_watch = printer_watch.Watch(self.r.host)
@@ -758,6 +803,8 @@ class App(tk.Tk):
         self.ui.clear(self.body)
         self.canvas.yview_moveto(0)
         self.titlebar.config(text=t)
+        if t == "WAN settings" and getattr(self, "_wan_text", None) and self._wan_text("WAN1") != "WAN1":
+            self.titlebar.config(text="WAN1 settings")
         if "navigation" in vars(self):
             self.navigation.select(t)
         if not validated(self.data):
@@ -807,12 +854,20 @@ class App(tk.Tk):
                 GRAY,
             )
 
+    def wan_message(self, message):
+        # Browser dialogs are formatted when rendered, after dispatch.
+        return display_wan(self, message) if self.ui is sys.modules[__name__] else message
+
+    def review_wan(self, title, message, **kwargs):
+        message = self.wan_message(message)
+        return self.ui.messagebox.askokcancel(title, message, **kwargs)
+
     def apply(self, title, read, write, data, check, get=False, *, both=False):
         if self.busy:
             return
         if both:
             title += "\nVerify DHCP and manual DNS (8.8.8.8, 8.8.4.4) on both WANs. Restore missing settings after the switch."
-        if not self.ui.messagebox.askokcancel(
+        if not self.review_wan(
             "Review changes",
             title
             + "\n\nThis may interrupt network access. Apply to "
@@ -856,7 +911,7 @@ class App(tk.Tk):
 
         def done(changed):
             if isinstance(changed, str):
-                self.ui.messagebox.showinfo("Multi-WAN", changed)
+                self.ui.messagebox.showinfo("Multi-WAN", self.wan_message(changed))
                 self.refresh()
                 return
             self.ui.messagebox.showinfo(
@@ -913,6 +968,7 @@ class App(tk.Tk):
                 return
             try:
                 profiles.name_wan(self.r.host, port, name)
+                self._wan_text = profiles.wan_formatter(self.r.host)
             except ValueError as error:
                 self.ui.messagebox.showwarning("WAN name", str(error))
                 return
@@ -999,7 +1055,7 @@ class App(tk.Tk):
                 message = "Each check temporarily routes the computer running MyXiaomiRouter through each WAN, checks public IPv4 via ipify and pings three providers and your router. The host may lose connectivity. Its temporary rule will be removed after testing."
                 if auto:
                     message += f"\n\nWhile signed in, repeat every {interval.get()}. After two poor rounds, halve the affected WAN’s configured capacity to reduce its weight for all devices. Restore after three healthy rounds. Changes may interrupt service. If interrupted, review Multi-WAN."
-                if not self.ui.messagebox.askokcancel(
+                if not self.review_wan(
                     "Enable automatic balancing?" if auto else "Test both connections?",
                     message,
                     default="cancel",
@@ -1138,7 +1194,7 @@ class App(tk.Tk):
                     self.balance = None
                 self.ui.messagebox.showwarning(
                     "Measurement stopped",
-                    description + "\nCheck Multi-WAN before retrying.",
+                    self.wan_message(description) + "\nCheck Multi-WAN before retrying.",
                 )
             else:
                 self.data[mg.MULTI] = live
@@ -1262,7 +1318,7 @@ class App(tk.Tk):
                 if expected[1]
                 else "Keep the current load-balancing policy."
             )
-            if not self.ui.messagebox.askokcancel(
+            if not self.review_wan(
                 "Run the outage test?",
                 change
                 + "\n\nThis may interrupt all devices. Keep this window open. The app cannot restore upstream service for you. Do not pause it until prompted.",
@@ -1388,7 +1444,7 @@ class App(tk.Tk):
                 if not ok:
                     self.ui.messagebox.showwarning(
                         "Failover test",
-                        msg + "\nEnsure WAN1 upstream service is restored.",
+                        self.wan_message(msg + "\nEnsure WAN1 upstream service is restored."),
                     )
 
             self.run(job, done, "Testing • Keep the app open")
@@ -1489,10 +1545,11 @@ class App(tk.Tk):
         bar.pack(side="right", fill="y")
         tree.configure(yscrollcommand=bar.set)
         for t in titles:
-            tree.heading(t, text=t)
+            tree.heading(t, text=display_wan(tree, t) if isinstance(tree, ttk.Treeview) else t)
             tree.column(t, width=165 if t == "MAC" else 125, minwidth=65)
         for row in rows:
-            tree.insert("", "end", values=row)
+            shown = [display_wan(tree, v) for v in row] if isinstance(tree, ttk.Treeview) else row
+            tree.insert("", "end", values=shown)
         tree.pack(fill="x", expand=True)
         return tree
 
@@ -1574,7 +1631,7 @@ class App(tk.Tk):
         def display(report):
             self.ui.messagebox.showinfo(
                 "Internet diagnostics",
-                "\n".join(f"{name}: {status}" for name, status in report.items())
+                self.wan_message("\n".join(f"{name}: {status}" for name, status in report.items()))
                 or "No diagnostic results returned.",
             )
 
@@ -1637,7 +1694,7 @@ class App(tk.Tk):
                 return
             ips = bench.candidates(servers.get())
             rounds = int(samples.get()) // 5
-            if both and not self.ui.messagebox.askokcancel(
+            if both and not self.review_wan(
                 "Temporary WAN preference change",
                 "This switches the entire network to the backup uplink for testing. Calls, VPNs and downloads may disconnect. The app will attempt to restore and verify the current preference. If interrupted, check Multi-WAN manually. Continue?",
                 default="cancel",
@@ -1746,7 +1803,7 @@ class App(tk.Tk):
             pair = (first.get(), second.get())
             require(pair[0] != pair[1], "Choose two different servers.")
             before = ", ".join(previous[2]) or "Automatic"
-            if not self.ui.messagebox.askokcancel(
+            if not self.review_wan(
                 "Review " + wan + " DNS",
                 f"{wan} only\nCurrent: {before}\nPrimary: {pair[0]}\nSecondary: {pair[1]}\n\nXiaomi re-applies the IPv4 connection and may interrupt service. Save and verify?",
                 default="cancel",
@@ -1764,7 +1821,7 @@ class App(tk.Tk):
 
             def saved(changed):
                 self.ui.messagebox.showinfo(
-                    wan + " DNS",
+                    self.wan_message(wan + " DNS"),
                     "Saved and verified both DNS addresses."
                     if changed
                     else "Already configured. Nothing was sent.",
@@ -2593,10 +2650,10 @@ class App(tk.Tk):
         current = inverse(adv.MODES, str(summary["Type"]).strip().lower())
         if self.ui is sys.modules[__name__]:
             import desktop_navigation
-            desktop_navigation.wan_info(self, profiles.wan_label(self.r.host, name), summary, w, current)
+            desktop_navigation.wan_info(self, name, summary, w, current)
         else:
             self.facts(
-                profiles.wan_label(self.r.host, name) + " • Current connection",
+                name + " • Current connection",
                 [
                     ("IPv4 type", current or "Not reported"),
                     *[

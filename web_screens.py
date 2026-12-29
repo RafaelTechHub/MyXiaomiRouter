@@ -305,7 +305,11 @@ class BrowserScreens(app.App):
 
     def render(self, csrf):
         with self.cv:
-            self.renderer = Renderer(self.busy)
+            import profiles
+            wan = profiles.wan_formatter(self.r.host)
+            self.renderer = Renderer(self.busy, wan)
+            def page_title(title):
+                return wan("WAN1 settings" if title == "WAN settings" and wan("WAN1") != "WAN1" else title)
             self.revision = token()
             content = self.renderer.node(self.toolbar) + self.renderer.node(self.body)
             sections = [
@@ -323,13 +327,13 @@ class BrowserScreens(app.App):
                 revision=self.revision,
                 content=content,
                 sections=sections,
-                current=self.current,
-                notice=self.notice,
+                current=self.current, wan=page_title,
+                notice=wan(self.notice),
                 active=self.balance is not None,
-                modal=self.modal,
+                modal=(self.modal[0], self.modal[1] if self.modal[0] == "text" else wan(self.modal[1]), wan(self.modal[2])) if self.modal else None,
                 busy=self.busy or self.executing,
                 host=self.r.host,
-                status=self.note.props.get("text", ""),
+                status=wan(self.note.props.get("text", "")),
                 files=files,
                 logout=self.signed_out,
             )

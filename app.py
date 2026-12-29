@@ -41,6 +41,8 @@ def panel(parent, bg="white", **kw):
 
 
 def label(parent, text, size=11, color=INK, bold=False, side="top", **kw):
+    if kw.get("wraplength") or kw.get("width"):
+        kw.setdefault("justify", "left")
     w = tk.Label(
         parent,
         text=text,
@@ -79,7 +81,9 @@ def button(parent, text, action, primary=True, side="right"):
 
 def field(parent, title, value="", choices=None, secret=False):
     row = panel(parent)
-    label(row, title, 10, GRAY, side="left", width=24)
+    # Keep a consistent label column, including at larger Windows font sizes.
+    caption = label(row, title, 10, INK, side="left", width=24)
+    caption.configure(wraplength=round(row.winfo_fpixels("1i") * 1.68))
     var = tk.StringVar(value=value)
     if choices:
         w = ttk.Combobox(row, textvariable=var, values=list(choices), state="readonly")
@@ -578,6 +582,10 @@ class App(tk.Tk):
                 else None
             ),
         )
+        # Tab can move into a setting below the visible portion of a tall form.
+        if not getattr(self, "_focus_scroll_bound", False):
+            self.bind("<FocusIn>", self.reveal_control, add="+")
+            self._focus_scroll_bound = True
         self.show("Overview")
 
     def refresh(self):
@@ -603,11 +611,26 @@ class App(tk.Tk):
         self.data = d
         self.show(self.current)
 
+    def reveal_control(self, event):
+        widget = event.widget
+        if not self.canvas.winfo_exists() or not str(widget).startswith(str(self.body) + "."):
+            return
+        height = self.canvas.winfo_height()
+        content = self.body.winfo_height()
+        if content <= height:
+            return
+        top = widget.winfo_rooty() - self.canvas.winfo_rooty()
+        bottom = top + widget.winfo_height()
+        if top < 0 or bottom > height:
+            delta = top - 12 if top < 0 else bottom - height + 12
+            self.canvas.yview_moveto((self.canvas.canvasy(0) + delta) / content)
+
     def card(self, title):
         f = self.ui.panel(self.body, padx=20, pady=16)
         if self.ui is sys.modules[__name__]:
-            label(f, title, 13, INK, True)
-            ttk.Separator(f, orient="horizontal").pack(fill="x", pady=(4, 9))
+            heading = label(f, title, 14, INK, True, justify="left")
+            heading.bind("<Configure>", lambda e: heading.configure(wraplength=max(1, e.width-6)))
+            tk.Frame(f, height=1, bg="#e5efff").pack(fill="x", pady=(6, 10))
         else:
             self.ui.label(f, title, 13, INK, True)
         return f
@@ -617,7 +640,9 @@ class App(tk.Tk):
         for k, v in pairs:
             row = self.ui.panel(f)
             self.ui.label(row, k, 10, GRAY, side="left", width=24)
-            self.ui.label(row, str(v), 11, INK, True)
+            value = self.ui.label(row, str(v), 11, INK, True, justify="left")
+            if isinstance(value, tk.Label):
+                value.bind("<Configure>", lambda e: e.widget.configure(wraplength=max(1, e.width-6)))
         return f
 
     def readonly(self, t):
@@ -2218,7 +2243,9 @@ class App(tk.Tk):
         self.login()
 
     def pair_button(self):
-        self.ui.button(self.ui.panel(self.body), "Pair devices · QR and WPS", self.pair_devices)
+        actions = self.ui.panel(self.body, padx=12, pady=8)
+        self.ui.button(actions, "Pair devices · QR and WPS", self.pair_devices)
+        return actions
 
     def pair_devices(self):
         if self.busy:
@@ -2234,7 +2261,7 @@ class App(tk.Tk):
 
     def wifi(self, shared=None):
         d = self.data[WIFI]
-        self.pair_button()
+        actions = self.pair_button()
         if shared is None:
             shared = int(d["bsd"])
 
@@ -2246,13 +2273,13 @@ class App(tk.Tk):
 
         if validated(self.data):
             self.ui.button(
-                self.ui.panel(self.body),
+                actions,
                 "Use separate names" if shared else "Combine bands",
                 switch,
                 False,
             )
         self.ui.label(
-            self.body, "Unified bands" if shared else "Separate bands", 11, BLUE, True
+            actions, "Unified bands" if shared else "Separate bands", 11, INK, True, side="left"
         )
         forms = []
         for i, x in enumerate(d["info"][:2]):

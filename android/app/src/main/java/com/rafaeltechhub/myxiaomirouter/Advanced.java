@@ -31,9 +31,9 @@ final class Advanced {
         pane=a.box(c,false);
         if(!profile.editable){
             if(profile.forms.contains(NetworkForm.WAN))
-                a.button(c,"Primary WAN",false,()->a.tool(()->Uplinks.render(a)));
-            if(profile.dualEnabled)a.button(c,"Dual WAN policy",false,()->CompatibleWan.policy(a));
-            for(NetworkForm form:profile.forms)if(form!=NetworkForm.WAN)a.button(c,form.title,false,()->read(form.read,x->{
+                a.destination(c,"Primary WAN",()->a.tool(()->Uplinks.render(a)));
+            if(profile.dualEnabled)a.destination(c,"Dual WAN policy",()->CompatibleWan.policy(a));
+            for(NetworkForm form:profile.forms)if(form!=NetworkForm.WAN)a.destination(c,form.title,()->read(form.read,x->{
                 if(!form.supports(x)){note("Settings changed. Refresh first.");return;}
                 if(form==NetworkForm.DHCP)dhcp(x);
                 else if(form==NetworkForm.WIFI)wifi(x);
@@ -41,10 +41,10 @@ final class Advanced {
             }));
             return;
         }
-        a.button(c,"DHCP server",false,()->read(DHCP,this::dhcp));
-        a.button(c,"Wireless networks",false,()->read(WIFI,this::wifi));
-        a.button(c,"Ethernet ports",false,()->read(PORTS,this::ports));
-        a.button(c,"Wi-Fi features and UPnP",false,this::switches);
+        a.destination(c,"DHCP server",()->read(DHCP,this::dhcp));
+        a.destination(c,"Wireless networks",()->read(WIFI,this::wifi));
+        a.destination(c,"Ethernet ports",()->read(PORTS,this::ports));
+        a.destination(c,"Wi-Fi features and UPnP",this::switches);
     }
 
     private static final String[][] SWITCHES={

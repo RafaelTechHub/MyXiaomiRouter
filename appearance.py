@@ -83,7 +83,8 @@ def install(root):
         style.configure(
             "Treeview", fieldbackground=card, background=card, foreground=ink
         )
-        style.configure("Treeview.Heading", background=head, foreground=ink)
+        style.configure("Treeview.Heading", background=head, foreground=ink,
+                        bordercolor=head, lightcolor=head, darkcolor=head)
         style.map(
             "Treeview",
             background=[("selected", "#185bc4")],
@@ -105,6 +106,9 @@ def install(root):
                 fieldbackground=[("readonly", head)],
                 foreground=[("readonly", ink)],
             )
+        style.configure("TRadiobutton", background=card, foreground=ink, padding=(4, 6),
+                        indicatorbackground=card, indicatorforeground=focus, bordercolor=edge)
+        style.map("TRadiobutton", indicatorbackground=[("selected", head), ("active", head)])
         style.configure("TCheckbutton", background=card, foreground=ink,
                         indicatorbackground=card, indicatorforeground=ink,
                         bordercolor=edge, lightcolor=card, darkcolor=card)

@@ -216,7 +216,7 @@ final class Administration {
         String value=old==null?"04:00":old.optString("time");
         EditText time=a.input(panel,"HH:MM · router time",value.substring(0,Math.min(5,value.length())),false);
         CheckBox active=new CheckBox(a),single=new CheckBox(a);
-        for(CheckBox box:new CheckBox[]{active,single}){panel.addView(box);box.setTextColor(a.ink);}
+        for(CheckBox box:new CheckBox[]{active,single}){panel.addView(box);a.styleToggle(box);}
         active.setText("Enabled");active.setChecked(old==null||old.optBoolean("enabled"));
         single.setText("Once · next occurrence");
         String frequency=old==null?"0,1,2,3,4,5,6":old.optString("repeat");
@@ -224,7 +224,7 @@ final class Administration {
         CheckBox[] days=new CheckBox[7];
         LinearLayout first=a.box(panel,true),second=a.box(panel,true);
         for(int i=0;i<7;i++){
-            CheckBox day=days[i]=new CheckBox(a);
+            CheckBox day=days[i]=new CheckBox(a);a.styleToggle(day);
             (i<4?first:second).addView(day);day.setTextColor(a.ink);day.setText(DAYS[i]);day.setTextSize(12);
             day.setChecked(frequency.contains(""+i));day.setEnabled(!single.isChecked());
         }

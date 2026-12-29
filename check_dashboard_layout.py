@@ -33,7 +33,16 @@ def run(t):
                 ),
             ],
             current="Overview",
-            content="<section><h2>Network health</h2></section>",
+            content="""<section><h2>Wireless networks</h2>
+                <label>Network name<input value="Lab"></label>
+                <div><label>Wi-Fi password<input type="password" name="key"></label>
+                <button name="cmd" class="secondary">Show</button></div>
+                <label class="check"><input type="checkbox">Hide network</label>
+                <button class="primary" name="cmd">Save Wi-Fi settings</button></section>
+                <section><h2>WAN settings</h2>
+                <label>Connection type<select><option>Automatic (DHCP)</option></select></label>
+                <label>Preferred DNS server<input value="8.8.8.8"></label>
+                <button class="secondary" name="cmd">Check connection</button></section>""",
             files=[],
             csrf="test",
         )
@@ -76,6 +85,15 @@ def run(t):
                     assert page.locator(".meter:visible").count() == 2
                 if key == "manage":
                     assert page.locator("[aria-current=page]").count() == 1
+                    assert page.locator("#controls input:visible:not([type=checkbox]), #controls select, #controls button:visible").evaluate_all(
+                        "els => els.length >= 6 && els.every(e => e.offsetHeight >= 44)"
+                    )
+                    field = page.locator("[name=key]").bounding_box()
+                    eye = page.locator("#controls .icon-action").first.bounding_box()
+                    assert abs(field["y"] - eye["y"]) <= 1 and field["height"] == eye["height"]
+                    assert page.locator("#controls section").evaluate_all(
+                        "els => els.every(e => e.scrollWidth <= e.clientWidth)"
+                    )
                 if w == 390:
                     page.select_option("#appearance", "dark")
                     assert page.locator("html").get_attribute("data-theme") == "dark"

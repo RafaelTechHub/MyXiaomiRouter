@@ -56,7 +56,7 @@ final class NetworkOptions {
         pane.removeAllViews();
         a.text(pane,"Router address",14,a.ink,true);
         EditText addr=a.input(pane,"LAN IPv4",before.optString("ip"),false);
-        Switch wide=new Switch(a);wide.setText("Use /16 instead of /24");wide.setTextColor(a.ink);wide.setMinHeight(a.dp(48));
+        Switch wide=new Switch(a);a.styleToggle(wide);wide.setText("Use /16 instead of /24");wide.setTextColor(a.ink);wide.setMinHeight(a.dp(48));
         wide.setChecked("255.255.0.0".equals(before.optString("mask")));pane.addView(wide);
         a.button(pane,"Review LAN change",true,()->{
             String ip=addr.getText().toString().trim(),mask=wide.isChecked()?"255.255.0.0":"255.255.255.0";

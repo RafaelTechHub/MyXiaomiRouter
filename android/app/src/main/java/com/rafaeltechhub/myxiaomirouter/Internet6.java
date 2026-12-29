@@ -115,7 +115,7 @@ final class Internet6 {
         });
     }
     void toggle(Map<String,Switch> map,String key,String label,JSONObject old){
-        Switch v=new Switch(a);v.setText(label);v.setTextColor(a.ink);v.setMinHeight(a.dp(48));
+        Switch v=new Switch(a);a.styleToggle(v);v.setText(label);v.setTextColor(a.ink);v.setMinHeight(a.dp(48));
         v.setChecked(old.optInt(key)==1);pane.addView(v);map.put(key,v);
     }
     void add(Map<String,EditText> map,String key,String label,String value){

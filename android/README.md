@@ -1,4 +1,4 @@
-# MyXiaomiRouter for Android · 0.21.0 preview
+# MyXiaomiRouter for Android · 0.22.0 preview
 
 **Device access from the map** · On the validated RN02 firmware, select a connected client on the diagram. On Android, tap **Device access**. **Block internet** applies the router’s MAC-based WAN permission and leaves LAN access available. Select **Allow internet** to reverse it. **Block Wi-Fi** appears for wireless clients when the router’s Wi-Fi blocklist is already active. This may disconnect the device immediately. Remove its MAC under **Access control** or **Router → Wi-Fi filter** on Android. The map never enables filtering or switches list modes. Protected clients, access points and the management device are excluded. Randomized MAC addresses can change which rules apply. These controls do not filter individual ports or websites.
 
@@ -30,7 +30,7 @@ This is a native Android app for Android 8.0 and later. It connects to a Xiaomi 
 
 ## Install
 
-1. [Download Android 0.21.0](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.23/MyXiaomiRouter-Android.apk). This preview uses the same development signing key as 0.5.0.
+1. [Download Android 0.22.0](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.23/MyXiaomiRouter-Android.apk). This preview uses the same development signing key as 0.5.0.
 2. Open the APK in the phone's Files app. If Android asks, allow installation for that file manager only. Revoke that permission after installation.
 3. Join the router's Wi-Fi, open MyXiaomiRouter and enter the router address and administrator password. The default address is `192.168.31.1`.
 4. For HTTPS, compare the SHA-256 fingerprint with a trusted copy before accepting. You can compare it with **Review certificate** in the Windows app for the same router. If the certificate changes, verify it independently before forgetting and re-adding the profile. HTTP requires explicit confirmation and does not encrypt router traffic.

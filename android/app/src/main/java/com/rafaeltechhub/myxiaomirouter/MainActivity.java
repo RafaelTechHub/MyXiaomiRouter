@@ -130,11 +130,43 @@ public final class MainActivity extends Activity {
             default:return null;
         }
     }
+    android.content.res.ColorStateList toggleTint(){
+        return new android.content.res.ColorStateList(
+            new int[][]{{android.R.attr.state_checked},{}},new int[]{accent,muted});
+    }
+    void styleToggle(CompoundButton control){
+        control.setMinHeight(dp(48));
+        control.setTextColor(ink);
+        if(control instanceof Switch){
+            Switch sw=(Switch)control;
+            sw.setThumbTintList(toggleTint());
+            sw.setTrackTintList(toggleTint().withAlpha(100));
+            sw.setSwitchPadding(dp(12));
+        }else control.setButtonTintList(toggleTint());
+    }
+    void destination(LinearLayout parent,String title,Runnable open){
+        TextView row=button(parent,title,false,open);
+        row.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+        row.setTextColor(ink);
+        row.setTextSize(16);
+        row.setMinHeight(dp(56));
+        row.setPadding(dp(8),dp(8),dp(8),dp(8));
+        String key=symbol(title);
+        icon(row,key==null?"settings":key,false,24);
+        android.graphics.drawable.Drawable next=getDrawable(getResources().getIdentifier("nav_next","drawable",getPackageName())).mutate();
+        next.setTint(muted);next.setBounds(0,0,dp(20),dp(20));
+        row.setCompoundDrawablesRelative(row.getCompoundDrawablesRelative()[0],null,next,null);
+        row.setBackground(new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x332d81ed),tile(panel,12),null));
+    }
     TextView button(LinearLayout p,String label,boolean primary,Runnable action){
         TextView b=text(p,label,14,primary?Color.WHITE:accent,true);
         b.setGravity(Gravity.CENTER);b.setMinHeight(dp(48));b.setPadding(dp(8),dp(10),dp(8),dp(10));
         b.setIncludeFontPadding(false);
-        b.setBackground(tile(primary?BLUE:soft,24));
+        b.setFocusable(true);
+        b.setBackground(new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(primary?0x44ffffff:0x332d81ed),
+            tile(primary?BLUE:soft,24),null));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(p.getOrientation()==0?0:-1,-2,p.getOrientation()==0?1:0);
         int gap=p.getOrientation()==LinearLayout.HORIZONTAL?dp(3):0;
         lp.setMargins(gap,dp(4),gap,dp(4));b.setLayoutParams(lp);
@@ -152,7 +184,9 @@ public final class MainActivity extends Activity {
     LinearLayout card(String title){
         LinearLayout c=box(body,false);c.setBackground(tile(panel,18));c.setPadding(dp(16),dp(12),dp(16),dp(12));
         ((LinearLayout.LayoutParams)c.getLayoutParams()).bottomMargin=dp(12);
-        TextView heading=text(c,title,17,ink,true);
+        TextView heading=text(c,title,18,ink,true);
+        heading.setPadding(0,dp(4),0,dp(10));
+        if(android.os.Build.VERSION.SDK_INT>=28)heading.setAccessibilityHeading(true);
         String symbol=symbol(title);
         if(symbol!=null)icon(heading,symbol,false,21);
         return c;
@@ -165,13 +199,19 @@ public final class MainActivity extends Activity {
     EditText input(LinearLayout p,String hint,String value,boolean secret){
         EditText e=new EditText(this);e.setIncludeFontPadding(false);e.setMinHeight(dp(48));e.setSingleLine();e.setTextSize(16);e.setTextColor(ink);e.setHintTextColor(muted);
         e.setHint(hint);e.setInputType(InputType.TYPE_CLASS_TEXT|(secret?InputType.TYPE_TEXT_VARIATION_PASSWORD:InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS));
-        e.setSaveEnabled(false);e.setText(value);e.setBackground(tile(soft,10));e.setPadding(dp(12),dp(14),dp(12),dp(14));
+        e.setSaveEnabled(false);e.setText(value);
+        GradientDrawable focused=tile(panel,8),rest=tile(panel,8);
+        focused.setStroke(dp(2),accent);rest.setStroke(dp(1),muted);
+        android.graphics.drawable.StateListDrawable outline=new android.graphics.drawable.StateListDrawable();
+        outline.addState(new int[]{android.R.attr.state_focused},focused);
+        outline.addState(new int[]{},rest);
+        e.setBackground(outline);e.setMinHeight(dp(56));e.setPadding(dp(12),dp(14),dp(12),dp(14));
         if(!secret)p.addView(e,new LinearLayout.LayoutParams(-1,-2));
         else{
             LinearLayout row=box(p,true);row.addView(e);weight(e);
             ImageButton eye=new ImageButton(this);
             eye.setBackground(tile(soft,10));
-            LinearLayout.LayoutParams eyeSize=new LinearLayout.LayoutParams(dp(48),dp(48));
+            LinearLayout.LayoutParams eyeSize=new LinearLayout.LayoutParams(dp(56),dp(56));
             eyeSize.setMarginStart(dp(8));
             row.addView(eye,eyeSize);
             visibilityIcon(eye,false);
@@ -181,6 +221,20 @@ public final class MainActivity extends Activity {
                 e.setSelection(e.length());
                 visibilityIcon(eye,show);
             });
+        }
+        View line=secret?(View)e.getParent():e;
+        if(p.getOrientation()==LinearLayout.VERTICAL){
+            LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)line.getLayoutParams();
+            lp.bottomMargin=dp(8);
+            int idx=p.indexOfChild(line);
+            if(idx>0 && p.getChildAt(idx-1) instanceof TextView){
+                TextView caption=(TextView)p.getChildAt(idx-1);
+                if(hint.equals(caption.getText().toString())){
+                    e.setId(View.generateViewId());
+                    caption.setLabelFor(e.getId());
+                    e.setHint(null);
+                }
+            }
         }
         return e;
     }
@@ -313,9 +367,9 @@ public final class MainActivity extends Activity {
         EditText account=input(c,"admin",prefs.getString("account."+last,"admin"),false);
         text(c,"Administrator password",13,ink,true);
         EditText pass=input(c,"Password","",true);
-        CheckBox https=new CheckBox(this);https.setText("Use HTTPS");https.setTextColor(ink);
+        CheckBox https=new CheckBox(this);https.setText("Use HTTPS");styleToggle(https);
         https.setChecked(prefs.getBoolean("secure."+last,true));c.addView(https);
-        Switch remember=new Switch(this);
+        Switch remember=new Switch(this);styleToggle(remember);
         remember.setText("Remember password");remember.setTextColor(ink);remember.setMinHeight(dp(44));c.addView(remember);
         Runnable update=()->{
             String ip=host.getText().toString().trim();
@@ -662,6 +716,6 @@ public final class MainActivity extends Activity {
         Compatibility.render(this);
         Advanced.render(this);
         button(body,"Switch router",true,this::logout);
-        text(body,"MyXiaomiRouter for Android   ·   0.21.0",12,muted,false);
+        text(body,"MyXiaomiRouter for Android   ·   0.22.0",12,muted,false);
     }
 }

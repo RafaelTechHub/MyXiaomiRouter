@@ -81,6 +81,17 @@ class DesktopNavigation(unittest.TestCase):
         nav.tabs["Internet"].invoke()
         self.assertEqual(root.current, "WAN settings")
 
+    def test_keyboard_focus_reveals_settings(self):
+        root = self.root
+        fields = [w for w in descendants(root.body)
+                  if isinstance(w, ttk.Entry) and w.winfo_ismapped()]
+        for widget in (fields[-1], fields[0]):
+            widget.event_generate("<FocusIn>")
+            root.update()
+            y = widget.winfo_rooty() - root.canvas.winfo_rooty()
+            self.assertGreaterEqual(y, 0)
+            self.assertLessEqual(y + widget.winfo_height(), root.canvas.winfo_height())
+
     def test_dns_mode_and_theme_preserve_form(self):
         root = self.root
         radios = {w.cget("text"): w for w in descendants(root.body)

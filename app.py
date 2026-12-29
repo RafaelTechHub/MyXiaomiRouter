@@ -890,7 +890,7 @@ class App(tk.Tk):
                 if mode in ("1", "2")
                 else "Unknown"
             )
-            links.append((f"WAN{index}", role, wan_summary(self.data.get(path))))
+            links.append((profiles.wan_label(self.r.host, f"WAN{index}"), role, wan_summary(self.data.get(path))))
         count = (self.data.get(STATUS, {}).get("count") or {}).get("online")
         def toggle_devices(opened):
             self.ui.clear(branch)
@@ -903,6 +903,24 @@ class App(tk.Tk):
 
         charts.network_flow(parent, links, count, toggle_devices)
         branch = self.ui.panel(parent)
+        actions = self.ui.panel(parent)
+
+        def rename(port):
+            name = self.ui.simpledialog.askstring(
+                "Name " + port, "Local display name (up to 24 characters). Leave blank to reset."
+            )
+            if name is None:
+                return
+            try:
+                profiles.name_wan(self.r.host, port, name)
+            except ValueError as error:
+                self.ui.messagebox.showwarning("WAN name", str(error))
+                return
+            self.show(self.current)
+
+        for i in range(len(links)):
+            port = f"WAN{i+1}"
+            self.ui.button(actions, "Name " + port, lambda key=port: rename(key), False, "left")
         if dual and mode == "0":
             speeds = [str(policy.get(f"bandwidth_wan{i}", "")) for i in (1, 2)]
             if all(v.isdecimal() and len(v) <= 5 and int(v) > 0 for v in speeds):
@@ -2575,10 +2593,10 @@ class App(tk.Tk):
         current = inverse(adv.MODES, str(summary["Type"]).strip().lower())
         if self.ui is sys.modules[__name__]:
             import desktop_navigation
-            desktop_navigation.wan_info(self, name, summary, w, current)
+            desktop_navigation.wan_info(self, profiles.wan_label(self.r.host, name), summary, w, current)
         else:
             self.facts(
-                name + " • Current connection",
+                profiles.wan_label(self.r.host, name) + " • Current connection",
                 [
                     ("IPv4 type", current or "Not reported"),
                     *[
@@ -3861,7 +3879,7 @@ class App(tk.Tk):
         existing = "Preserve existing settings"
         protection = self.ui.field(
             f,
-            "IPv4 on mode change",
+            "Next mode change",
             google_option,
             [google_option, existing],
         )

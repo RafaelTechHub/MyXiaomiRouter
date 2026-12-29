@@ -65,9 +65,9 @@ details form{padding:12px 0}.pill{background:#dff7ec;color:#11684d;border-radius
 <small>RAM covers this process. Storage excludes system packages and Docker layers.</small></section>{% endif %}
 {% if links %}<section id="Internet"><h2>Network path</h2>
 <div class="path">
-<b><svg viewBox="0 0 42 32" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="29" height="19" rx="2"/><path d="M17 22v5M9 27h16"/><rect x="27" y="11" width="13" height="19" rx="2" fill="white"/></svg>Devices<small>{% if devices %}<a href="#Devices">{{online}} online</a>{% else %}{{online}} online{% endif %}</small></b>
+<b>{{ path_icon("computer")|safe if path_icon is defined }}Devices<small>{% if devices %}<a href="#Devices">{{online}} online</a>{% else %}{{online}} online{% endif %}</small></b>
 <span>→</span>
-<b><svg viewBox="0 0 42 32" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="17" width="38" height="12" rx="3"/><path d="M6 17V4M36 17V4M9 23h3m3 0h3m3 0h3M13 7q8-7 16 0M17 11q4-4 8 0"/></svg>Router<small>{% if wireless %}<a href="#Wi-Fi">Wi-Fi</a>{% else %}Xiaomi{% endif %}</small></b>
+<b>{{ path_icon("router")|safe if path_icon is defined }}Router<small>{% if wireless %}<a href="#Wi-Fi">Wi-Fi</a>{% else %}Xiaomi{% endif %}</small></b>
 <span>→</span>
 <div>{% for label,state,ip,dns,ipv6,role in links %}<div><strong>{{label}}</strong><small>{{role}}</small></div>{% endfor %}</div>
 </div>

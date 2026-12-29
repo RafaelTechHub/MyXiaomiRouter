@@ -217,6 +217,12 @@ def svg(props, overlay=""):
             f'<rect x="{x}" y="{y}" width="{max(0, w)}" height="{max(0, h)}" fill="{esc(color)}"/>'
         )
 
+    def node(x, y, key, color):
+        from network_icons import svg as icon
+        drawing = icon(key).replace('<svg ', '<svg width="44" height="44" style="min-width:0;width:44px;height:44px" ')
+        parts.append(f'<g transform="translate({x-22} {y-22})" color="{color}">{drawing}</g>')
+
+    rect.node = node
     props["paint"](660, text, rect)
     return (
         f'<div class="scroll"><svg viewBox="0 0 660 {props["height"]}">'

@@ -26,6 +26,17 @@ class Profiles(unittest.TestCase):
         self.addCleanup(ui.destroy)
         return ui
 
+    def test_local_wan_names(self):
+        p.name_wan(IP,"WAN1"," Fiber ")
+        p.name_wan(IP,"WAN2","Cable")
+        self.assertEqual(p.wan_label(IP,"WAN1"), "WAN1 · Fiber")
+        self.assertEqual(p.wan_label("192.168.2.1","WAN1"), "WAN1")
+        with self.assertRaises(ValueError):
+            p.name_wan(IP,"WAN1","x"*25)
+        p.name_wan(IP,"WAN1","")
+        self.assertEqual(p.wan_label(IP,"WAN1"), "WAN1")
+        self.assertEqual(p.wan_label(IP,"WAN2"), "WAN2 · Cable")
+
     def test_roundtrip(self):
         p.update(IP, p.profile("Home", True))
         p.update("10.0.0.1", p.profile("Office", False))

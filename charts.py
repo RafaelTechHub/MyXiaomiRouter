@@ -44,6 +44,14 @@ def canvas(parent, height, paint):
                 outline="",
             )
 
+        def node(x, y, key, color):
+            import network_icons
+            size = round(44 * scale)
+            img = tk.PhotoImage(master=view, data=network_icons.png(key, color, size))
+            view.icons.append(img)
+            view.create_image(x*scale, y*scale, image=img)
+        view.icons = []
+        rect.node = node
         paint(width, text, rect)
 
     view.bind("<Configure>", redraw)
@@ -230,12 +238,7 @@ def network_flow(parent, links, clients, on_devices=None):
         left = w * 0.105
         wire(left + 26, mid, router - 30)
         wire(router + 32, mid, fork)
-        rect(left - 23, mid - 18, 40, 27, BLUE)
-        rect(left - 20, mid - 15, 34, 21, PALE)
-        rect(left - 7, mid + 9, 8, 5, BLUE)
-        rect(left - 15, mid + 14, 25, 3, BLUE)
-        rect(left + 9, mid - 6, 13, 23, INK)
-        rect(left + 11, mid - 4, 9, 16, "white")
+        rect.node(left, mid, "computer", BLUE)
         centered(left, mid + 36, ("Devices  ▴" if expanded else "Devices  ▾") if on_devices else "Devices", BLUE)
         centered(
             left,
@@ -244,11 +247,7 @@ def network_flow(parent, links, clients, on_devices=None):
             MUTED,
             False,
         )
-        for x in (-22, 21):
-            rect(router + x, mid - 24, 3, 26, BLUE)
-        rect(router - 28, mid - 6, 56, 19, INK)
-        for i in range(4):
-            rect(router - 18 + i * 10, mid + 2, 5, 4, "#79e0cd")
+        rect.node(router, mid, "router", BLUE)
         centered(router, mid + 36, "Router")
         centered(router, mid + 54, "Xiaomi", MUTED, False)
         for i, (name, role, summary) in enumerate(links):
@@ -259,7 +258,9 @@ def network_flow(parent, links, clients, on_devices=None):
             color = RED if summary["Link"] == "Disconnected" else green if v4 else amber
             rect(start, y - 35, w - start, 70, "#f1f6ff")
             rect(start, y - 35, 4, 70, color)
-            text(start + 11, y - 21, name, BLUE, True)
+            limit = max(6, int((w - start - 96) / 12))
+            caption = name if len(name) <= limit else name[:limit-1] + "…"
+            text(start + 11, y - 21, caption, BLUE, True)
             text(w - 8, y - 21, role, INK, True, "e")
             text(start + 11, y, summary["Link"] + " link", MUTED)
             text(

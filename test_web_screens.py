@@ -86,6 +86,17 @@ class Screens(unittest.TestCase):
         self.addCleanup(self.w.close)
         self.w.loaded(data(self.r))
 
+    def test_local_wan_label(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as td, patch("profiles.location",return_value=Path(td)/"routers.json"):
+            self.w.show("Overview")
+            self.click("Name WAN1")
+            self.draw()
+            self.assertEqual(self.w.modal[0],"text")
+            self.w.dispatch(MultiDict({"revision":"fresh","cmd":"accept","answer":"ISP & Fiber"}))
+            self.assertIn("WAN1 · ISP &amp;",self.draw())
+
     def draw(self):
         w = self.w
         with w.cv:
@@ -239,7 +250,8 @@ class Screens(unittest.TestCase):
         self.assertIn("All (10)", html)
         self.assertIn("Sam &amp; Pat", html)
         self.assertEqual(html.count('class="branch"'), 10)
-        self.assertEqual(html.count('class="node-icon"'), 11)
+        # Ten clients, the hub and two network path icons.
+        self.assertEqual(html.count('class="node-icon"'), 13)
         self.assertNotIn("Next nodes", html)
         self.click("2.4 GHz (1)")
         self.assertEqual(self.draw().count('class="branch"'), 1)

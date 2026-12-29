@@ -17,6 +17,7 @@ import management as mg
 import monitoring
 import traffic
 import profiles
+import network_icons
 import router
 import settings as s
 
@@ -112,7 +113,7 @@ def view(r, d, peer):
         )
         links.append(
             (
-                name,
+                profiles.wan_label(r.host, name),
                 summary["Link"],
                 summary["IPv4 address"],
                 summary["DNS"],
@@ -140,6 +141,7 @@ def view(r, d, peer):
         "online": sum(x[3] for x in devices) if s.DEV in d else "—",
         "devices": devices,
         "links": links,
+        "path_icon": network_icons.svg,
         "wireless": rows(s.WIFI, "info", ["ssid", "channel", "encryption"]),
         "reservations": rows(s.BIND, "list", ["name", "ip", "mac"]),
         "lan": fmt((d.get(s.DHCP, {}).get("info") or {}).get("lanIp")),

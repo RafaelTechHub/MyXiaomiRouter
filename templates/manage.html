@@ -95,7 +95,7 @@ code.readonly{display:block;padding:10px;background:#edf4ff;overflow-wrap:anywhe
 {% if logout %}<h2>Sign in again to continue</h2>
 {% else %}{% set kind,title,message = modal %}<h2>{{title}}</h2><p>{{message}}</p>
 <form method="post" {% if kind=='upload' %}enctype="multipart/form-data"{% endif %}>{{hidden()}}
-{% if kind in ('text','password') %}<input name="answer" type="{{kind}}" autocomplete="off" required autofocus>{% endif %}
+{% if kind in ('text','password') %}<input name="answer" type="{{kind}}" autocomplete="off" {% if kind=='text' and title in ('Name WAN1','Name WAN2') %}maxlength="24"{% else %}required{% endif %} autofocus>{% endif %}
 {% if kind=='upload' %}<input type="file" name="upload" required accept=".gz,.mpk,.bin">{% endif %}
 <button class="secondary" name="cmd" value="cancel" formnovalidate>Cancel</button><button name="cmd" value="accept">Confirm</button>
 </form>{% endif %}</main>

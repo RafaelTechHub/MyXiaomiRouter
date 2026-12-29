@@ -561,6 +561,10 @@ public final class MainActivity extends Activity {
         hero.setBackground(tile(BLUE,20));((TextView)hero.getChildAt(0)).setTextColor(Color.WHITE);
         icon((TextView)hero.getChildAt(0),"router",false,27);
         text(hero,data.policy,15,Color.WHITE,false);
+        for(String port:new String[]{"WAN1","WAN2"}){
+            if(port.equals("WAN2")&&data.wan2.isEmpty())continue;
+            if(!wanTitle(port).equals(port))text(hero,wanTitle(port),14,Color.WHITE,false);
+        }
         text(hero,(data.hasClients?data.devices.size()+" online":"Clients unknown")+"    ·    Uptime "+duration(data.uptime),13,0xffe2efff,false);
         LinearLayout c=card("Live traffic");
         LinearLayout rates=box(c,true);
@@ -651,7 +655,34 @@ public final class MainActivity extends Activity {
         LinearLayout c=card(title);
         for(Map.Entry<String,String> row:rows.entrySet())field(c,row.getKey(),row.getValue());
     }
+    String wanTitle(String port){
+        String name=prefs.getString("uplink."+router.host+"."+port,"");
+        return name.isEmpty()?port:port+" · "+name;
+    }
+    void editWanName(TextView control,String port){
+        String key="uplink."+router.host+"."+port;
+        EditText name=new EditText(this);
+        name.setSingleLine();name.setHint("Local display name");
+        name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(24)});
+        name.setText(prefs.getString(key,""));name.setSelectAllOnFocus(true);
+        new AlertDialog.Builder(this).setTitle("Name "+port)
+            .setMessage("Saved on this phone only. Leave blank to reset.")
+            .setView(name).setNegativeButton("Cancel",null)
+            .setPositiveButton("Save",(dialog,which)->{
+                String value=name.getText().toString().trim();
+                prefs.edit().putString(key,value).apply();
+                control.setText(wanTitle(port));
+                notice.setText("Display name saved on this phone");
+            }).show();
+    }
     void internet(){
+        LinearLayout names=card("Connection names");
+        for(String port:new String[]{"WAN1","WAN2"}){
+            if(port.equals("WAN2")&&data.wan2.isEmpty())continue;
+            TextView control=button(names,wanTitle(port),false,()->{});
+            control.setOnClickListener(v->editWanName(control,port));
+            control.setTooltipText("Name "+port);
+        }
         Performance.render(this);
         WanSettings.render(this);
         if(data.editable&&!data.wan2.isEmpty()){Adaptive.dns(this);Adaptive.render(this);}
@@ -716,6 +747,6 @@ public final class MainActivity extends Activity {
         Compatibility.render(this);
         Advanced.render(this);
         button(body,"Switch router",true,this::logout);
-        text(body,"MyXiaomiRouter for Android   ·   0.22.0",12,muted,false);
+        text(body,"MyXiaomiRouter for Android   ·   0.23.0",12,muted,false);
     }
 }

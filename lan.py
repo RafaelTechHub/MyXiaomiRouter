@@ -18,6 +18,7 @@ import monitoring
 import traffic
 import profiles
 import network_icons
+import name_sync
 import router
 import settings as s
 
@@ -140,6 +141,8 @@ def view(r, d, peer):
         "up": speed("upspeed"),
         "online": sum(x[3] for x in devices) if s.DEV in d else "—",
         "devices": devices,
+        "reported": {x.get("mac",""): x.get("name") or x.get("oname") or "Unknown"
+                     for x in d.get(s.DEV, {}).get("list") or [] if isinstance(x,dict)},
         "links": links,
         "path_icon": network_icons.svg,
         "wireless": rows(s.WIFI, "info", ["ssid", "channel", "encryption"]),
@@ -368,6 +371,8 @@ def create_app(host, code):
 
     @app.before_request
     def check_request():
+        if request.endpoint == "exchange_names":
+            request.max_content_length = name_sync.LIMIT
         g.nonce = secrets.token_hex(16)
         if request.host != authority:
             return (
@@ -385,6 +390,60 @@ def create_app(host, code):
                 "MyXiaomiRouter • Browser origin mismatch. Open the HTTPS address directly in a regular browser and retry.",
                 403,
             )
+
+    @app.post("/api/names/<ip>")
+    def exchange_names(ip):
+        auth = request.headers.get("Authorization", "")
+        if not auth.startswith("Bearer ") or len(auth) != 71:
+            abort(403)
+        try:
+            return name_sync.exchange(ip, auth[7:], request.get_json())
+        except PermissionError:
+            abort(403)
+        except (ValueError, TypeError):
+            abort(400)
+
+    @app.get("/names/current")
+    def current_names():
+        with lock:
+            expire()
+            entry = sessions.get(request.cookies.get(COOKIE, ""))
+            if not entry:
+                abort(403)
+            return name_sync.names(entry[0].host)
+
+    @app.route("/names", methods=["GET","POST"])
+    def manage_names():
+        session = request.cookies.get(COOKIE, "")
+        with lock:
+            expire()
+            if session not in sessions:
+                return redirect("/",303)
+            client, _, csrf = sessions[session]
+            ip = client.host
+        code = notice = ""
+        if request.method == "POST":
+            if request.form.get("csrf") != csrf:
+                abort(403)
+            action = request.form.get("action")
+            try:
+                if action == "host":
+                    pin, cert, key = app.sync_identity
+                    name_sync.remember_identity(host, cert, key)
+                    code = name_sync.issue(ip, host, pin)
+                elif action == "disconnect":
+                    name_sync.disconnect(ip)
+                    notice = "Disconnected. Local names were kept."
+                elif action == "join":
+                    name_sync.sync(ip,request.form.get("code","").strip())
+                    name_sync.start(ip)
+                    notice = "Names synchronized."
+                else:
+                    abort(400)
+            except Exception:
+                notice = "Could not connect. Check the sync code, router address and host."
+        return render_template("names.html",csrf=csrf,host=ip,code=code,
+                               notice=notice,status=name_sync.status(ip))
 
     scan_lock = threading.Lock()
 
@@ -646,7 +705,7 @@ def tls(host, folder):
         .public_key(key.public_key())
         .serial_number(x509.random_serial_number())
         .not_valid_before(now - dt.timedelta(minutes=5))
-        .not_valid_after(now + dt.timedelta(days=30))
+        .not_valid_after(now + dt.timedelta(days=1095))
         .add_extension(
             x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address(host))]),
             critical=False,
@@ -663,6 +722,13 @@ def tls(host, folder):
             serialization.NoEncryption(),
         )
     )
+    crt, private = name_sync.certificate(host, c.read_bytes(), k.read_bytes())
+    if x509.load_pem_x509_certificate(crt).not_valid_after_utc <= now:
+        crt,private = c.read_bytes(), k.read_bytes()
+        name_sync.remember_identity(host, crt, private)
+    c.write_bytes(crt)
+    k.write_bytes(private)
+    cert = x509.load_pem_x509_certificate(crt)
     adapter = BuiltinSSLAdapter(str(c), str(k))
     adapter.context.minimum_version = ssl.TLSVersion.TLSv1_2
     return adapter, cert.fingerprint(hashes.SHA256()).hex(":").upper()
@@ -730,10 +796,14 @@ def start_service(host, port=8443):
         server.error_log = lambda *args, **kwargs: None
     with TemporaryDirectory() as folder:
         server.ssl_adapter, fingerprint = tls(host, folder)
+        service.sync_identity = (fingerprint, (Path(folder)/"lan.crt").read_bytes(),
+                                 (Path(folder)/"lan.key").read_bytes())
         server.check_context = ssl.create_default_context(
             cafile=str(Path(folder) / "lan.crt")
         )
         server.prepare()
+    if port:
+        name_sync.resume()
     server.worker = threading.Thread(target=server.serve, daemon=True)
     server.worker.start()
     try:

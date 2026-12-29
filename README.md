@@ -23,14 +23,14 @@ These screenshots use simulated devices and traffic. Available controls depend o
 **Device access from the map** · On the validated RN02 firmware, select a connected client on the diagram. On Android, tap **Device access**. **Block internet** applies the router’s MAC-based WAN permission and leaves LAN access available. Select **Allow internet** to reverse it. **Block Wi-Fi** appears for wireless clients when the router’s Wi-Fi blocklist is already active. This may disconnect the device immediately. Remove its MAC under **Access control** or **Router → Wi-Fi filter** on Android. The map never enables filtering or switches list modes. Protected clients, access points and the management device are excluded. Randomized MAC addresses can change which rules apply. These controls do not filter individual ports or websites.
 
 
-**Visual controls · v1.0.27** — The LAN and Pi dashboards use icon shortcuts and relative download and upload bars. The longer bar indicates the higher current rate. Open Traffic for history. Android keeps four labeled tabs and uses icons for theme, refresh and screen controls. Long-press a toolbar action for its label. The icons are bundled for offline use.
+**Visual controls · v1.0.28** — The LAN and Pi dashboards use icon shortcuts and relative download and upload bars. The longer bar indicates the higher current rate. Open Traffic for history. Android keeps four labeled tabs and uses icons for theme, refresh and screen controls. Long-press a toolbar action for its label. The icons are bundled for offline use.
 
 
 **Xiaomi and Redmi sign-in** · Enter the router's LAN address and its local administrator password. Leave the username as **admin** for a password-only MiWiFi page. Change it only if your device uses another local account. The app recognizes SHA-256 and older SHA-1 MiWiFi challenges with supported page metadata. Unknown methods stop before credentials are submitted. ISP-specific portals, cloud-only login and other authentication protocols may be incompatible. Other firmware uses per-setting checks. AX3000 and Redmi hardware require live verification.
 
 **Detected settings** · On other compatible firmware, open Overview in Windows or the LAN/Pi settings dashboard, or Router details on Android. The app checks the authenticated web interface for a known save action and reads the current value. It can offer router name, status LED, target wake time, automatic channel adjustment, multi-link operation, Xiaomi IoT relay and UPnP. Discovery sends no changes. Review one change at a time. The app rechecks the firmware and previous value before saving and reads back the result. A listed action can still be rejected by firmware. If verification fails, refresh before retrying. Refresh to detect changes after a firmware update.
 
-**Compatible network settings in v1.0.27** · On Windows, LAN and Pi, look under Wireless, Internet and DHCP. On Android, open Router → Advanced settings. The app matches local management actions to supported response formats, independently for each page.
+**Compatible network settings in v1.0.28** · On Windows, LAN and Pi, look under Wireless, Internet and DHCP. On Android, open Router → Advanced settings. The app matches local management actions to supported response formats, independently for each page.
 
 | Area | When detected |
 |---|---|
@@ -52,16 +52,16 @@ Open the LAN dashboard and choose **Enable browser notifications** to receive de
 
 **Windows navigation** · The active icon stays highlighted and the page name appears in the toolbar. Hover over an icon or focus it with Tab for a label. Use the eye button to reveal or hide a password.
 
-## Downloads · v1.0.27
+## Downloads · v1.0.28
 
 Open **Internet → WAN performance assessment** for throughput, loss, jitter and bufferbloat graphs. The active test leaves routing alone. Comparing links in failover mode temporarily switches the network on Windows and Pi.
 
 | Platform | Download |
 | --- | --- |
-| Windows 11 | [Desktop](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.27/MyXiaomiRouter.exe) · [LAN dashboard](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.27/MyXiaomiRouter-LAN.exe) |
-| Android 8+ | [APK · 0.24.0 preview](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.27/MyXiaomiRouter-Android.apk) |
-| Raspberry Pi | [Native package](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.27/MyXiaomiRouter-Pi.tar.gz) · [Docker bundle](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.27/MyXiaomiRouter-Pi-Docker-bundle.tar) |
-| Docker ARM64 | [Image archive](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.27/MyXiaomiRouter-linux-arm64.tar.gz) · [SHA-256 checksums](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.27/SHA256SUMS.txt) |
+| Windows 11 | [Desktop](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.28/MyXiaomiRouter.exe) · [LAN dashboard](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.28/MyXiaomiRouter-LAN.exe) |
+| Android 8+ | [APK · 0.25.0 preview](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.28/MyXiaomiRouter-Android.apk) |
+| Raspberry Pi | [Native package](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.28/MyXiaomiRouter-Pi.tar.gz) · [Docker bundle](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.28/MyXiaomiRouter-Pi-Docker-bundle.tar) |
+| Docker ARM64 | [Image archive](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.28/MyXiaomiRouter-linux-arm64.tar.gz) · [SHA-256 checksums](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.28/SHA256SUMS.txt) |
 
 ```sh
 docker pull ghcr.io/rafaeltechhub/myxiaomirouter:latest
@@ -124,9 +124,19 @@ In the desktop app or the LAN dashboard's full settings, open **Overview** or **
 
 Choose **Show disconnect history** for events matching the selected MAC address. For all devices, open **System → Read router logs** and filter by Wi-Fi, Channel or WAN. Times come from the router. The app reads supported events from retained logs in memory. Roaming, sleep and changes to a device's private MAC address can affect this history. Keep raw system log downloads private because they may contain passwords.
 
-## [Release v1.0.27](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/tag/v1.0.27)
+## [Release v1.0.28](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/tag/v1.0.28)
 
-**WAN display names** · Choose **Name WAN1** or **Name WAN2** under the network path in Overview. On Android, open Internet → Connection names. Enter up to 24 characters or leave the name blank to reset it. Names stay on the app host or phone and are separate for each router address. Names appear alongside the WAN numbers in routing options, DNS benchmarks, speed tests, performance charts and failover instructions. Compact charts shorten long names. A combined speed test still follows the current network route. No router configuration changes.
+### Sync WAN and device names
+
+1. Run one LAN dashboard or Raspberry Pi server at a stable private IPv4 address on port 8443. Sign in to your router and open **Name sync → Create sync code**. Keep this host available. Verify the dashboard HTTPS fingerprint first.
+2. On another installation connected to the same router IP, enter that private code under **Name sync** on Windows, **Router → Name sync** on Android or **Name sync → Join another hub** on another dashboard. Windows and its own LAN dashboard already share a data directory under the same user. Browsers using the same dashboard need no extra pairing.
+3. Rename a WAN or device normally. Names sync over pinned HTTPS. The hub keeps its existing names on the initial merge, including resets. Other local names are imported. Later changes are applied in arrival order, including edits queued offline. Clearing a name propagates a reset. Randomized device MACs appear as separate devices.
+
+The code grants ongoing read and write access to WAN labels, device nicknames and their MAC addresses for one router. Keep it private. It cannot log in to the router. Use **Revoke all sync codes** on the hub to end access, then disconnect and pair again on each client. A changed host IP or expired certificate requires a new code. Keep the app data directory and backups private. The SQLite database contains local names, pending changes, sync credentials and the hub's TLS identity. Existing JSON name files are imported when a router first writes to the database.
+
+Desktop and server clients check every 30 seconds. Android checks when connected and in the foreground every minute. Edits trigger a sync attempt. Reopen an active settings form to see incoming changes without losing unsaved edits. No cloud account or Android background service is needed.
+
+**WAN display names** · Choose **Name WAN1** or **Name WAN2** under the network path in Overview. On Android, open Internet → Connection names. Enter up to 24 characters or leave the name blank to reset it. Names are separate for each router address and can sync with paired installations. Names appear alongside the WAN numbers in routing options, DNS benchmarks, speed tests, performance charts and failover instructions. Compact charts shorten long names. A combined speed test still follows the current network route. No router configuration changes.
 
 **Configuration forms** · On Windows, Tab scrolls the selected control into view. On Android, open Router → Advanced settings and tap a row to edit it. LAN and Raspberry Pi stack labels above fields on narrow screens.
 
@@ -157,7 +167,7 @@ Starting with **v1.0.7**, the desktop manager and LAN launcher each update their
 - **Updates → Automatically download and install** is on by default. The packaged app checks the public GitHub release API shortly after launch and once every 24 hours while running. Disable this option separately in each app for offline-only use. The app still works if GitHub is unavailable.
 - **Updates → Check for updates now** runs a manual check even with automatic updates disabled. The first menu line shows the status. Only newer stable releases are eligible.
 - The updater verifies the matching Windows asset against GitHub's SHA-256 digest and the release checksum file, then runs its packaged self-test. These checks rely on the official GitHub repository. They are not an independent publisher signature.
-- The new file is installed in the background. The running version stays open, including ongoing router operations and LAN sessions. **Close and reopen** to use the new version. Restarting LAN sharing generates a new certificate and pairing code. Verify the fingerprint again.
+- The new file is installed in the background. The running version stays open, including ongoing router operations and LAN sessions. **Close and reopen** to use the new version. Restarting LAN sharing generates a fresh dashboard pairing code. A name hub keeps its HTTPS identity across restarts. Verify the fingerprint before pairing.
 - Profiles, certificate pins and update preferences remain in **%LOCALAPPDATA%/MyXiaomiRouter**. Saved passwords remain in Windows Credential Manager. The updater sends no router address or password to GitHub and does not change router firmware.
 - If installation fails, check write access and free disk space, then retry. The previous executable is kept beside the application as **.previous.exe** or **.vX.Y.Z.previous.exe**. To roll back, close the app and run that backup. Automatic updates stay paused when running a backup. To restore the original filename, turn off automatic updates in the current build first, close it, then move it aside and rename the backup.
 
@@ -199,7 +209,7 @@ sudo sh container/install-updates.sh myxiaomi
 - The host checks the public ARM64 `latest` tag every night between 04:00 and 04:15 local time. It skips stopped containers and unchanged images. New stable GitHub releases publish the verified ARM64 archive to GHCR. A registry outage leaves the running version in place.
 - From v1.0.6, the dashboard defers updates while a browser session, pairing request or login QR is active. Sign out when finished. The first upgrade from v1.0.5 lacks this check. Stop any active tests and restore the adaptive balancing baseline before that upgrade.
 - Router settings stay on the router. The host keeps the same LAN address and named volume for profiles and certificate pins. It copies the volume contents into a private directory under `/var/lib/myxiaomi-update/` before replacement. If the HTTPS check fails, it attempts to restart the previous image on the same volume. Backups are kept for manual recovery. Review their disk usage periodically. Never use `docker compose down -v` to update.
-- Restarting briefly disconnects the dashboard and rotates the browser certificate and pairing code. Verify the new fingerprint and pair again. In-memory sessions and ongoing browser tasks do not transfer.
+- Restarting briefly disconnects the dashboard and rotates its pairing code. Name hubs retain their certificate. Verify the new fingerprint and pair again. In-memory sessions and ongoing browser tasks do not transfer.
 
 ```sh
 sudo systemctl list-timers myxiaomi-update.timer
@@ -232,13 +242,13 @@ For a new installation, use the commands below on a 64-bit Pi with Docker Engine
 
 ```sh
 sudo systemctl enable --now docker
-sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.27
+sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.28
 sudo docker run -d --name myxiaomi --network host --restart unless-stopped \
   --stop-timeout 90 --cap-drop ALL --security-opt no-new-privileges:true \
   -e LAN_ADDRESS=192.168.31.50 \
   -v myxiaomi-data:/var/lib/myxiaomi \
   --tmpfs /run/myxiaomi:mode=0700,uid=10001,gid=10001 \
-  ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.27
+  ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.28
 sudo docker ps --filter name=myxiaomi
 sudo docker exec -it myxiaomi python pi_server.py pair
 ```
@@ -260,8 +270,8 @@ Use the current [compose.yaml](compose.yaml) from this repository. In a new dire
 ```sh
 sudo systemctl enable --now docker
 curl -fsSLO https://raw.githubusercontent.com/RafaelTechHub/MyXiaomiRouter/main/compose.yaml
-printf 'LAN_ADDRESS=192.168.31.50\nMYXIAOMI_IMAGE=ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.27\n' > .env
-sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.27
+printf 'LAN_ADDRESS=192.168.31.50\nMYXIAOMI_IMAGE=ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.28\n' > .env
+sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.0.28
 sudo docker compose up -d
 sudo docker compose ps
 sudo docker compose exec myxiaomi python pi_server.py pair
@@ -332,7 +342,7 @@ The ordinary QR opens the pairing page. **Sign in by QR** creates a private link
 1. **Choose the PC address.** Select the Ethernet or Wi-Fi address on the Xiaomi network. The launcher tries to select it automatically. Avoid WSL, Hyper-V and VPN adapters. The router address (usually `192.168.31.1`) belongs on the sign-in screen.
 2. **Start the server.** Click **Start HTTPS sharing** and wait for **Local HTTPS verified on this PC**. Keep the launcher open and the PC awake. The browser does not open automatically.
 3. **Open the address.** On the same trusted LAN, scan the launcher QR code with your phone camera. Windows generates it offline after the local check. It contains only the HTTPS address. You still need the separate pairing code. Alternatively, click **Copy URL** and paste it into a browser on the PC, or enter the displayed address on a phone connected to the same trusted LAN. Include `https://` and `:8443`. For example, if the launcher shows `192.168.31.50`, open `https://192.168.31.50:8443`. Always use the address shown by your own launcher.
-4. **Verify and pair.** Each start generates a self-signed certificate and a new pairing code. Compare the certificate's SHA-256 fingerprint in the browser with the launcher before entering anything. If the fingerprints differ or the browser cannot display one, stop and use the native desktop app. On Windows, click **Copy pairing code** in the launcher and paste it into the browser with **Ctrl+V**. On a phone, type the displayed code or use **Sign in by QR**.
+4. **Verify and pair.** Each start generates a new dashboard pairing code. Name hubs keep their self-signed certificate across restarts. Compare the certificate's SHA-256 fingerprint in the browser with the launcher before entering anything. If the fingerprints differ or the browser cannot display one, stop and use the native desktop app. On Windows, click **Copy pairing code** in the launcher and paste it into the browser with **Ctrl+V**. On a phone, type the displayed code or use **Sign in by QR**.
 5. **Sign in.** Choose the default Xiaomi address or a profile saved in the desktop app, the LAN launcher or the Pi service. Enter the router administrator password. The browser cannot retrieve a saved Windows login. Browser-to-PC traffic uses HTTPS. The PC-to-router connection follows the selected profile.
 6. **Finish.** Stop automatic balancing and restore the baseline if active. Sign out of the dashboard and click **Stop sharing** to invalidate the pairing code. Closing a browser tab alone leaves the server running. Sessions expire after 15 minutes without requests.
 
@@ -346,7 +356,7 @@ The ordinary QR opens the pairing page. **Sign in by QR** creates a private link
 | Port 8443 is in use | Close any other running LAN launcher, then start sharing again. |
 | The page does not open on the Windows PC | Click **Check server**. If it fails, stop sharing, refresh addresses and restart. Copy the new URL. |
 | The PC works but the phone times out | **Check server** verifies only the PC. Check that the phone uses the same LAN, guest isolation is not separating the devices, and Windows Firewall permits inbound TCP 8443 for this executable on the active **Private** profile from the local subnet. A Public-only rule does not apply to a Private network. |
-| Pairing fails after a restart | Recheck the new certificate and use the current code. The pairing code and router password are separate. |
+| Pairing fails after a restart | Recheck the certificate and use the current code. The pairing code and router password are separate. |
 
 Use a trusted private network. The launcher does not change firewall settings. Do not disable Windows Firewall or forward port 8443 to the internet.
 

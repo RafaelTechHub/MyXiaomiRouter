@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+{% import "theme.html" as theme with context %}
+<title>Name sync · MyXiaomiRouter</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef4fc;color:#112d54;font:16px/1.5 system-ui,sans-serif}
+main{max-width:590px;margin:6vh auto;padding:16px}section{background:white;padding:24px;border-radius:18px;margin:14px 0}
+a{color:#1653ad}h1{margin:0}h2{font-size:18px}button,input{font:inherit;padding:12px;border-radius:10px;border:1px solid #aec7e8;width:100%;margin:6px 0}
+button{background:#165bc4;color:white;font-weight:600;cursor:pointer;border:0}
+</style>{{theme.head()}}</head><body><main><a href="/">← Dashboard</a>
+<section><h1>Name sync</h1><p>{{host}} · <strong>{{status}}</strong></p>
+<p>Share only WAN labels and device nicknames with their MAC addresses. Router credentials stay separate.</p>
+{% if notice %}<p role="status">{{notice}}</p>{% endif %}
+{% macro token() %}<input type="hidden" name="csrf" value="{{csrf}}">{% endmacro %}
+{% if code %}
+<p>Paste this private code into Name sync on your other app. Anyone with it can read and edit these names.</p>
+<input id="code" readonly value="{{code}}" aria-label="Private sync code">
+<button id="copy">Copy sync code</button>
+<script nonce="{{g.nonce}}">document.querySelector('#copy').onclick=async function(){
+const input=document.querySelector('#code');input.select();
+try{await navigator.clipboard.writeText(input.value);this.textContent='Copied'}catch{this.textContent='Select Copy to finish'}
+}</script>
+{% elif status in ('Hosting name sync','Local names only') %}
+<h2>Use this dashboard as the hub</h2>
+<p>Keep this host running at a stable LAN address. Create a code for each installation. The Windows app on this same user account already shares these names.</p>
+<form method="post">{{token()}}<button name="action" value="host">Create sync code</button></form>
+{% endif %}
+{% if status=='Local names only' %}
+<h2>Join another hub</h2>
+<p>Existing hub names win on first connection. New local names are shared.</p>
+<form method="post">{{token()}}<input type="password" name="code" aria-label="Sync code" placeholder="Paste private sync code" required autocomplete="off">
+<button name="action" value="join">Connect to hub</button></form>
+{% else %}
+<form method="post">{{token()}}<button name="action" value="disconnect" class="secondary">{{'Revoke all sync codes' if status=='Hosting name sync' else 'Disconnect'}}</button></form>
+{% endif %}
+</section></main></body></html>

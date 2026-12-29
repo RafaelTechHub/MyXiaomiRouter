@@ -41,7 +41,7 @@ final class RouterClient {
     }
 
     // A discovery handshake records the leaf digest and always rejects the connection.
-    private static SSLSocketFactory factory(String expected, String[] observed) throws Exception {
+    static SSLSocketFactory factory(String expected, String[] observed) throws Exception {
         X509TrustManager trust=new X509TrustManager(){
             public X509Certificate[] getAcceptedIssuers(){return new X509Certificate[0];}
             public void checkClientTrusted(X509Certificate[] chain,String auth) throws CertificateException {

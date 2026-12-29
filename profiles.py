@@ -115,10 +115,7 @@ def menu(data):
     return pages
 
 # Nicknames never enter a router configuration payload.
-import re
-import threading
 
-_names_lock = threading.Lock()
 
 
 def device_key(mac):
@@ -144,10 +141,8 @@ def _names(path):
 
 
 def device_names(host):
-    try:
-        return _names(location().with_name("device-names.json")).get(host, {})
-    except (OSError, ValueError):
-        return {}
+    import name_sync
+    return {k:v for k,v in name_sync.names(host).items() if device_key(k)}
 
 
 def name_device(host, mac, name):
@@ -156,7 +151,8 @@ def name_device(host, mac, name):
     name = name.strip()
     if not key or len(name) > 48 or (name and not name.isprintable()):
         raise ValueError("Use a valid device MAC and up to 48 printable characters.")
-    _save_label(host, key, name, "device-names.json")
+    import name_sync
+    name_sync.save(host, key, name)
 
 
 def wan_formatter(host):
@@ -176,10 +172,8 @@ def wan_formatter(host):
 
 
 def wan_label(host, port):
-    try:
-        name = _names(location().with_name("wan-names.json")).get(host, {}).get(port)
-    except (OSError, ValueError):
-        name = None
+    import name_sync
+    name = name_sync.names(host).get(port)
     return f"{port} · {name}" if name else port
 
 
@@ -187,27 +181,5 @@ def name_wan(host, port, name):
     name = name.strip()
     if port not in ("WAN1", "WAN2") or len(name) > 24 or (name and not name.isprintable()):
         raise ValueError("Use up to 24 printable characters for a WAN name.")
-    _save_label(address(host), port, name, "wan-names.json")
-
-
-def _save_label(host, key, name, filename):
-    path = location().with_name(filename)
-    with _names_lock:
-        try:
-            data = _names(path)
-            group = data.setdefault(host, {})
-            if name:
-                group[key] = name
-            else:
-                group.pop(key, None)
-            path.parent.mkdir(parents=True, exist_ok=True)
-            with NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
-                try:
-                    tmp.write(json.dumps(data).encode())
-                    tmp.close()
-                    os.replace(tmp.name, path)
-                finally:
-                    tmp.close()
-                    Path(tmp.name).unlink(missing_ok=True)
-        except (OSError, ValueError):
-            raise ValueError(f"Cannot save names. Check {filename} and folder permissions.") from None
+    import name_sync
+    name_sync.save(address(host), port, name)

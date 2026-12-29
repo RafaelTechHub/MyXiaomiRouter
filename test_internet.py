@@ -1,7 +1,9 @@
 """Internet page regression. A partial response cannot hide the second uplink."""
 
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import app
 import management as m
 import settings as s
@@ -26,6 +28,11 @@ def partial():
 
 
 class Internet(unittest.TestCase):
+    def setUp(self):
+        # Local nicknames must not affect fixtures that expect the default WAN labels.
+        root = self.enterContext(TemporaryDirectory())
+        self.enterContext(patch("profiles.location", return_value=Path(root)/"routers.json"))
+
     def check_page(self, text):
         for value in (
             "WAN1 connection",

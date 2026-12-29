@@ -18,6 +18,7 @@ public final class MainActivity extends Activity {
     final Handler main=new Handler(Looper.getMainLooper());
     final List<double[]> history=new ArrayList<>();
     SharedPreferences prefs;
+    final NameSync nameSync=new NameSync(this);
     RouterClient router;
     Snapshot data;
     PrinterStatus printStatus;
@@ -47,12 +48,12 @@ public final class MainActivity extends Activity {
         draw();
     }
     @Override protected void onResume(){
-        super.onResume();visible=true;
+        super.onResume();visible=true;nameSync.start(null);
         if(router!=null&&paused>0&&SystemClock.elapsedRealtime()-paused>300000)logout();
         schedule();
     }
     @Override protected void onPause(){
-        visible=false;paused=SystemClock.elapsedRealtime();main.removeCallbacks(tick);super.onPause();
+        visible=false;nameSync.pause();paused=SystemClock.elapsedRealtime();main.removeCallbacks(tick);super.onPause();
     }
     @Override protected void onDestroy(){
         afterUnlock=null;if(authSignal!=null)authSignal.cancel();
@@ -495,7 +496,7 @@ public final class MainActivity extends Activity {
             return Snapshot.read(client);
         },fresh->{
             if(password!=null){printStatus=null;showPrinters=false;}
-            router=client;data=fresh;
+            router=client;data=fresh;nameSync.start(null);
             Set<String> saved=new HashSet<>(prefs.getStringSet("profiles",Collections.emptySet()));saved.add(client.host);
             SharedPreferences.Editor editor=prefs.edit().putStringSet("profiles",saved).putString("last",client.host)
                 .putString("name."+client.host,data.name).putBoolean("secure."+client.host,client.secure);
@@ -643,7 +644,7 @@ public final class MainActivity extends Activity {
         options.setPadding(dp(18),0,dp(18),0);
         options.addView(input);
         AlertDialog dialog=b.setView(options).setNegativeButton("Cancel",null).setPositiveButton("Save name",null)
-            .setNeutralButton("Reset",(v,i)->{prefs.edit().remove(id).apply();draw();}).show();
+            .setNeutralButton("Reset",(v,i)->{nameSync.save(id,"");draw();}).show();
         if(data.editable&&d.manageable&&!d.mac.equalsIgnoreCase(router.clientMac)){
             button(options,"Device access",false,()->{
                 dialog.dismiss();
@@ -655,7 +656,7 @@ public final class MainActivity extends Activity {
             if(name.isEmpty()||name.length()>48||name.matches(".*\\p{Cc}.*")){
                 input.setError("Use 1–48 characters or tap Reset");return;
             }
-            prefs.edit().putString(id,name).apply();dialog.dismiss();draw();
+            nameSync.save(id,name);dialog.dismiss();draw();
         });
     }
     void facts(String title,Map<String,String> rows){
@@ -678,13 +679,13 @@ public final class MainActivity extends Activity {
         name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(24)});
         name.setText(prefs.getString(key,""));name.setSelectAllOnFocus(true);
         new AlertDialog.Builder(this).setTitle("Name "+port)
-            .setMessage("Saved on this phone only. Leave blank to reset.")
+            .setMessage("Leave blank to reset. Paired devices sync automatically.")
             .setView(name).setNegativeButton("Cancel",null)
             .setPositiveButton("Save",(dialog,which)->{
                 String value=name.getText().toString().trim();
-                prefs.edit().putString(key,value).apply();
+                nameSync.save(key,value);
                 draw();
-                notice.setText("Display name saved on this phone");
+                notice.setText("Display name saved");
             }).show();
     }
     void internet(){
@@ -721,6 +722,7 @@ public final class MainActivity extends Activity {
         ((ScrollView)body.getParent()).scrollTo(0,0);
     }
     void settings(){
+        nameSync.settings();
         if(data.editable)new Services(this);
         LinearLayout c=card("Router details");
         field(c,"Model",data.model);field(c,"Firmware",data.firmware);field(c,"Uptime",duration(data.uptime));
@@ -760,6 +762,6 @@ public final class MainActivity extends Activity {
         Compatibility.render(this);
         Advanced.render(this);
         button(body,"Switch router",true,this::logout);
-        text(body,"MyXiaomiRouter for Android   ·   0.24.0",12,muted,false);
+        text(body,"MyXiaomiRouter for Android   ·   0.25.0",12,muted,false);
     }
 }

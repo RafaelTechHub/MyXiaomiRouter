@@ -24,6 +24,8 @@ class LauncherTests(unittest.TestCase):
         def check(root):
             root.withdraw()
             self.addCleanup(root.destroy)
+            # The mocked event loop exits before the clipboard reset callback.
+            self.addCleanup(lambda: [root.after_cancel(job) for job in root.tk.call("after", "info")])
 
             def buttons(widget):
                 for child in widget.winfo_children():
@@ -108,6 +110,19 @@ class Browser(unittest.TestCase):
         self.assertEqual(response.status_code, 303)
         self.assertIn("HttpOnly", response.headers["Set-Cookie"])
         return re.search('name="csrf" value="([^"]+)"', self.get())[1]
+
+    def test_sync_dashboard_requires_login_and_csrf(self):
+        import tempfile, profiles
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as td, patch.object(profiles,"location",return_value=Path(td)/"routers.json"):
+            self.assertEqual(self.c.get("/names",base_url=URL).status_code,303)
+            csrf = self.login()
+            self.app.sync_identity=("A"*64,b"dummy",b"dummy")
+            def send(token):
+                return self.c.post("/names",base_url=URL,headers={"Origin":URL},data={"csrf":token,"action":"host"})
+            self.assertEqual(send("bad").status_code,403)
+            self.assertIn("MX1|",send(csrf).get_data(as_text=True))
+            self.assertNotIn("MX1|",self.c.get("/names",base_url=URL).get_data(as_text=True))
 
     def test_custom_account(self):
         self.assertEqual(self.post("pair",code="sample").status_code,303)

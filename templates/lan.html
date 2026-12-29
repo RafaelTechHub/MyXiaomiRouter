@@ -48,11 +48,32 @@ details form{padding:12px 0}.pill{background:#dff7ec;color:#11684d;border-radius
 <header><strong>MyXiaomiRouter</strong>{{ theme.picker() }}<a href="/">Refresh</a><form method="post">{{token()}}{% if switchable %}<button class="secondary" name="action" value="switch-router">Switch router</button>{% endif %} <button class="secondary" name="action" value="logout">Sign out</button></form></header>
 {% if notice %}<p class="notice">{{notice}}</p>{% endif %}
 {% include 'printer-alerts.html' %}
+<script nonce="{{g.nonce}}">
+async function updateNames(){
+ if(document.hidden)return;
+ try{
+  const res=await fetch("/names/current",{cache:"no-store"});
+  if(!res.ok)return;
+  const labels=await res.json();
+  document.querySelectorAll("[data-uplink]").forEach(el=>{
+   const port=el.dataset.uplink;
+   el.textContent=labels[port]?port+" · "+labels[port]:port;
+  });
+  document.querySelectorAll("[data-device]").forEach(el=>{
+   const id=el.dataset.device.toUpperCase().replaceAll("-",":");
+   el.textContent=labels[id]||el.dataset.original;
+  });
+ }catch{}
+}
+setInterval(updateNames,30000);
+document.addEventListener("visibilitychange",updateNames);
+</script>
 <section class="hero" data-symbol="router"><small>{{model}} &nbsp; / &nbsp; {{host}}</small><h1>{{name}}</h1>
 {{'Connected' if editable else 'Compatibility mode'}}</section>
 
 <div class="grid">{% for title,value,unit in [('Download',down,'Mbps'),('Upload',up,'Mbps'),('Online',online,'devices')] %}<div class="stat" data-symbol="{{['down','up','devices'][loop.index0]}}"><small>{{title}}</small><b>{{value}}</b><small>{{unit}}</small>{% if loop.index<3 %}<div class="meter" hidden aria-hidden="true" data-rate="{{value}}"><i></i></div>{% endif %}</div>{% endfor %}</div>
 <nav class="shortcuts" aria-label="Quick actions">
+<a href="/names" data-symbol="switcher">Name sync</a>
 <a href="/settings" data-symbol="settings">Settings</a>
 <a href="/settings?page=Overview" data-symbol="activity">Traffic</a>
 {% if wireless %}<a href="/settings?page=Wireless" data-symbol="wifi">Wi-Fi</a>{% endif %}
@@ -69,16 +90,16 @@ details form{padding:12px 0}.pill{background:#dff7ec;color:#11684d;border-radius
 <span>→</span>
 <b>{{ path_icon("router")|safe if path_icon is defined }}Router<small>{% if wireless %}<a href="#Wi-Fi">Wi-Fi</a>{% else %}Xiaomi{% endif %}</small></b>
 <span>→</span>
-<div>{% for label,state,ip,dns,ipv6,role in links %}<div><strong>{{label}}</strong><small>{{role}}</small></div>{% endfor %}</div>
+<div>{% for label,state,ip,dns,ipv6,role in links %}<div><strong data-uplink="{{label[:4]}}">{{label}}</strong><small>{{role}}</small></div>{% endfor %}</div>
 </div>
 {% if links|length>1 and links[0][5] in ('Preferred','Backup') %}<p>Failover · Traffic weights are off</p>{% endif %}
-{% for label,state,ip,dns,ipv6,role in links %}<div class="row"><div><strong>{{label}}</strong>
+{% for label,state,ip,dns,ipv6,role in links %}<div class="row"><div><strong data-uplink="{{label[:4]}}">{{label}}</strong>
 {% if ip in ('—','0.0.0.0') %}<small class="warn">No IPv4 address reported</small>{% else %}<small>IPv4 {{ip}}</small>{% endif %}
 <small>IPv6 {{ipv6}} · DNS {{dns}}</small></div><span class="{{'pill' if state=='Connected' else 'muted'}}">Link · {{state}}</span></div>{% endfor %}</section>{% endif %}
 {% if wireless %}<section id="Wi-Fi"><h2>Wi-Fi networks</h2>{% for ssid,channel,security in wireless %}<div class="row"><strong>{{ssid}}</strong><small>Channel {{channel}} · {{security}}</small></div>{% endfor %}</section>{% endif %}
 {% if devices %}<section id="Devices"><h2>Devices</h2><small>LAN address {{lan}}</small>
-{% for title,ip,mac,on,access in devices %}<div class="row"><div><strong>{{title}}</strong><small>{{ip}} · {{mac}}</small></div><span class="{{'pill' if on else 'muted'}}">{{'Online' if on else 'Offline'}}</span>
-{% if access is not none %}<details><summary>{{'Allowed' if access else 'Blocked'}}</summary><form method="post">{{token()}}<input type="hidden" name="mac" value="{{mac}}"><input type="hidden" name="target" value="{{1-access}}"><button name="action" value="access">{{'Block' if access else 'Allow'}} internet for {{title}}</button></form></details>{% endif %}</div>{% endfor %}</section>{% endif %}
+{% for title,ip,mac,on,access in devices %}<div class="row"><div><strong data-device="{{mac}}" data-original="{{reported.get(mac,title) if reported is defined else title}}">{{title}}</strong><small>{{ip}} · {{mac}}</small></div><span class="{{'pill' if on else 'muted'}}">{{'Online' if on else 'Offline'}}</span>
+{% if access is not none %}<details><summary>{{'Allowed' if access else 'Blocked'}}</summary><form method="post">{{token()}}<input type="hidden" name="mac" value="{{mac}}"><input type="hidden" name="target" value="{{1-access}}"><button name="action" value="access">{{'Block' if access else 'Allow'}} internet for <span data-device="{{mac}}" data-original="{{reported.get(mac,title) if reported is defined else title}}">{{title}}</span></button></form></details>{% endif %}</div>{% endfor %}</section>{% endif %}
 {% if reservations %}<section id="Reservations"><h2>DHCP reservations</h2>{% for title,ip,mac in reservations %}<div class="row"><strong>{{title}}</strong><small>{{ip}} · {{mac}}</small></div>{% endfor %}</section>{% endif %}
 {% if editable and rename %}<section><details><summary>Rename router</summary><form method="post">{{token()}}<input name="name" value="{{name}}" required maxlength="31"><button name="action" value="rename">Save and verify name</button></form></details></section>{% endif %}
 <small>Session expires after 15 minutes of inactivity.</small>

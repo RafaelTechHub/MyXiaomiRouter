@@ -595,12 +595,18 @@ class App(tk.Tk):
         top = panel(main, BG)
         self.toolbar = top
         button(top, "Refresh", self.refresh, False)
+        button(top, "Name sync", self.sync_names, False)
+        import name_sync
+        name_sync.start(self.r.host)
+        self._known_labels = name_sync.names(self.r.host)
+        top.label_timer = self.after(5000, self.check_labels, top)
+        top.bind("<Destroy>", lambda _: self.after_cancel(top.label_timer), add="+")
         self.titlebar = label(top, "", 17, INK, True, "left")
         self.note = label(top, "●  Connected  •  " + ("HTTPS" if self.r.https else "HTTP"),
                           10, BLUE, side="left", wraplength=440)
         self.note.pack_configure(padx=16)
         def fit_status(event):
-            space = event.width - self.titlebar.winfo_reqwidth() - 104
+            space = event.width - self.titlebar.winfo_reqwidth() - 220
             self.note.configure(wraplength=max(140, space))
         top.bind("<Configure>", fit_status, add="+")
         self.canvas = tk.Canvas(main, bg=BG, highlightthickness=0)
@@ -962,7 +968,7 @@ class App(tk.Tk):
 
         def rename(port):
             name = self.ui.simpledialog.askstring(
-                "Name " + port, "Local display name (up to 24 characters). Leave blank to reset."
+                "Name " + port, "Display name (up to 24 characters). Leave blank to reset."
             )
             if name is None:
                 return
@@ -1452,6 +1458,50 @@ class App(tk.Tk):
 
         self.ui.button(actions, "Start guided test", begin)
 
+    def check_labels(self, toolbar):
+        import name_sync
+        if self.r is None or not toolbar.winfo_exists():
+            return
+        self.after_cancel(toolbar.label_timer)
+        toolbar.label_timer = self.after(5000, self.check_labels, toolbar)
+        if self.busy or self.balance:
+            return
+        latest = name_sync.names(self.r.host)
+        if self._known_labels != latest:
+            self._known_labels = latest
+            self._wan_text = profiles.wan_formatter(self.r.host)
+            if self.current == "Overview":
+                self.show(self.current)
+            else:
+                self.note.configure(text="Names updated. Reopen this page to see changes.")
+
+    def sync_names(self):
+        import name_sync
+        if self.busy or not self.r:
+            return
+        host = self.r.host
+        state = name_sync.snapshot(host)
+        if state.get("keys"):
+            messagebox.showinfo("Name sync", "This computer hosts names. Open Name sync on the LAN dashboard to pair devices or revoke access.")
+            return
+        if state.get("client"):
+            if messagebox.askyesno("Name sync", name_sync.status(host) + ". Disconnect and keep local names?", default="no"):
+                name_sync.disconnect(host)
+            return
+        code = simpledialog.askstring("Name sync",
+            "Paste the private sync code from your LAN or Pi dashboard.\n"
+            "Shares WAN names, device nicknames and MAC addresses.\n"
+            "Existing hub names win on first connection.", show="*", parent=self)
+        if not code or not code.strip():
+            return
+        def join():
+            try:
+                name_sync.sync(host, code)
+                name_sync.start(host)
+            except Exception:
+                raise ValueError("Could not connect. Check your sync code, host and router address.") from None
+        self.run(join, lambda _: self.note.configure(text="Name sync enabled"), "Connecting to name hub…")
+
     def overview(self):
         self._overview_tree = None
         desktop = self.ui is sys.modules[__name__]
@@ -1560,7 +1610,7 @@ class App(tk.Tk):
         f = self.card("Name this device")
         self.ui.label(f, f"{mac}   /   {device.get('name') or device.get('oname') or 'Unknown'}", 11)
         name = self.ui.field(f, "Nickname", device.get("_alias", ""))
-        self.ui.label(f, "Saved on this host for this router. Clear the field to restore the reported name.", 10, GRAY)
+        self.ui.label(f, "Shared with paired apps. Clear the field to restore the reported name.", 10, GRAY)
 
         def save():
             profiles.name_device(self.r.host, mac, name.get())

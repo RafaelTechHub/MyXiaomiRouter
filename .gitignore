@@ -7,3 +7,4 @@ __pycache__/
 analysis/
 *.log
 .codex-attachments/
+display-names.sqlite3*

@@ -95,8 +95,11 @@ def field(parent, title, value="", choices=None, secret=False):
             reveal.configure(text=GLYPHS[key] if reveal.tk.call("tk","windowingsystem")=="win32" else key)
         reveal = tk.Button(row, text="Show", relief="flat", bg="#e0ecff", fg=INK, command=toggle)
         icon_action(reveal, "Show", "Show password")
-        reveal.pack(side="right")
-    w.pack(fill="x", expand=True, ipady=3)
+        reveal.configure(bd=0)
+        reveal.pack(side="right", fill="y", padx=(8, 0))
+        w.pack(side="left", fill="both", expand=True, ipady=3)
+    else:
+        w.pack(fill="x", expand=True, ipady=3)
     return var
 
 
@@ -202,7 +205,6 @@ class App(tk.Tk):
             background=[("selected", BLUE)],
             foreground=[("selected", "white")],
         )
-        style.configure("TCheckbutton", background="white", foreground=INK)
         style.map(
             "TCombobox",
             fieldbackground=[("readonly", "#edf4ff")],
@@ -259,42 +261,58 @@ class App(tk.Tk):
         clear(self)
         import desktop_navigation
         box = desktop_navigation.login_panel(self)
-        desktop_navigation.login_header(box)
+        header = desktop_navigation.login_header(box)
+        button(header, "Light / dark", self.toggle_theme, False).pack_configure(padx=0)
+
+        def divider():
+            tk.Frame(box, height=1, bg="#e5efff").pack(fill="x", pady=6)
+
+        divider()
         tools = panel(box)
-        button(tools, "Light / dark", self.toggle_theme, False)
-        button(tools, "Find routers", self.find_routers, False)
-        label(tools, "Router sign-in", 14, INK, True, "left")
+        find = button(tools, "Find routers", self.find_routers, False)
+        find.configure(bg="white", fg=BLUE, padx=2, pady=2)
+        find.pack_configure(padx=0, pady=0)
+        label(tools, "Router sign-in", 13, INK, True, "left")
         row = panel(box)
         self.selector = ttk.Combobox(row, state="readonly", width=24)
-        self.selector.pack(side="left", expand=True, fill="x")
+        self.selector.pack(side="left", expand=True, fill="both", ipady=3)
         self.selector.bind("<<ComboboxSelected>>", self.select_profile)
-        button(row, "Remove", lambda: self.edit_profile(True), False)
-        desktop_navigation.icon_action(button(row, "Save profile", self.edit_profile, False), "Save profile")
+        remove = button(row, "Remove", lambda: self.edit_profile(True), False)
+        save = button(row, "Save profile", self.edit_profile, False)
+        desktop_navigation.icon_action(save, "Save profile")
+        for action in (remove, save):
+            action.pack_configure(fill="y", padx=(8, 0), pady=0)
         self.host = field(
-            box, "Router IPv4 address", getattr(self, "last", "192.168.31.1")
+            box, "Router IP address", getattr(self, "last", "192.168.31.1")
         )
         self.username = field(box, "Router username", "admin")
         self.pw = field(box, "Administrator password", secret=True)
+        divider()
         self.secure = tk.BooleanVar(value=transport.pin_path(self.host.get()).exists())
         security = panel(box)
         ttk.Checkbutton(security, text="Use HTTPS", variable=self.secure).pack(
             side="left"
         )
-        button(security, "Review certificate", self.review_cert, False)
+        button(security, "Review certificate", self.review_cert, False).pack_configure(padx=0)
         self.remember = tk.BooleanVar()
         ttk.Checkbutton(
             box, text="Save in Windows Credential Manager", variable=self.remember
         ).pack(anchor="w", pady=8)
         label(
             box,
-            "Leave the password blank to use a saved login.\nUse HTTPS for privacy. HTTP sends settings in clear text.",
+            "For a saved login, leave the password blank. HTTPS encrypts your settings.",
             10,
             GRAY,
+            justify="left", wraplength=round(self.winfo_fpixels("1i") * 5.25),
         )
         row = panel(box)
-        button(row, "Connect", self.connect)
-        button(row, "Forget saved login", self.forget, False, "left")
-        self.note = label(box, "Ready to connect", 10, BLUE)
+        connect = button(row, "Connect", self.connect)
+        connect.configure(padx=32)
+        connect.pack_configure(padx=0)
+        forget = button(row, "Forget saved login", self.forget, False, "left")
+        forget.configure(bg="white", fg=BLUE, padx=2)
+        forget.pack_configure(padx=0)
+        self.note = label(box, "Ready to connect", 10, GRAY)
         self.bind("<Return>", lambda e: self.connect())
 
         self.host.trace_add("write", self.host_changed)

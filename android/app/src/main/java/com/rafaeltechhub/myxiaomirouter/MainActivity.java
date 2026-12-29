@@ -105,7 +105,7 @@ public final class MainActivity extends Activity {
         control.setScaleType(ImageView.ScaleType.FIT_CENTER);
         control.setPadding(dp(13),dp(13),dp(13),dp(13));
         control.setBackground(new android.graphics.drawable.RippleDrawable(
-            android.content.res.ColorStateList.valueOf(0x332d81ed),tile(soft,14),null));
+            android.content.res.ColorStateList.valueOf(0x332d81ed),tile(soft,24),null));
         LinearLayout.LayoutParams dims=new LinearLayout.LayoutParams(dp(48),dp(48));
         dims.setMarginStart(dp(6));
         bar.addView(control,dims);
@@ -131,10 +131,10 @@ public final class MainActivity extends Activity {
         }
     }
     TextView button(LinearLayout p,String label,boolean primary,Runnable action){
-        TextView b=text(p,label,13,primary?Color.WHITE:accent,true);
+        TextView b=text(p,label,14,primary?Color.WHITE:accent,true);
         b.setGravity(Gravity.CENTER);b.setMinHeight(dp(48));b.setPadding(dp(8),dp(10),dp(8),dp(10));
         b.setIncludeFontPadding(false);
-        b.setBackground(tile(primary?BLUE:soft,13));
+        b.setBackground(tile(primary?BLUE:soft,24));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(p.getOrientation()==0?0:-1,-2,p.getOrientation()==0?1:0);
         int gap=p.getOrientation()==LinearLayout.HORIZONTAL?dp(3):0;
         lp.setMargins(gap,dp(4),gap,dp(4));b.setLayoutParams(lp);
@@ -274,17 +274,32 @@ public final class MainActivity extends Activity {
         body=box(null,false);body.setPadding(dp(16),dp(4),dp(16),dp(12));scroll.addView(body);
         if(data==null){login();return;}
         if(tab==0)overview();else if(tab==1)devices();else if(tab==2)internet();else settings();
-        LinearLayout nav=box(root,true);nav.setBackgroundColor(panel);nav.setPadding(dp(9),dp(4),dp(9),dp(4));
+        LinearLayout nav=box(root,true);
+        nav.setBackgroundColor(panel);
+        nav.setPadding(dp(4),dp(8),dp(4),dp(8));
+        String[] icons={"home","devices","globe","router"};
         for(int i=0;i<tabs.length;i++){
             final int n=i;
-            TextView item=button(nav,tabs[i],tab==i,()->{tab=n;draw();});
-            item.setSelected(tab==i);
-            item.setTextSize(12);
+            boolean current=tab==i;
+            LinearLayout item=box(nav,false);
+            weight(item);
             item.setGravity(Gravity.CENTER);
-            item.setBackground(tile(tab==i?BLUE:panel,14));
-            item.setPadding(0,dp(5),0,dp(5));
+            item.setSelected(current);
             item.setContentDescription(tabs[i]);
-            icon(item,new String[]{"home","devices","globe","router"}[i],true,22);
+            item.setFocusable(true);
+            item.setOnClickListener(v->{tab=n;draw();});
+            item.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x332d81ed),null,tile(Color.WHITE,24)));
+            ImageView mark=new ImageView(this);
+            mark.setImageResource(getResources().getIdentifier("nav_"+icons[i],"drawable",getPackageName()));
+            mark.setColorFilter(current?accent:muted);
+            mark.setPadding(0,dp(4),0,dp(4));
+            mark.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            if(current)mark.setBackground(tile(soft,16));
+            item.addView(mark,new LinearLayout.LayoutParams(dp(56),dp(32)));
+            TextView caption=text(item,tabs[i],12,current?ink:muted,current);
+            caption.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            caption.setGravity(Gravity.CENTER);
         }
         schedule();
     }
@@ -647,6 +662,6 @@ public final class MainActivity extends Activity {
         Compatibility.render(this);
         Advanced.render(this);
         button(body,"Switch router",true,this::logout);
-        text(body,"MyXiaomiRouter for Android   ·   0.20.0",12,muted,false);
+        text(body,"MyXiaomiRouter for Android   ·   0.21.0",12,muted,false);
     }
 }

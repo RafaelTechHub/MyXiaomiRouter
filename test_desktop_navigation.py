@@ -17,6 +17,31 @@ def descendants(parent):
         yield from descendants(widget)
 
 
+class SignInLayout(unittest.TestCase):
+    def test_control_alignment_in_both_themes(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(
+            profiles, "location", return_value=Path(folder) / "profiles.json"
+        ):
+            root = app.App()
+            self.addCleanup(root.destroy)
+            root.attributes("-alpha", 0)
+            for _ in range(2):
+                root.update()
+                selector = root.selector
+                for action in selector.master.winfo_children():
+                    self.assertEqual(action.winfo_height(), selector.winfo_height())
+                    self.assertEqual(action.winfo_y(), selector.winfo_y())
+                for widget in descendants(root):
+                    if isinstance(widget, ttk.Checkbutton):
+                        self.assertEqual(ttk.Style(root).lookup("TCheckbutton", "background"),
+                                         widget.master.cget("bg"))
+                    if isinstance(widget, ttk.Entry) and widget.cget("show"):
+                        eye = next(v for v in widget.master.winfo_children()
+                                   if isinstance(v, app.tk.Button))
+                        self.assertEqual(eye.winfo_height(), widget.winfo_height())
+                root.toggle_theme()
+
+
 class DesktopNavigation(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()

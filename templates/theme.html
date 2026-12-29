@@ -152,7 +152,7 @@ header :focus-visible,nav :focus-visible{outline:3px solid #549dff;outline-offse
 .secret-box{display:flex;align-items:center;gap:6px;margin:6px 0 16px}
 .secret-box input{flex:1;min-width:0;margin:0}
 .secret-box .icon-action{width:44px}
-nav.shortcuts{margin-top:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;padding:0}
+nav.shortcuts{margin-top:12px;gap:8px;padding:0}
 nav.shortcuts a{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;padding:14px 3px 10px;border-radius:14px;min-height:82px;color:var(--accent);background:var(--panel);border:1px solid var(--edge);font-size:.82rem;overflow-wrap:anywhere;text-align:center}
 nav.shortcuts a:hover,nav.shortcuts a:focus-visible{background:var(--soft)}
 .shortcuts .symbol{margin:0;width:25px;height:25px}
@@ -165,9 +165,27 @@ nav.shortcuts a:hover,nav.shortcuts a:focus-visible{background:var(--soft)}
 .stat:nth-child(2) .meter i{background:#0bac91}
 aside nav button{display:flex;align-items:center;min-height:44px}
 aside nav button .symbol{width:19px;height:19px;margin-right:10px}
-aside nav button.chosen{font-weight:700}
+aside nav button.chosen{font-weight:700;box-shadow:inset 4px 0 #75bdff}
+aside nav button:focus-visible{outline-offset:-3px}
+aside nav button:not(.chosen):hover{background:var(--soft);color:var(--accent)}
+.mobile{z-index:2}
+.mobile select,.mobile button.icon-action,.secret-box input,.secret-box button.icon-action{
+ box-sizing:border-box;height:46px;margin:0;border-radius:10px
+}
+.mobile button.icon-action,.secret-box button.icon-action{width:46px;flex:none}
+nav.shortcuts{display:flex;flex-wrap:wrap}
+nav.shortcuts a{flex:1 1 96px;min-width:0}
+@media(min-width:821px){
+ aside nav{padding:4px 8px 12px 0;scrollbar-width:thin}
+ aside nav button{border-radius:8px;margin:2px 0}
+ nav.shortcuts a{flex-direction:row;justify-content:center;padding:12px 8px;min-height:56px}
+ nav.shortcuts .symbol{flex:none;width:21px;height:21px}
+}
+@media(prefers-reduced-motion:no-preference){
+ nav.shortcuts a,aside nav button,header .icon-action{transition:background-color .15s ease,color .15s ease}
+}
 @media(max-width:600px){
- nav.shortcuts{grid-template-columns:repeat(3,minmax(0,1fr))}
+ nav.shortcuts a{flex-basis:calc((100% - 16px)/3)}
  header,header>div{justify-content:flex-start;gap:6px}
  header .appearance{gap:0;font-size:0}
  header .appearance select{padding:6px;width:98px}

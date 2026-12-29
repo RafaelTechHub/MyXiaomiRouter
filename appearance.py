@@ -89,19 +89,26 @@ def install(root):
             background=[("selected", "#185bc4")],
             foreground=[("selected", "white")],
         )
+        edge = "#466080" if root.dark else "#b6c9e0"
+        focus = "#86bcff" if root.dark else "#185bc4"
         for control in ("TEntry", "TCombobox"):
             style.configure(
                 control,
                 foreground=ink,
                 fieldbackground=card,
                 insertcolor=ink,
-                arrowcolor=ink,
+                arrowcolor=ink, bordercolor=edge, lightcolor=card, darkcolor=card,
             )
             style.map(
                 control,
+                bordercolor=[("focus", focus), ("active", focus)],
                 fieldbackground=[("readonly", head)],
                 foreground=[("readonly", ink)],
             )
+        style.configure("TCheckbutton", background=card, foreground=ink,
+                        indicatorbackground=card, indicatorforeground=ink,
+                        bordercolor=edge, lightcolor=card, darkcolor=card)
+        style.map("TCheckbutton", indicatorbackground=[("selected", head), ("active", head)])
         for control in ("TButton", "TCheckbutton", "TRadiobutton", "Treeview.Heading"):
             style.map(
                 control, background=[("active", head)], foreground=[("active", ink)]

@@ -82,7 +82,7 @@ def emblem(parent, background):
 
 def login_panel(root):
     # Keep login reachable on short screens and at high Windows scaling.
-    view = tk.Canvas(root, bg=OCEAN, highlightthickness=0)
+    view = tk.Canvas(root, bg="#f1f6fe", highlightthickness=0)
     bar = ttk.Scrollbar(root, command=view.yview)
     view.configure(yscrollcommand=bar.set)
     view.pack(fill="both", expand=True)
@@ -108,11 +108,14 @@ def login_panel(root):
 
 
 def login_header(parent):
-    strip = tk.Frame(parent, bg=OCEAN, padx=16, pady=9)
-    strip.pack(fill="x", pady=(0, 8))
-    emblem(strip, OCEAN).pack(side="left", padx=(0, 12))
-    tk.Label(strip, text="MyXiaomiRouter", font=("Segoe UI", 19, "bold"),
-             fg="white", bg=OCEAN).pack(side="left")
+    strip = tk.Frame(parent, bg="white")
+    strip.pack(fill="x", pady=(4, 16))
+    mark = tk.Frame(strip, bg="#185bc4", padx=4, pady=6)
+    mark.pack(side="left", padx=(0, 12))
+    emblem(mark, "#185bc4").pack()
+    tk.Label(strip, text="MyXiaomiRouter", font=("Segoe UI Semibold", 17),
+             fg="#10274d", bg="white").pack(side="left")
+    return strip
 
 
 class Navigation:

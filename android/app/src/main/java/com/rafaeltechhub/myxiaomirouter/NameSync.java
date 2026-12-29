@@ -139,6 +139,20 @@ final class NameSync {
             });
         });
     }
+    void scanned(String code){
+        String host=a.router.host;
+        String hub;
+        try{hub=parse(code,host)[1];}
+        catch(RuntimeException invalid){
+            android.widget.Toast.makeText(a,"Use the Name sync QR for "+host,android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
+        a.confirm("Pair with "+hub+"?",
+            "Check this address against your dashboard. Share names and device MAC addresses for "+host+
+            ". Existing hub names take priority on first sync.",()->{
+                if(a.router!=null&&host.equals(a.router.host)&&!a.prefs.contains(connection(host)))start(code);
+            });
+    }
     void settings(){
         String host=a.router.host,key=connection(host);
         boolean paired=a.prefs.contains(key);
@@ -149,7 +163,11 @@ final class NameSync {
             a.button(panel,"Disconnect name sync",false,()->a.confirm("Disconnect?","Keep the names already on this phone.",()->{
                 pause();a.prefs.edit().remove(key).apply();status="";a.draw();
             }));
-        }else a.button(panel,"Connect to name hub",false,()->{
+            return;
+        }
+        a.button(panel,"Scan QR code",true,()->a.startActivityForResult(
+                new android.content.Intent(a,SyncScanner.class),SyncScanner.REQUEST));
+        a.button(panel,"Connect to name hub",false,()->{
             EditText input=new EditText(a);
             input.setSingleLine();input.setHint("Private sync code");
             input.setInputType(129);input.setSaveEnabled(false);

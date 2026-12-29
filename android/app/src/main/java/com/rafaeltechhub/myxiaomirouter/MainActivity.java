@@ -282,6 +282,10 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int code,int status,Intent result){
         super.onActivityResult(code,status,result);
+        if(code==SyncScanner.REQUEST){
+            if(status==RESULT_OK&&result!=null&&router!=null)nameSync.scanned(result.getStringExtra("sync"));
+            return;
+        }
         if(code==703){finishUnlock(status==RESULT_OK);return;}
         if(code>=710&&code<=712){
             Maintenance current=picker;picker=null;

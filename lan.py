@@ -443,6 +443,8 @@ def create_app(host, code):
             except Exception:
                 notice = "Could not connect. Check the sync code, router address and host."
         return render_template("names.html",csrf=csrf,host=ip,code=code,
+                               sync_qr=segno.make_qr(code, error="m").svg_inline(
+                                   scale=5, border=4, light="white", dark="black", omitsize=True) if code else None,
                                notice=notice,status=name_sync.status(ip))
 
     scan_lock = threading.Lock()

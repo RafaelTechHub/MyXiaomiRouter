@@ -1,4 +1,4 @@
-# MyXiaomiRouter for Android · 0.25.0 preview
+# MyXiaomiRouter for Android · 0.26.0 preview
 
 **Device access from the map** · On the validated RN02 firmware, select a connected client on the diagram. On Android, tap **Device access**. **Block internet** applies the router’s MAC-based WAN permission and leaves LAN access available. Select **Allow internet** to reverse it. **Block Wi-Fi** appears for wireless clients when the router’s Wi-Fi blocklist is already active. This may disconnect the device immediately. Remove its MAC under **Access control** or **Router → Wi-Fi filter** on Android. The map never enables filtering or switches list modes. Protected clients, access points and the management device are excluded. Randomized MAC addresses can change which rules apply. These controls do not filter individual ports or websites.
 
@@ -30,7 +30,7 @@ This is a native Android app for Android 8.0 and later. It connects to a Xiaomi 
 
 ## Install
 
-1. [Download Android 0.25.0](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.23/MyXiaomiRouter-Android.apk). This preview uses the same development signing key as 0.5.0.
+1. [Download Android 0.26.0](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.29/MyXiaomiRouter-Android.apk). This preview uses the same development signing key as 0.5.0.
 2. Open the APK in the phone's Files app. If Android asks, allow installation for that file manager only. Revoke that permission after installation.
 3. Join the router's Wi-Fi, open MyXiaomiRouter and enter the router address and administrator password. The default address is `192.168.31.1`.
 4. For HTTPS, compare the SHA-256 fingerprint with a trusted copy before accepting. You can compare it with **Review certificate** in the Windows app for the same router. If the certificate changes, verify it independently before forgetting and re-adding the profile. HTTP requires explicit confirmation and does not encrypt router traffic.
@@ -130,4 +130,4 @@ The JVM fixture tests fetch a checksum-verified JSON library for testing. The ap
 
 ## Sync names on your LAN
 
-In the signed-in LAN or Pi dashboard, open **Name sync** and create a private sync code. On Android, sign in to the same router address, open **Router → Name sync**, and paste the code. Keep it private. It allows ongoing access to WAN names, device nicknames and associated MAC addresses. The hub wins initial conflicts. Later edits sync while the app is open, including resets. Offline edits retry on reconnect. No background task runs while the app is closed.
+In the signed-in LAN or Pi dashboard, open **Name sync** and create a private sync code. On Android, sign in to the same router address, open **Router → Name sync**, select **Scan QR code** and confirm the hub address, or paste the code. Keep it private. It allows ongoing access to WAN names, device nicknames and associated MAC addresses. The hub wins initial conflicts. Later edits sync while the app is open, including resets. Offline edits retry on reconnect. No background task runs while the app is closed.

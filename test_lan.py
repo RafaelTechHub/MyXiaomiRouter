@@ -121,7 +121,14 @@ class Browser(unittest.TestCase):
             def send(token):
                 return self.c.post("/names",base_url=URL,headers={"Origin":URL},data={"csrf":token,"action":"host"})
             self.assertEqual(send("bad").status_code,403)
-            self.assertIn("MX1|",send(csrf).get_data(as_text=True))
+            with patch.object(lan.segno, "make_qr", wraps=lan.segno.make_qr) as make:
+                response = send(csrf)
+                page = response.get_data(as_text=True)
+                self.assertIn("MX1|", page)
+                self.assertIn("<svg", page)
+                self.assertIn("viewBox=", page)
+                self.assertIn('value="' + make.call_args.args[0] + '"', page)
+                self.assertIn("no-store", response.headers["Cache-Control"])
             self.assertNotIn("MX1|",self.c.get("/names",base_url=URL).get_data(as_text=True))
 
     def test_custom_account(self):

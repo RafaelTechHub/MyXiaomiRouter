@@ -79,6 +79,17 @@ def measurements(app, report):
     policy = multi.get("policy")
     mode = str(policy.get("mode")) if isinstance(policy, dict) else ""
     balanced = enabled and mode == "0"
+    if s.validated(app.data):
+        enabled_auto = health_history.automatic(app.r.host)
+        def toggle():
+            health_history.automatic(app.r.host, not enabled_auto)
+            app.show("Network health")
+        ui.button(ui.panel(card), "Pause automatic checks" if enabled_auto else "Resume automatic checks",
+                  toggle, False, "left")
+        ui.label(card, "Every ~4 min while signed in · router availability for each WAN. "
+                 "Google and Cloudflare probes follow the active route only. No switching or rules."
+                 if enabled_auto else "Automatic internet checks paused. Local readiness monitoring continues.",
+                 10, wraplength=540)
     for wan in SERIES[1:]:
         if wan == "WAN2" and not (dual or enabled or wan in report["quality"]):
             continue
@@ -87,9 +98,14 @@ def measurements(app, report):
             ui.label(card, f"{wan}   ·   Internet unmeasured", 11, charts.MUTED, True, wraplength=530)
             continue
         status = {True: "Internet reachable", False: "Internet unreachable", None: "Inconclusive"}[item["available"]]
+        if item.get("router_only"):
+            status = "Router reports online" if item["available"] else "Router reports offline"
         clock = datetime.fromtimestamp(item["stamp"]).strftime("%H:%M")
         ui.label(card, f"{wan}   ·   {status}   ·   {clock}", 11,
                  charts.RED if item["available"] is False else charts.INK, True, wraplength=530)
+        if item.get("router_only"):
+            ui.label(card, "Availability only · no isolated performance sample", 10, wraplength=530)
+            continue
         metrics = []
         for title, key, unit in (("Packet loss", "loss", "%"), ("Latency", "latency", " ms"),
                                  ("Jitter", "jitter", " ms")):
@@ -106,7 +122,7 @@ def measurements(app, report):
         import quality_probe
         quality_probe.run_ui(app, both=both)
 
-    ui.label(card, "Manual tests use this host’s internet connection. Results affect scores for up to five minutes.",
+    ui.label(card, "Measured quality affects scores for up to five minutes. Select a time range to refresh.",
              10, wraplength=530)
     buttons = ui.panel(card)
     if not balanced:

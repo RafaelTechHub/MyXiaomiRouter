@@ -47,6 +47,43 @@ class Quality(TestCase):
         with self.assertRaisesRegex(ValueError,"Local router"):
             q.measure_routes(self.r,"active")
 
+    def auto(self,mode=1,active="wan",statuses=None):
+        tmp=self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(patch("profiles.location",return_value=Path(tmp)/"routers.json"))
+        self.r.multi["policy"].update(mode=mode,currwan=active)
+        d={k:self.r.api(k) for k in (q.s.STATUS,q.mg.MULTI,q.s.WAN,q.mg.WAN2)}
+        for path in (q.s.WAN,q.mg.WAN2):
+            d[path]["info"]["link"]=1
+        with patch("management.diagnose",return_value=statuses or {"WAN1":"Online","WAN2":"Online"}):
+            q.automatic(self.r,d,lambda:True)
+        self.assertFalse(self.r.posts)
+        return d
+
+    def test_auto_never_switches(self):
+        d=self.auto()
+        self.assertEqual(d["_quality"]["WAN1"]["loss"],0)
+        self.assertTrue(d["_quality"]["WAN2"]["router_only"])
+        q.health_history.record(self.r.host,d)
+        self.assertTrue(q.health_history.report(self.r.host)["quality"]["WAN2"]["router_only"])
+        self.assertFalse(q.health_history.automatic(self.r.host,claim=True))
+        q.health_history.automatic(self.r.host,False)
+        self.assertFalse(q.health_history.automatic(self.r.host))
+
+    def test_auto_follows_real_failover(self):
+        d=self.auto(active="wan_2")
+        self.assertEqual(d["_quality"]["WAN2"]["loss"],0)
+        self.assertTrue(d["_quality"]["WAN1"]["router_only"])
+
+    def test_balanced_does_not_guess(self):
+        d=self.auto(mode=0)
+        self.https.assert_not_called()
+        self.assertTrue(all(v["router_only"] for v in d["_quality"].values()))
+
+    def test_router_reports_down(self):
+        d=self.auto(statuses={"WAN1":"Online","WAN2":"Gateway unreachable"})
+        q.health_history.record(self.r.host,d)
+        self.assertEqual(q.health_history.report(self.r.host)["scores"]["WAN2"],0)
+
     def test_browser_confirmation_and_persistence(self):
         tmp=self.enterContext(tempfile.TemporaryDirectory())
         self.enterContext(patch("profiles.location",return_value=Path(tmp)/"routers.json"))

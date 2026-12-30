@@ -103,14 +103,14 @@ Open **Name sync → Create sync code** on the dashboard. In Android, choose **R
 **Device access from the map** · On the validated RN02 firmware, select a connected client on the diagram. On Android, tap **Device access**. **Block internet** applies the router’s MAC-based WAN permission and leaves LAN access available. Select **Allow internet** to reverse it. **Block Wi-Fi** appears for wireless clients when the router’s Wi-Fi blocklist is already active. This may disconnect the device immediately. Remove its MAC under **Access control** or **Router → Wi-Fi filter** on Android. The map never enables filtering or switches list modes. Protected clients, access points and the management device are excluded. Randomized MAC addresses can change which rules apply. These controls do not filter individual ports or websites.
 
 
-**Visual controls · v1.1.1** — The LAN and Pi dashboards use icon shortcuts and relative download and upload bars. The longer bar indicates the higher current rate. Open Traffic for history. Android keeps four labeled tabs and uses icons for theme, refresh and screen controls. Long-press a toolbar action for its label. The icons are bundled for offline use.
+**Visual controls · v1.1.2** — The LAN and Pi dashboards use icon shortcuts and relative download and upload bars. The longer bar indicates the higher current rate. Open Traffic for history. Android keeps four labeled tabs and uses icons for theme, refresh and screen controls. Long-press a toolbar action for its label. The icons are bundled for offline use.
 
 
 **Xiaomi and Redmi sign-in** · Enter the router's LAN address and its local administrator password. Leave the username as **admin** for a password-only MiWiFi page. Change it only if your device uses another local account. The app recognizes SHA-256 and older SHA-1 MiWiFi challenges with supported page metadata. Unknown methods stop before credentials are submitted. ISP-specific portals, cloud-only login and other authentication protocols may be incompatible. Other firmware uses per-setting checks. AX3000 and Redmi hardware require live verification.
 
 **Detected settings** · On other compatible firmware, open Overview in Windows or the LAN/Pi settings dashboard, or Router details on Android. The app checks the authenticated web interface for a known save action and reads the current value. It can offer router name, status LED, target wake time, automatic channel adjustment, multi-link operation, Xiaomi IoT relay and UPnP. Discovery sends no changes. Review one change at a time. The app rechecks the firmware and previous value before saving and reads back the result. A listed action can still be rejected by firmware. If verification fails, refresh before retrying. Refresh to detect changes after a firmware update.
 
-**Compatible network settings in v1.1.1** · On Windows, LAN and Pi, look under Wireless, Internet and DHCP. On Android, open Router → Advanced settings. The app matches local management actions to supported response formats, independently for each page.
+**Compatible network settings in v1.1.2** · On Windows, LAN and Pi, look under Wireless, Internet and DHCP. On Android, open Router → Advanced settings. The app matches local management actions to supported response formats, independently for each page.
 
 | Area | When detected |
 |---|---|
@@ -132,16 +132,16 @@ Open the LAN dashboard and choose **Enable browser notifications** to receive de
 
 **Windows navigation** · The active icon stays highlighted and the page name appears in the toolbar. Hover over an icon or focus it with Tab for a label. Use the eye button to reveal or hide a password.
 
-## Downloads · v1.1.1
+## Downloads · v1.1.2
 
 Open **Internet → WAN performance assessment** for throughput, loss, jitter and bufferbloat graphs. The active test leaves routing alone. Comparing links in failover mode temporarily switches the network on Windows and Pi.
 
 | Platform | Download |
 | --- | --- |
-| Windows 11 | [Desktop](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.1.1/MyXiaomiRouter.exe) · [LAN dashboard](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.1.1/MyXiaomiRouter-LAN.exe) |
-| Android 8+ | [APK · 0.28.0 preview](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.1.1/MyXiaomiRouter-Android.apk) |
-| Raspberry Pi | [Native package](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.1.1/MyXiaomiRouter-Pi.tar.gz) · [Docker bundle](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.1.1/MyXiaomiRouter-Pi-Docker-bundle.tar) |
-| Docker ARM64 | [Image archive](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.1.1/MyXiaomiRouter-linux-arm64.tar.gz) · [SHA-256 checksums](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.1.1/SHA256SUMS.txt) |
+| Windows 11 | [Desktop](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.1.2/MyXiaomiRouter.exe) · [LAN dashboard](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.1.2/MyXiaomiRouter-LAN.exe) |
+| Android 8+ | [APK · 0.29.0 preview](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.1.2/MyXiaomiRouter-Android.apk) |
+| Raspberry Pi | [Native package](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.1.2/MyXiaomiRouter-Pi.tar.gz) · [Docker bundle](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.1.2/MyXiaomiRouter-Pi-Docker-bundle.tar) |
+| Docker ARM64 | [Image archive](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.1.2/MyXiaomiRouter-linux-arm64.tar.gz) · [SHA-256 checksums](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.1.2/SHA256SUMS.txt) |
 
 ```sh
 docker pull ghcr.io/rafaeltechhub/myxiaomirouter:latest
@@ -165,11 +165,25 @@ Use the firmware already running on your router. No local ROM file, flashing, SS
 
 ## Live monitoring and troubleshooting
 
-### Network health · v1.1.1
+### Network health · v1.1.2
 
 Open **Dashboard → Network health** on Windows, **Health** on the LAN or Raspberry Pi dashboard, or **Home → Network health → History and diagnostics** on Android.
 
 ![Simulated 24-hour readiness graph showing a monitoring gap, a recovered WAN1 and a currently disconnected WAN2](docs/screenshots/network-health.png)
+
+#### Automatic internet checks
+
+On the BE6500 RN02 with firmware 1.0.64, automatic checks start during signed-in monitoring and repeat about every four minutes. **Pause automatic checks** under Network health to keep just the local readiness history. Windows and the LAN dashboard share this preference when they use the same data folder.
+
+| Routing state | Automatic coverage |
+| --- | --- |
+| WAN1 preferred or WAN2 preferred | The router checks availability on both links. The app measures loss, latency and jitter over the current route. |
+| Failover | When the router reports a new active WAN, the next verified measurement follows that link. |
+| Load balancing | The router checks both links. The app leaves performance unassigned because a flow could use either line. |
+
+No automatic test changes preferences, creates a device rule or runs a speed test. **Router reports online** describes availability only. This firmware does not expose separate loss or timing measurements for a standby line. A VPN, different gateway, interrupted session or blocked probes may also prevent a performance measurement.
+
+Windows, LAN and Pi use HTTPS and short ping samples to Cloudflare and Google. Android checks only on Home while the app is visible, on verified Wi-Fi and outside Battery Saver. It checks the public IPv4 exit with ipify and limits the sample to five pings per target. No Android background worker is scheduled.
 
 #### Measure internet quality
 
@@ -230,9 +244,9 @@ In the desktop app or the LAN dashboard's full settings, open **Overview** or **
 
 Choose **Show disconnect history** for events matching the selected MAC address. For all devices, open **System → Read router logs** and filter by Wi-Fi, Channel or WAN. Times come from the router. The app reads supported events from retained logs in memory. Roaming, sleep and changes to a device's private MAC address can affect this history. Keep raw system log downloads private because they may contain passwords.
 
-## [Release v1.1.1](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/tag/v1.1.1)
+## [Release v1.1.2](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/tag/v1.1.2)
 
-[Network health](#live-monitoring-and-troubleshooting) now includes on-demand internet availability, loss, latency and jitter measurements for each WAN on supported routers.
+[Network health](#live-monitoring-and-troubleshooting) now includes [automatic availability and active-path quality checks](#automatic-internet-checks) without changing routes.
 
 ### Sync WAN and device names
 
@@ -343,13 +357,13 @@ For a new installation, use the commands below on a 64-bit Pi with Docker Engine
 
 ```sh
 sudo systemctl enable --now docker
-sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.1.1
+sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.1.2
 sudo docker run -d --name myxiaomi --network host --restart unless-stopped \
   --stop-timeout 90 --cap-drop ALL --security-opt no-new-privileges:true \
   -e LAN_ADDRESS=192.168.31.50 \
   -v myxiaomi-data:/var/lib/myxiaomi \
   --tmpfs /run/myxiaomi:mode=0700,uid=10001,gid=10001 \
-  ghcr.io/rafaeltechhub/myxiaomirouter:v1.1.1
+  ghcr.io/rafaeltechhub/myxiaomirouter:v1.1.2
 sudo docker ps --filter name=myxiaomi
 sudo docker exec -it myxiaomi python pi_server.py pair
 ```
@@ -371,8 +385,8 @@ Use the current [compose.yaml](compose.yaml) from this repository. In a new dire
 ```sh
 sudo systemctl enable --now docker
 curl -fsSLO https://raw.githubusercontent.com/RafaelTechHub/MyXiaomiRouter/main/compose.yaml
-printf 'LAN_ADDRESS=192.168.31.50\nMYXIAOMI_IMAGE=ghcr.io/rafaeltechhub/myxiaomirouter:v1.1.1\n' > .env
-sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.1.1
+printf 'LAN_ADDRESS=192.168.31.50\nMYXIAOMI_IMAGE=ghcr.io/rafaeltechhub/myxiaomirouter:v1.1.2\n' > .env
+sudo docker pull ghcr.io/rafaeltechhub/myxiaomirouter:v1.1.2
 sudo docker compose up -d
 sudo docker compose ps
 sudo docker compose exec myxiaomi python pi_server.py pair

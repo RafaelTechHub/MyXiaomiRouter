@@ -14,7 +14,7 @@ from urllib.parse import urljoin, urlsplit
 
 import requests
 
-VERSION = "v1.1.1"
+VERSION = "v1.1.2"
 REPO = "RafaelTechHub/MyXiaomiRouter"
 API = f"https://api.github.com/repos/{REPO}/releases/latest"
 TESTS = {

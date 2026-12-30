@@ -15,6 +15,7 @@ class Sampler(unittest.TestCase):
     def setUp(self):
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.enterContext(patch("profiles.location", return_value=folder / "routers.json"))
+        self.enterContext(patch("health_history.automatic",return_value=False))
         self.responses = data(1, 0)
         self.responses[s.STATUS] = {"hardware": {"platform": "RN02", "version": "1.0.64"}}
         self.client = Mock(host=HOST)

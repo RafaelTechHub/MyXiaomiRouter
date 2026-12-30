@@ -15,14 +15,20 @@ final class HealthMonitor {
     private final Map<String,Health.Measurement> measurements=new HashMap<>();
     private Health current;
     private LinearLayout panel;
-    private long sampled;
+    private long sampled, lastAuto;
+    private final Map<String,String> routerStatus=new LinkedHashMap<>();
+    private long statusTime;
+    private String setting(){return "autoQuality."+a.router.host;}
+    static boolean due(long now,long last,boolean enabled,boolean home,boolean saving){
+        return enabled&&home&&!saving&&(last==0||now-last>=4*Health.MINUTE);
+    }
     private int days=1;
     private boolean storageError;
     private final Runnable poll=this::refresh;
     HealthMonitor(MainActivity activity){a=activity;}
 
     void pause(){a.main.removeCallbacks(poll);}
-    void reset(){pause();measurements.clear();current=null;panel=null;days=1;sampled=0;}
+    void reset(){pause();lastAuto=statusTime=0;routerStatus.clear();measurements.clear();current=null;panel=null;days=1;sampled=0;}
     void schedule(){
         pause();
         if(a.visible&&a.router!=null)
@@ -35,6 +41,12 @@ final class HealthMonitor {
         RouterClient r=a.router;
         Snapshot profile=a.data;
         int session=a.generation;
+        android.os.PowerManager power=a.getSystemService(android.os.PowerManager.class);
+        boolean automatic=profile.editable&&due(SystemClock.elapsedRealtime(),lastAuto,
+                a.prefs.getBoolean(setting(),true),a.tab==0,power==null||power.isPowerSaveMode());
+        Adaptive task=automatic?new Adaptive(a,a.notice):null;
+        Map<String,String> statuses=new LinkedHashMap<>();
+        Map<String,Health.Measurement> results=new HashMap<>();
         a.io.execute(()->{
             if(!a.visible)return;
             Snapshot d=new Snapshot();
@@ -45,11 +57,63 @@ final class HealthMonitor {
                 d.dualEnabled=true;
             for(String note:profile.health)
                 if(!note.startsWith("WAN")&&!note.startsWith("Backup"))d.health.add(note);
+            if(automatic&&a.visible&&a.router==r&&!a.busy&&a.tab==0)
+                autoCheck(task,d,statuses,results);
             final Snapshot reading=d;
             a.main.post(()->{
-                if(a.visible&&session==a.generation&&profile==a.data)observe(reading);
+                if(!a.visible||session!=a.generation||profile!=a.data)return;
+                if(automatic&&a.prefs.getBoolean(setting(),true)){
+                    lastAuto=statusTime=SystemClock.elapsedRealtime();
+                    routerStatus.clear();routerStatus.putAll(statuses);
+                    for(String wan:statuses.keySet()){
+                        Health.Measurement old=measurements.get(wan);
+                        if(old!=null&&!old.available&&statuses.get(wan).equals("Online"))measurements.remove(wan);
+                    }
+                    measurements.putAll(results);
+                }
+                observe(reading);
             });
         });
+    }
+
+    // No switch, write, speed test or background service in this path.
+    private void autoCheck(Adaptive task,Snapshot d,Map<String,String> statuses,Map<String,Health.Measurement> results){
+        try{
+            task.route();
+            int[] codes=Failover.health(task.r.get("xqnetdetect/nettb2").getJSONArray("info"));
+            int[] again={-1,-1};
+            if(isDown(codes[0])||(d.dualEnabled&&isDown(codes[1]))){
+                task.route();
+                again=Failover.health(task.r.get("xqnetdetect/nettb2").getJSONArray("info"));
+            }
+            for(int i=0;i<(d.dualEnabled?2:1);i++){
+                String name="WAN"+(i+1);
+                boolean failed=isDown(codes[i])&&isDown(again[i]);
+                statuses.put(name,codes[i]==0?"Online":failed?"Offline":"Unknown");
+                if(failed)results.put(name,new Health.Measurement(SystemClock.elapsedRealtime(),
+                    (i==0?d.wan1:d.wan2).get("IPv4 address"),false,Double.NaN,Double.NaN,Double.NaN));
+            }
+            if(a.busy||a.tab!=0||d.policy.equals("Load balancing"))return;
+            task.route();
+            Performance p=new Performance(task);
+            String wan=p.current();
+            if(task.rules().containsKey(task.mac))return;
+            String exit=task.exit();
+            java.util.concurrent.ExecutorService pool=java.util.concurrent.Executors.newFixedThreadPool(3);
+            try{
+                java.util.concurrent.Future<Adaptive.Sample> cloud=pool.submit(()->task.ping("1.1.1.1",5));
+                java.util.concurrent.Future<Adaptive.Sample> google=pool.submit(()->task.ping("8.8.8.8",5));
+                java.util.concurrent.Future<Adaptive.Sample> local=pool.submit(()->task.ping(task.r.host,5));
+                if(local.get().loss!=0)return;
+                Adaptive.Sample x=cloud.get(),y=google.get();
+                task.route();
+                if(a.busy||a.tab!=0||!exit.equals(task.exit())||!wan.equals(p.current())
+                        ||task.rules().containsKey(task.mac)||x.loss>=80||y.loss>=80)return;
+                results.put(wan,new Health.Measurement(SystemClock.elapsedRealtime(),
+                        (wan.equals("WAN1")?d.wan1:d.wan2).get("IPv4 address"),true,
+                        (x.loss+y.loss)/2,(x.latency+y.latency)/2,(x.jitter+y.jitter)/2));
+            }finally{pool.shutdownNow();}
+        }catch(Exception unavailable){/* Missing evidence is not a failed link. */}
     }
 
     private SQLiteDatabase open(){
@@ -97,6 +161,15 @@ final class HealthMonitor {
         }
         a.text(panel,"Readiness sampled each minute. Verified internet results adjust scores for five minutes.",13,a.muted,false);
         if(a.data.editable){
+            boolean enabled=a.prefs.getBoolean(setting(),true);
+            if(enabled&&SystemClock.elapsedRealtime()-statusTime<=5*Health.MINUTE)
+                for(Map.Entry<String,String> e:routerStatus.entrySet())
+                    a.field(panel,e.getKey()+" · Router check",e.getValue());
+            a.text(panel,enabled?"Home on Wi-Fi · about every 4 minutes outside Battery Saver. Both links checked by router, active path tested via ipify, Cloudflare and Google. No routing changes.":"Automatic quality checks paused.",13,a.muted,false);
+            a.button(panel,enabled?"Pause automatic checks":"Resume automatic checks",false,()->{
+                a.prefs.edit().putBoolean(setting(),!enabled).apply();
+                lastAuto=0;routerStatus.clear();render(panel);
+            });
             if(a.data.dualEnabled)a.button(panel,"Test both WANs",true,()->test(true));
             if(!a.data.policy.equals("Load balancing"))
                 a.button(panel,"Test active WAN",false,()->test(false));

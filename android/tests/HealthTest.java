@@ -2,6 +2,11 @@ package com.rafaeltechhub.myxiaomirouter;
 
 public final class HealthTest {
     public static void main(String[] args){
+        assert HealthMonitor.due(300000,0,true,true,false);
+        assert !HealthMonitor.due(300000,200000,true,true,false);
+        assert !HealthMonitor.due(300000,0,true,true,true);
+        assert !HealthMonitor.due(300000,0,true,false,false);
+        assert !HealthMonitor.due(300000,0,false,true,false);
         Snapshot d=new Snapshot();
         assert new Health(d).first==Health.UNKNOWN;
         assert new Health(d).second==Health.ABSENT;

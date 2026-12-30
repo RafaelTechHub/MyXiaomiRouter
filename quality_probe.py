@@ -133,3 +133,50 @@ def run_ui(app, both=True):
     def done(_):
         app.show("Network health")
     app.run(work, done, "Measuring internet quality · keep the app open…")
+
+
+def automatic(r, data, allowed):
+    """Only read Xiaomi status and the current path. Never invoke a switch or rule helper."""
+    if not s.validated(data) or not allowed() or not speed_test.RUNNING.acquire(False):
+        return
+    try:
+        state = data[mg.MULTI]["multiwan"]
+        if not health_history.automatic(r.host, claim=True):
+            return
+        dual = bool(int(state["enable"]))
+        names = ("WAN1", "WAN2") if dual else ("WAN1",)
+        down = {"Internet access error", "Gateway unreachable", "Cable disconnected"}
+        report = mg.diagnose(r)
+        repeat = {}
+        if any(report.get(k) in down for k in names) and allowed():
+            repeat = mg.diagnose(r)
+        readings = {}
+        for name in names:
+            if report.get(name) == "Online" or (report.get(name) in down and repeat.get(name) in down):
+                readings[name] = dict(router_only=True, available=report[name] == "Online", stamp=int(time()))
+        data["_quality"] = readings
+        if not allowed() or (dual and int(state["policy"]["mode"]) not in (1, 2)):
+            return
+        target = bench.active_wan(state["policy"]) if dual else "WAN1"
+        if target not in names:
+            return
+        expected = mg.dual_configuration(state)
+
+        def verify():
+            s.require(allowed(), "Session busy or ended.")
+            actual, current = bench.route(r)
+            s.require(actual == target and mg.dual_configuration(current["multiwan"]) == expected,
+                      "Active path changed.")
+            bench.check_gateway(r.host, TARGETS)
+
+        try:
+            result = measure(r, target, verify, Event())
+            verify()
+            if result["available"] is not None or target not in readings:
+                readings[target] = result
+        except (OSError, ValueError, RuntimeError, KeyError, TypeError):
+            # A VPN, route change or missing ping permission cannot invalidate
+            # the independent observations made by the router itself.
+            pass
+    finally:
+        speed_test.RUNNING.release()

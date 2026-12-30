@@ -51,6 +51,8 @@ def _store():
                 first INTEGER, second INTEGER, details TEXT,
                 PRIMARY KEY(host,minute)
             ) WITHOUT ROWID""")
+            db.execute("""CREATE TABLE IF NOT EXISTS automatic (
+                host TEXT PRIMARY KEY, enabled INTEGER, checked INTEGER)""")
             yield db
     finally:
         db.close()
@@ -58,6 +60,24 @@ def _store():
 
 def _time(now):
     return int(time.time() if now is None else now)
+
+
+def automatic(host, enabled=None, *, claim=False, now=None):
+    """Share the opt-out and a four-minute probe budget across sessions."""
+    host = address(host)
+    with _store() as db:
+        db.execute("BEGIN IMMEDIATE")
+        if enabled is not None:
+            db.execute("INSERT OR REPLACE INTO automatic VALUES(?,?,0)", (host, int(enabled)))
+        row = db.execute("SELECT enabled,checked FROM automatic WHERE host=?", (host,)).fetchone()
+        if row and not row[0]:
+            return False
+        if claim:
+            stamp = _time(now)
+            if row and 0 <= stamp - row[1] < 240:
+                return False
+            db.execute("INSERT OR REPLACE INTO automatic VALUES(?,1,?)", (host, stamp))
+        return True
 
 
 def _prune(db, host, stamp, keep):
@@ -169,7 +189,7 @@ def _reading(raw, stamp):
     jitter = _metric(raw.get("jitter"), 60000)
     complete = None not in (loss, latency, jitter) and loss < 100
     return dict(available=available, loss=loss, latency=latency, jitter=jitter,
-                stamp=int(when), measured=available is False or (available is True and complete))
+                router_only=raw.get('router_only') is True, stamp=int(when), measured=available is False or (available is True and complete))
 
 
 def _collect(data, stamp, previous, one, two, dual):
@@ -186,7 +206,9 @@ def _collect(data, stamp, previous, one, two, dual):
         old = previous.get(key, {})
         prior = _reading(old, stamp) if old.get("signature") == signature else None
         reading = _reading(incoming[key], stamp) if key in incoming else None
-        if prior and (not reading or prior["stamp"] > reading["stamp"]):
+        if prior and (not reading or prior["stamp"] > reading["stamp"]
+                      or (reading["router_only"] and reading["available"] is True
+                          and prior["available"] is True and prior["measured"])):
             reading = prior
         if reading:
             result[key] = dict(reading, signature=signature)
@@ -213,7 +235,12 @@ def _adjust(net, one, two, dual, quality):
 
 def _advice(quality):
     for name, row in quality.items():
-        if row["available"] is False:
+        if row.get("router_only") and row["available"] is True:
+            continue
+        if row.get("router_only") and row["available"] is False:
+            yield ("Medium", name + " router reports internet failure",
+                   "Two router checks failed. Check the upstream modem and retest.")
+        elif row["available"] is False:
             yield ("Medium", name + " internet probes failed",
                    "The Ethernet link is up. Check the upstream modem and repeat the test to rule out filtering.")
         elif not row["measured"]:

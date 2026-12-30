@@ -62,7 +62,14 @@ class Monitor:
                 if self.allowed():
                     data = sample(self.client, self.allowed)
                     if data is not None and self.allowed():
-                        save(self.client.host, data)
+                        if s.validated(data) and mg.MULTI in data:
+                            try:
+                                import quality_probe
+                                quality_probe.automatic(self.client, data, self.allowed)
+                            except Exception as error:
+                                LOG.warning("Automatic check skipped (%s)", type(error).__name__)
+                        if self.allowed():
+                            save(self.client.host, data)
                     del data
             except Exception as error:
                 LOG.warning("Health sample skipped (%s)", type(error).__name__)

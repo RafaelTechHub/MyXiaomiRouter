@@ -6,16 +6,48 @@ Manage compatible Xiaomi and Redmi routers in English over your local network. E
 
 ## Screenshots
 
-**Windows network map** — Filter by Ethernet, 2.4 GHz or 5 GHz, then select a device to see its connection details.
+These examples use simulated networks, devices and traffic. Available controls depend on the router and firmware. Select an image to see it at full size.
 
-![Windows network map showing ten devices grouped by connection type](docs/screenshots/windows-map.png)
+[Windows](#windows-desktop) · [Android](#android-app) · [LAN and Raspberry Pi](#lan-and-raspberry-pi) · [QR pairing](#qr-pairing)
 
-| LAN and Raspberry Pi dashboard | Android device access |
+### Windows desktop
+
+Filter the network map by Ethernet, 2.4 GHz or 5 GHz. Select a device to inspect its connection.
+
+![Windows network map with ten devices grouped by connection type](docs/screenshots/windows-map.png)
+
+| Router sign-in | Wireless settings |
 |:---:|:---:|
-| <img src="docs/screenshots/lan-dashboard.png" alt="Dark dashboard showing upload and download rates, preferred WAN1 and backup WAN2" width="470"> | <img src="docs/screenshots/android-access.png" alt="Android device menu offering separate internet and Wi-Fi blocks for a tablet" width="280"> |
-| Compare traffic rates and check the active WAN policy. | Choose which access to restrict for a device. |
+| ![Dark sign-in screen with a sample router profile](docs/screenshots/sign-in.png) | ![Windows controls for unified bands and Wi-Fi security](docs/screenshots/windows-wireless.png) |
 
-These screenshots use simulated devices and traffic. Available controls depend on your router and firmware.
+### Android app
+
+| Home | Wireless settings | Device access |
+|:---:|:---:|:---:|
+| ![Android home screen with traffic and navigation tabs](docs/screenshots/android-home.png) | ![Wi-Fi network name, masked password and security controls](docs/screenshots/android-wireless.png) | ![Tablet access menu with separate internet and Wi-Fi restrictions](docs/screenshots/android-access.png) |
+
+### LAN and Raspberry Pi
+
+The browser dashboard shows live traffic and which internet connection is active. The Raspberry Pi package and Docker image use this same interface.
+
+![Dark LAN dashboard with WAN1 preferred and WAN2 on standby](docs/screenshots/lan-dashboard.png)
+
+On Raspberry Pi, check how much memory the dashboard uses and how much storage is free on the host.
+
+![Raspberry Pi dashboard showing sample RAM, app files, profiles and free storage](docs/screenshots/pi-resources.png)
+
+### QR pairing
+
+Open **Name sync → Create sync code** on the dashboard. In Android, choose **Router → Name sync → Scan QR code**. [See the pairing instructions](#sync-wan-and-device-names) for details.
+
+**The example QR below contains only demo text.** Use your own dashboard to pair and keep its code private.
+
+<details>
+<summary>Preview the name sync screen</summary>
+
+<img src="docs/screenshots/lan-name-sync.png" width="400" alt="Dashboard showing a demonstration QR and manual pairing option">
+
+</details>
 
 ## Features and compatibility
 
@@ -140,14 +172,6 @@ Desktop and server clients check every 30 seconds. Android checks when connected
 **WAN display names** · Choose **Name WAN1** or **Name WAN2** under the network path in Overview. On Android, open Internet → Connection names. Enter up to 24 characters or leave the name blank to reset it. Names are separate for each router address and can sync with paired installations. Names appear alongside the WAN numbers in routing options, DNS benchmarks, speed tests, performance charts and failover instructions. Compact charts shorten long names. A combined speed test still follows the current network route. No router configuration changes.
 
 **Configuration forms** · On Windows, Tab scrolls the selected control into view. On Android, open Router → Advanced settings and tap a row to edit it. LAN and Raspberry Pi stack labels above fields on narrow screens.
-
-| Windows wireless settings | Android wireless settings |
-| --- | --- |
-| <img src="docs/screenshots/windows-wireless.png" width="560" alt="Windows wireless form with unified bands and security settings"> | <img src="docs/screenshots/android-wireless.png" width="210" alt="Android Wi-Fi name, masked password and security controls"> |
-
-| Windows sign-in | Android Home |
-| --- | --- |
-| <img src="docs/screenshots/sign-in.png" width="520" alt="Windows sign-in in dark mode with a sample profile"> | <img src="docs/screenshots/android-home.png" width="210" alt="Android Home with simulated traffic and bottom navigation"> |
 
 **Network map** — Open Connected devices (Devices on Android) to see all clients together. Select a node for details or filter by connection. Icons suggest device types from names and fall back to the connection type when a name is unfamiliar. Use the MAC address to confirm identity.
 

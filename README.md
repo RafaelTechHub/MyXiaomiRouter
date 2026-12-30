@@ -8,7 +8,7 @@ Manage compatible Xiaomi and Redmi routers in English over your local network. E
 
 These examples use simulated networks, devices and traffic. Available controls depend on the router and firmware. Select an image to see it at full size.
 
-[Windows](#windows-desktop) · [Android](#android-app) · [LAN and Raspberry Pi](#lan-and-raspberry-pi) · [Diagnostics](#diagnostics-gallery) · [QR pairing](#qr-pairing)
+[Windows](#windows-desktop) · [Android](#android-app) · [LAN and Raspberry Pi](#lan-and-raspberry-pi) · [Printers](#printer-gallery) · [Diagnostics](#diagnostics-gallery) · [QR pairing](#qr-pairing)
 
 ### Windows desktop
 
@@ -35,6 +35,26 @@ The browser dashboard shows live traffic and which internet connection is active
 On Raspberry Pi, check how much memory the dashboard uses and how much storage is free on the host.
 
 ![Raspberry Pi dashboard showing sample RAM, app files, profiles and free storage](docs/screenshots/pi-resources.png)
+
+### Printer gallery
+
+These screenshots use simulated printers, supply readings and print queues. Open **Overview → Connected devices** to locate a printer on the network map.
+
+![Printer dashboard showing Office LaserJet and Studio Laser alongside a Raspberry Pi on the network map](docs/screenshots/printer-dashboard.png)
+
+#### SNMP toner levels and printer alerts
+
+The Office LaserJet is idle with 18% toner left. The Studio Laser has 76% toner but has stopped because its paper tray is empty. Open **Status history** to see how readings changed. Available readings depend on the printer’s SNMP support.
+
+| Toner levels and status history | Dashboard alerts |
+|:---:|:---:|
+| ![SNMP toner bars at 18% and 76% with paper levels and two timestamped readings](docs/screenshots/snmp-toner.png) | ![Low toner and out-of-paper warnings with the option to enable browser notifications](docs/screenshots/printer-alerts.png) |
+
+#### Raspberry Pi print server
+
+After [setting up printer sharing on the Pi](PRINTING.md), enter the Pi’s address under **Printers · IPP** and choose **Find printers**. Select **View queue** to check pending jobs without printing a test page. The simulated Office queue below is idle.
+
+![Raspberry Pi shared Office queue showing its IPP address and no pending jobs](docs/screenshots/pi-print-server.png)
 
 ### Diagnostics gallery
 

@@ -55,7 +55,7 @@
    for(const el of document.querySelectorAll('[data-symbol]'))el.prepend(icon(el.dataset.symbol));
    const groups=[[/overview/i,'home'],[/host resources/i,'activity'],[/network path|multi|forward|reservations/i,'tree'],[/dns|internet|wan/i,'globe'],
      [/devices|ethernet/i,'devices'],[/wi-fi|wireless/i,'wifi'],[/firmware|updates/i,'down'],
-     [/security|vpn|access|dmz/i,'shield'],[/adaptive|traffic|failover/i,'activity'],
+     [/security|vpn|access|dmz/i,'shield'],[/adaptive|traffic|failover|health|diagnos|outage/i,'activity'],
      [/test|benchmark|qos/i,'speed'],[/printer/i,'printer'],[/system|schedule/i,'clock']];
    for(const el of document.querySelectorAll('aside nav button,main h1:not(.hero h1,.login h1),section h2')){
      const text=el.textContent.trim();

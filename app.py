@@ -29,6 +29,9 @@ GRAY = "#476183"
 
 def network_snapshot(r):
     data = snapshot(r)
+    if getattr(r, "_health_monitoring", False) is True:
+        import health_monitor
+        health_monitor.save(r.host, data)
     data["_printers"] = printers.monitor(printer_mdns.discover(r.host), getattr(r, "_known_printers", {}), r.host)
     r._known_printers = data["_printers"]
     return data
@@ -181,7 +184,7 @@ def failover_status(policy):
 class App(tk.Tk):
     ui = sys.modules[__name__]
     sections = (
-        ("Dashboard", ("Overview", "Devices")),
+        ("Dashboard", ("Overview", "Network health", "Devices")),
         (
             "Internet",
             (
@@ -234,6 +237,7 @@ class App(tk.Tk):
         "DNS benchmark",
         "Failover test",
         "Adaptive balancing",
+        "Network health",
     ]
 
     def __init__(self):
@@ -300,6 +304,9 @@ class App(tk.Tk):
         watch = self.__dict__.pop("printer_watch", None)
         if watch:
             watch.stop.set()
+        monitor = self.__dict__.pop("health_monitor", None)
+        if monitor:
+            monitor.stop.set()
         if self.r:
             self.r.session.close()
         self.r = None
@@ -545,7 +552,13 @@ class App(tk.Tk):
             return r, result, warning
 
         def ready(result):
+            import health_monitor
             self.dashboard(result[:2])
+            client = result[0]
+            client._health_monitoring = True
+            self.health_monitor = health_monitor.Monitor(
+                client, lambda: self.r is client and not self.busy
+            ).start(result[1])
             if result[2]:
                 messagebox.showwarning(
                     "Connected • Check saved login",
@@ -813,6 +826,10 @@ class App(tk.Tk):
             self.titlebar.config(text="WAN1 settings")
         if "navigation" in vars(self):
             self.navigation.select(t)
+        if t == "Network health":
+            import health_view
+            health_view.render(self)
+            return
         if not validated(self.data):
             self.readonly(t if t in self.available else "Overview")
             return

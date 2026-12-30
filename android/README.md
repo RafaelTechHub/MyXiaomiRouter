@@ -1,4 +1,4 @@
-# MyXiaomiRouter for Android · 0.26.0 preview
+# MyXiaomiRouter for Android · 0.27.0 preview
 
 **Device access from the map** · On the validated RN02 firmware, select a connected client on the diagram. On Android, tap **Device access**. **Block internet** applies the router’s MAC-based WAN permission and leaves LAN access available. Select **Allow internet** to reverse it. **Block Wi-Fi** appears for wireless clients when the router’s Wi-Fi blocklist is already active. This may disconnect the device immediately. Remove its MAC under **Access control** or **Router → Wi-Fi filter** on Android. The map never enables filtering or switches list modes. Protected clients, access points and the management device are excluded. Randomized MAC addresses can change which rules apply. These controls do not filter individual ports or websites.
 
@@ -30,7 +30,7 @@ This is a native Android app for Android 8.0 and later. It connects to a Xiaomi 
 
 ## Install
 
-1. [Download Android 0.26.0](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.0.29/MyXiaomiRouter-Android.apk). This preview uses the same development signing key as 0.5.0.
+1. [Download Android 0.27.0](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.1.0/MyXiaomiRouter-Android.apk). This preview uses the same development signing key as 0.5.0.
 2. Open the APK in the phone's Files app. If Android asks, allow installation for that file manager only. Revoke that permission after installation.
 3. Join the router's Wi-Fi, open MyXiaomiRouter and enter the router address and administrator password. The default address is `192.168.31.1`.
 4. For HTTPS, compare the SHA-256 fingerprint with a trusted copy before accepting. You can compare it with **Review certificate** in the Windows app for the same router. If the certificate changes, verify it independently before forgetting and re-adding the profile. HTTP requires explicit confirmation and does not encrypt router traffic.
@@ -52,6 +52,15 @@ Saved passwords are encrypted with Android Keystore. Older entries are re-encryp
 - **Devices** includes a searchable diagram. Select a node to see traffic and assign a nickname stored on this phone for the router IP and client MAC.
 - **Internet** offers a speed test, DNS comparison and supported dual WAN policy changes. Per-link tests require load balancing and may temporarily route the phone through each uplink. Adaptive balancing can change weights for everyone. Keep the app open and use Stop and restore before leaving. Force-closing can leave temporary settings behind.
 - **Router** shows capabilities and an optional online firmware check. Supported RN02 settings include wireless networks, Ethernet, DHCP and UPnP. Saved Wi-Fi passwords start masked. Screenshots and **Print screen** can include sensitive information.
+
+### Network health
+
+Open **Home → Network health → History and diagnostics** for 24-hour, 7-day and 30-day views. Android samples the router on sign-in, on refresh and about once a minute while signed in and visible. Active tasks can delay a sample. Monitoring stops when the app leaves the foreground. No external speed test or DNS request runs during sampling.
+
+The score describes IPv4 readiness. A connected link earns 40 points, an IPv4 address adds 35, a gateway adds 10 and IPv4 DNS adds 15. A reported disconnection scores zero. Dual WAN uses the mean of both links. An unknown link leaves the combined score unavailable. Even a score of 100 cannot confirm internet access. Check recommendations against your router, especially when firmware omits fields.
+
+Each chart groups observations into 24 equal intervals. Gray ticks indicate no score. The timeline lists up to ten observed link losses and recoveries. Gaps do not prove an outage. This phone keeps the router address, timestamps and WAN scores in local SQLite storage. Choose **Keep history** to retain 1, 7, 30 (default) or 90 days for all routers. A shorter period deletes older samples after confirmation.
+
 ### Network services
 
 Open **Router → Network services** on a validated RN02. Tap **All network services** to return to the list. Review the confirmation before applying changes. If verification fails, reload the section before retrying.
@@ -98,7 +107,7 @@ Open **Router → Backup & firmware** on RN02 1.0.64. Keep the app open during t
 
 See the [screen-by-screen comparison](PARITY.md) for all 27 Windows screens.
 
-Remaining gaps include detailed historical reports and Windows-specific host tools. Physical phones and live router writes remain unverified.
+Windows-specific host tools remain unavailable on Android. Physical phones and live router writes remain unverified.
 
 For the additional Android 15 checks, run the fixture with `--many`, sign in to the emulator host at `10.0.2.2` over HTTP, open Devices and run `python3 tests/emulator_smoke.py --tools` on the emulator host.
 

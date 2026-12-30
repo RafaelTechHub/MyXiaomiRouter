@@ -88,7 +88,7 @@ class Profiles(unittest.TestCase):
         ui.dashboard((r, d))
         self.assertEqual(
             set(ui.links),
-            {"Overview", "Devices", "Wireless", "Internet", "DHCP", "Reservations"},
+            {"Overview", "Network health", "Devices", "Wireless", "Internet", "DHCP", "Reservations"},
         )
         for t in ui.links:
             ui.show(t)
@@ -96,7 +96,7 @@ class Profiles(unittest.TestCase):
             ui.show("Firmware")
             firmware.assert_not_called()
         ui.loaded(OTHER)
-        self.assertEqual(list(ui.links), ["Overview"])
+        self.assertEqual(list(ui.links), ["Overview", "Network health"])
         ui.login()
         r.session.close.assert_called_once()
         self.assertEqual(ui.data, {})
@@ -110,7 +110,7 @@ class Profiles(unittest.TestCase):
         ):
             data = {s.STATUS: {"hardware": hw}, m.MULTI: {}, m.PORTS: {}}
             self.assertFalse(s.validated(data))
-            self.assertEqual(p.menu(data), {"Overview"})
+            self.assertEqual(p.menu(data), {"Overview", "Network health"})
 
     def test_multilink(self):
         data = {

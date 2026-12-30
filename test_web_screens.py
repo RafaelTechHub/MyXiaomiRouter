@@ -374,7 +374,7 @@ class Screens(unittest.TestCase):
         snapshot = data(self.r)
         snapshot[s.STATUS] = {"hardware": {"platform": "Other", "version": "1"}}
         view.loaded(snapshot)
-        self.assertEqual(set(view.links), {"Overview", "Devices", "Wireless", "DHCP", "Internet", "Reservations"})
+        self.assertEqual(set(view.links), {"Overview", "Network health", "Devices", "Wireless", "DHCP", "Internet", "Reservations"})
         for page in view.links:
             view.show(page)
             self.assertTrue(Renderer(False).node(view.body))

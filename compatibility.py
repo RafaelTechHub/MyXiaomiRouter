@@ -20,7 +20,7 @@ def rows(data, sections):
     result = []
     for section, names in sections:
         for name in names:
-            if name == "Overview":
+            if name in ("Overview", "Network health"):
                 continue
             if name in pages:
                 state = "Available" if validated or name in data.get("forms", {}) else "Read only"

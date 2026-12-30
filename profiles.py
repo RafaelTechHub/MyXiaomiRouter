@@ -69,7 +69,7 @@ def update(host, item):
 
 
 def menu(data):
-    pages = {"Overview"}
+    pages = {"Overview", "Network health"}
     for page, key, field, kind in [
         ("Devices", s.DEV, "list", list),
         ("Wireless", s.WIFI, "info", list),

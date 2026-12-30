@@ -10,6 +10,7 @@ ACCENT = "#185bc4"
 
 # Windows' built-in fluent glyph font. Text fallback on other desktop systems.
 GLYPHS = {
+    "Network health": "\ue9d9",
     "Overview": "\ue80f", "Devices": "\ue772", "Internet": "\ue774",
     "WAN settings": "\ue839", "WAN2 settings": "\ue968", "Multi-WAN": "\ue8ab",
     "Adaptive balancing": "\ue9d9", "Failover test": "\ue8fb", "DNS benchmark": "\ue916",

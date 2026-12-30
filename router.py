@@ -1,5 +1,6 @@
 import hashlib, ipaddress, re, secrets, time
 import requests
+import threading
 import sys
 
 if sys.platform == "win32":
@@ -180,6 +181,7 @@ class Router:
         self.https = https
         self.origin = ("https://" if https else "http://") + self.host
         self.base = self.origin + "/cgi-bin/luci"
+        self._request_lock = threading.RLock()
         self.session = requests.Session()
         self.session.trust_env = False
         self.prefix = None
@@ -195,6 +197,11 @@ class Router:
             )
 
     def request(self, path, data=None, html=False):
+        # Serialize session access with the signed-in health sampler.
+        with self._request_lock:
+            return self._request(path, data, html)
+
+    def _request(self, path, data=None, html=False):
         try:
             r = self.session.request(
                 "GET" if data is None else "POST",

@@ -120,8 +120,8 @@ class Node:
         return Node(self, "chart", height=height, paint=paint, command=command,
                     text="Toggle devices", expanded=expanded).ignore
 
-    def chart(self, height, paint):
-        chart = Node(self, "chart", height=height, paint=paint)
+    def chart(self, height, paint, responsive=False):
+        chart = Node(self, "chart", height=height, paint=paint, responsive=responsive)
         return chart.ignore
 
 
@@ -203,7 +203,7 @@ class UI:
         return self.owner.output(kw["initialfile"])
 
 
-def svg(props, overlay="", wan=None):
+def svg(props, overlay="", wan=None, width=660):
     parts = []
 
     def text(x, y, value, color="#10274d", bold=False, anchor="w"):
@@ -224,9 +224,9 @@ def svg(props, overlay="", wan=None):
 
     rect.node = node
     text.wan = wan
-    props["paint"](660, text, rect)
+    props["paint"](width, text, rect)
     return (
-        f'<div class="scroll"><svg viewBox="0 0 660 {props["height"]}">'
+        f'<div class="scroll"><svg viewBox="0 0 {width} {props["height"]}">'
         + "".join(parts)
         + overlay + "</svg></div>"
     )
@@ -267,6 +267,9 @@ class Renderer:
             tag = "h2" if p["size"] >= 13 else "strong" if p["bold"] else "p"
             return f"<{tag}>{title}</{tag}>" if title else ""
         if k == "chart":
+            if p.get("responsive"):
+                return ('<div class="responsive-chart">' + svg(p, wan=self.wan)
+                        + svg(p, wan=self.wan, width=312) + '</div>')
             if "expanded" in p and not self.busy and not locked:
                 self.actions[key] = w
                 state = "true" if p["expanded"]() else "false"

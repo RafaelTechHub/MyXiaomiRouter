@@ -1,10 +1,10 @@
-# Android 0.26.0 compared with the Windows screens
+# Android 0.27.0 compared with the Windows screens
 
 Each row describes the Android preview's scope. A feature listed here can still be unavailable on a particular model. Writes are limited to RN02 1.0.64. The emulator fixture models a subset of this firmware.
 
 | Windows screen | Android location and current support | Remaining differences |
 | --- | --- | --- |
-| Overview | Home, traffic chart, health checks and network overview | Detailed history and diagnostic reports |
+| Overview | Home → Network health → History and diagnostics. WAN scores, 24-hour, 7-day and 30-day charts, link events and retention controls | Foreground sampling only. History stays on the phone |
 | Devices | Devices, search, traffic, nicknames and tappable map. Router → Access for internet permissions | Filtered history in System tools |
 | Internet | Internet, speed tests and active or dual assessment | Phone-only dual assessment needs load balancing. Full host troubleshooting remains on desktop |
 | WAN settings | Internet, WAN1 information and DHCP DNS | Router → WAN setup adds DHCP, static and PPPoE. Advanced networking adds MAC cloning and conditional factory address recovery, link negotiation and IPv6 where supported |

@@ -18,6 +18,7 @@ public final class MainActivity extends Activity {
     final Handler main=new Handler(Looper.getMainLooper());
     final List<double[]> history=new ArrayList<>();
     SharedPreferences prefs;
+    final HealthMonitor monitor=new HealthMonitor(this);
     final NameSync nameSync=new NameSync(this);
     RouterClient router;
     Snapshot data;
@@ -50,10 +51,10 @@ public final class MainActivity extends Activity {
     @Override protected void onResume(){
         super.onResume();visible=true;nameSync.start(null);
         if(router!=null&&paused>0&&SystemClock.elapsedRealtime()-paused>300000)logout();
-        schedule();
+        schedule();monitor.schedule();
     }
     @Override protected void onPause(){
-        visible=false;nameSync.pause();paused=SystemClock.elapsedRealtime();main.removeCallbacks(tick);super.onPause();
+        visible=false;monitor.pause();nameSync.pause();paused=SystemClock.elapsedRealtime();main.removeCallbacks(tick);super.onPause();
     }
     @Override protected void onDestroy(){
         afterUnlock=null;if(authSignal!=null)authSignal.cancel();
@@ -65,6 +66,7 @@ public final class MainActivity extends Activity {
         if(tab!=0){tab=0;draw();}else confirm("Disconnect?","Close this router session?",this::logout);
     }
     void logout(){
+        monitor.reset();
         printStatus=null;showPrinters=false;
         generation++;picker=null;router=null;data=null;history.clear();tab=0;polling=false;busy=false;cancel.set(true);draw();
     }
@@ -500,7 +502,7 @@ public final class MainActivity extends Activity {
             return Snapshot.read(client);
         },fresh->{
             if(password!=null){printStatus=null;showPrinters=false;}
-            router=client;data=fresh;nameSync.start(null);
+            router=client;data=fresh;monitor.observe(fresh);nameSync.start(null);
             Set<String> saved=new HashSet<>(prefs.getStringSet("profiles",Collections.emptySet()));saved.add(client.host);
             SharedPreferences.Editor editor=prefs.edit().putStringSet("profiles",saved).putString("last",client.host)
                 .putString("name."+client.host,data.name).putBoolean("secure."+client.host,client.secure);
@@ -593,8 +595,7 @@ public final class MainActivity extends Activity {
         tree.setOnClickListener(v->{if(!busy){tab=1;draw();}});
         button(map,"Devices",false,()->{tab=1;draw();});
         LinearLayout check=card("Network health");
-        if(data.health.isEmpty())text(check,"No issues detected in the reported link settings. Internet access has not been tested.",14,muted,false);
-        for(String warning:data.health)text(check,warning,14,ink,false);
+        monitor.render(box(check,false));
     }
     void devices(){
         button(body,showPrinters?"Hide printers":"Printers",false,()->{showPrinters=!showPrinters;draw();});

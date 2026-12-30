@@ -8,3 +8,4 @@ analysis/
 *.log
 .codex-attachments/
 display-names.sqlite3*
+network-health.sqlite3*

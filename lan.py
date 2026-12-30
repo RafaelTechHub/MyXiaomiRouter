@@ -208,6 +208,23 @@ def create_app(host, code):
     from web_screens import BrowserScreens
 
     sessions = {}
+    health_monitors = {}
+
+    def monitor_health(key, client, initial=None):
+        import health_monitor
+        if key in health_monitors or app.testing:
+            return
+
+        def active():
+            entry = sessions.get(key)
+            screen = screens.get(key)
+            return (entry is not None and entry[0] is client
+                    and entry[1] > time.monotonic()
+                    and not (screen and (screen.busy or screen.executing or screen.signed_out)))
+
+        client._health_monitoring = True
+        health_monitors[key] = health_monitor.Monitor(client, active).start(initial)
+
     # Only devices paired with the host code can return to the router picker.
     # A single-use QR sign-in is limited to its original router.
     paired_sessions = set()
@@ -300,6 +317,9 @@ def create_app(host, code):
     def discard(key):
         paired_sessions.discard(key)
         messages.pop(key, None)
+        monitor = health_monitors.pop(key, None)
+        if monitor:
+            monitor.stop.set()
         item = sessions.pop(key, None)
         if item:
             screen = screens.pop(key, None)
@@ -513,6 +533,7 @@ def create_app(host, code):
             if key not in sessions:
                 return redirect("/", 303)
             r, _, csrf = sessions[key]
+            monitor_health(key, r)
             screen = screens.get(key)
             if any(
                 other.r.host == r.host and other is not screen
@@ -675,7 +696,11 @@ def create_app(host, code):
                 messages[key] = notice
                 return redirect("/", 303)
             try:
-                data = view(r, read_data(r), request.remote_addr)
+                readings = read_data(r)
+                if not app.testing and key not in health_monitors and s.validated(readings) and s.WAN in readings:
+                    readings[s.WAN] = s.primary_status(r, readings[s.WAN])
+                monitor_health(key, r, readings)
+                data = view(r, readings, request.remote_addr)
             except (ValueError, TypeError, KeyError, RuntimeError, AttributeError):
                 discard(key)
                 return redirect("/", 303)

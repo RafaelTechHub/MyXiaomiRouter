@@ -65,6 +65,13 @@ code.readonly{display:block;padding:10px;background:#edf4ff;overflow-wrap:anywhe
 #controls .check input{flex:none;margin:0}
 #controls :is(button.primary,button.secondary),.dialog button{min-height:44px;line-height:1.35}
 #controls .scroll{border:1px solid var(--edge);border-radius:12px}
+#controls .responsive-chart{container-type:inline-size}
+#controls .responsive-chart svg{min-width:0}
+#controls .responsive-chart .scroll:last-child{display:none}
+@container (width < 500px){
+ #controls .responsive-chart .scroll:first-child{display:none}
+ #controls .responsive-chart .scroll:last-child{display:block}
+}
 #controls table th{position:sticky;top:0;z-index:1}
 #controls :is(input,select,button){scroll-margin-block:84px 20px}
 #controls div:has(>label + button.icon-action){

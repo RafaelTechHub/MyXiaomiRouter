@@ -9,7 +9,7 @@ COPY --chown=10001:10001 container/empty/ /var/lib/myxiaomi/
 COPY --chown=10001:10001 container/empty/ /run/myxiaomi/
 COPY adaptive.py advanced.py app.py charts.py compatibility.py connections.py printers.py printer_mdns.py printer_snmp.py printer_watch.py network_icons.py discovery.py dns_benchmark.py failover.py lan.py management.py network_setup.py pi_server.py name_sync.py profiles.py router.py model_controls.py settings.py web_controls.py web_screens.py wifi_qr.py wifi_wps.py ./
 COPY templates/*.html ./templates/
-COPY monitoring.py traffic.py router_health.py performance.py speed_test.py ./
+COPY health_history.py health_monitor.py health_view.py monitoring.py traffic.py router_health.py performance.py speed_test.py ./
 USER 10001:10001
 LABEL org.myxiaomirouter.drain="1" org.opencontainers.image.source="https://github.com/RafaelTechHub/MyXiaomiRouter"
 EXPOSE 8443

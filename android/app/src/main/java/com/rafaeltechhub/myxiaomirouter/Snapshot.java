@@ -127,9 +127,14 @@ final class Snapshot {
             if(x.optInt("status",-1)==0)d.health.add(band+" is disabled.");
             else if(sec.matches("none|open"))d.health.add(band+" is open. Review wireless security.");
         }
+        links(d,r);
+        return d;
+    }
+    static void links(Snapshot d,RouterClient r){
         JSONObject live=d.editable?obj(r.optional("xqnetwork/get_wan_status"),"ipv4"):new JSONObject();
         d.wan("WAN1",d.wan1,r.optional("xqnetwork/wan_info"),live);
-        JSONObject m=d.editable?obj(r.optional("misystem/get_ps_service?service=multiwan"),"multiwan"):new JSONObject();
+        JSONObject m=(d.editable||d.dualDetected)?obj(r.optional("misystem/get_ps_service?service=multiwan"),"multiwan"):new JSONObject();
+        if(m.has("enable"))d.dualEnabled=m.optInt("enable",-1)==1;
         if(m.optInt("enable",-1)==1){
             JSONObject p=obj(m,"policy");
             int mode=p.optInt("mode",-1);
@@ -138,6 +143,5 @@ final class Snapshot {
             String active=p.optString("currwan");
             if((mode==1&&active.equals("wan_2"))||(mode==2&&active.equals("wan")))d.health.add("Backup WAN is active. Check your preferred uplink.");
         }else if(!m.has("enable"))d.policy="Routing mode unavailable";
-        return d;
     }
 }

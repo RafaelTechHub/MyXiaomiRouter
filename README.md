@@ -8,7 +8,7 @@ Manage compatible Xiaomi and Redmi routers in English over your local network. E
 
 These examples use simulated networks, devices and traffic. Available controls depend on the router and firmware. Select an image to see it at full size.
 
-[Windows](#windows-desktop) · [Android](#android-app) · [LAN and Raspberry Pi](#lan-and-raspberry-pi) · [QR pairing](#qr-pairing)
+[Windows](#windows-desktop) · [Android](#android-app) · [LAN and Raspberry Pi](#lan-and-raspberry-pi) · [Diagnostics](#diagnostics-gallery) · [QR pairing](#qr-pairing)
 
 ### Windows desktop
 
@@ -35,6 +35,34 @@ The browser dashboard shows live traffic and which internet connection is active
 On Raspberry Pi, check how much memory the dashboard uses and how much storage is free on the host.
 
 ![Raspberry Pi dashboard showing sample RAM, app files, profiles and free storage](docs/screenshots/pi-resources.png)
+
+### Diagnostics gallery
+
+These LAN and Raspberry Pi screens use **simulated results**. The DNS rankings and speeds are examples. Run the tests on your own network before changing settings.
+
+| DNS benchmark | Speed test |
+|:---:|:---:|
+| ![DNS benchmark ranking three resolvers by successful responses and median time](docs/screenshots/dns.png) | ![Speed test showing 682.40 Mbps download and 218.60 Mbps upload on the current route](docs/screenshots/speed.png) |
+| Check how often each resolver answers, then compare typical and slow responses. | Measure the dashboard host’s current route. Use the WAN comparison below to isolate each link. |
+
+#### Adaptive load balancing
+
+The 700/500 Mbps baseline assigns 58.3% of new traffic to WAN1 and 41.7% to WAN2. The monitor flags WAN2 as weaker in this sample. The percentages describe routing weights, not measured speeds.
+
+![Automatic balancing with a 15-minute interval and a 3% loss threshold](docs/screenshots/adaptive.png)
+
+#### WAN performance graphs
+
+The [WAN performance assessment](#wan-performance-assessment) measures each link separately. In this example, WAN2 reaches 472.1 Mbps downstream but slows interactive traffic during uploads.
+
+![Download and upload throughput for WAN1 and WAN2 over four IPv4 transfers](docs/screenshots/throughput.png)
+
+| WAN1 | WAN2 |
+|:---:|:---:|
+| ![WAN1 latency to Cloudflare rises from 7 ms idle to 25 ms during upload](docs/screenshots/wan1-delay.png) | ![WAN2 latency to Cloudflare rises from 17 ms idle to 88 ms during upload](docs/screenshots/wan2-delay.png) |
+| ![WAN1 jitter and zero missed replies across all three phases](docs/screenshots/wan1-quality.png) | ![WAN2 upload jitter reaches 12.4 ms and 8.3% of probes go unanswered](docs/screenshots/wan2-quality.png) |
+
+Each graph has its own scale. Compare the numbers across links. During upload, Cloudflare latency increases by **18 ms on WAN1** and **71 ms on WAN2**. WAN2 also misses one of twelve replies from each target.
 
 ### QR pairing
 

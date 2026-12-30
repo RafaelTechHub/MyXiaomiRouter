@@ -159,7 +159,7 @@ final class Adaptive {
     void configuration(boolean capture,int target)throws Exception{
         JSONObject state=r.get(MULTI).getJSONObject("multiwan"),p=state.getJSONObject("policy");
         if(capture)policy=p.getInt("mode");
-        check(state.getInt("enable")==1 && p.getInt("mode")==policy && (policy==0 || resolvers!=null && (policy==1 || policy==2)),"Check the dual WAN routing mode.");
+        check(state.getInt("enable")==1 && p.getInt("mode")==policy && (policy==0 || (resolvers!=null || performance!=null&&performance.qualityOnly) && (policy==1 || policy==2)),"Check the dual WAN routing mode.");
         JSONArray map=state.getJSONArray("port_map");
         TreeMap<String,String> ids=new TreeMap<>();
         for(int i=0;i<map.length();i++){

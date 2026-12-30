@@ -1,4 +1,4 @@
-# MyXiaomiRouter for Android · 0.27.0 preview
+# MyXiaomiRouter for Android · 0.28.0 preview
 
 **Device access from the map** · On the validated RN02 firmware, select a connected client on the diagram. On Android, tap **Device access**. **Block internet** applies the router’s MAC-based WAN permission and leaves LAN access available. Select **Allow internet** to reverse it. **Block Wi-Fi** appears for wireless clients when the router’s Wi-Fi blocklist is already active. This may disconnect the device immediately. Remove its MAC under **Access control** or **Router → Wi-Fi filter** on Android. The map never enables filtering or switches list modes. Protected clients, access points and the management device are excluded. Randomized MAC addresses can change which rules apply. These controls do not filter individual ports or websites.
 
@@ -30,7 +30,7 @@ This is a native Android app for Android 8.0 and later. It connects to a Xiaomi 
 
 ## Install
 
-1. [Download Android 0.27.0](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.1.0/MyXiaomiRouter-Android.apk). This preview uses the same development signing key as 0.5.0.
+1. [Download Android 0.28.0](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.1.1/MyXiaomiRouter-Android.apk). This preview uses the same development signing key as 0.5.0.
 2. Open the APK in the phone's Files app. If Android asks, allow installation for that file manager only. Revoke that permission after installation.
 3. Join the router's Wi-Fi, open MyXiaomiRouter and enter the router address and administrator password. The default address is `192.168.31.1`.
 4. For HTTPS, compare the SHA-256 fingerprint with a trusted copy before accepting. You can compare it with **Review certificate** in the Windows app for the same router. If the certificate changes, verify it independently before forgetting and re-adding the profile. HTTP requires explicit confirmation and does not encrypt router traffic.
@@ -57,7 +57,13 @@ Saved passwords are encrypted with Android Keystore. Older entries are re-encryp
 
 Open **Home → Network health → History and diagnostics** for 24-hour, 7-day and 30-day views. Android samples the router on sign-in, on refresh and about once a minute while signed in and visible. Active tasks can delay a sample. Monitoring stops when the app leaves the foreground. No external speed test or DNS request runs during sampling.
 
-The score describes IPv4 readiness. A connected link earns 40 points, an IPv4 address adds 35, a gateway adds 10 and IPv4 DNS adds 15. A reported disconnection scores zero. Dual WAN uses the mean of both links. An unknown link leaves the combined score unavailable. Even a score of 100 cannot confirm internet access. Check recommendations against your router, especially when firmware omits fields.
+The baseline score describes IPv4 readiness. A connected link earns 40 points, an IPv4 address adds 35, a gateway adds 10 and IPv4 DNS adds 15. A reported disconnection scores zero. Dual WAN uses the mean of both links. An unknown link leaves the combined score unavailable. Even a score of 100 cannot confirm internet access. Check recommendations against your router, especially when firmware omits fields.
+
+On the validated BE6500 profile, **Test active WAN** checks the active path during single-WAN or failover operation without changing the router. **Test both WANs** temporarily routes only the phone through one WAN at a time, including when failover is configured. This requires explicit confirmation and can briefly disrupt the phone. Keep the app open during cleanup. If the router cannot apply the policy, the phone already has a rule, or ipify reports the same IPv4 exit on both paths, the app discards the comparison. Check device policies if cleanup cannot be verified.
+
+Android uses HTTPS to ipify for availability and exit verification. The phone pings Google, Cloudflare and the router. The two public targets contribute equally to loss, median latency and jitter (mean absolute change between successive replies). Loss on the local router check prevents attributing the result to an ISP. Two Xiaomi diagnostics reporting a WAN outage (5, 10 or 19) score zero and are identified as router reports. A failed HTTPS check alone does not establish an outage.
+
+Verified results adjust readiness scores for up to five minutes. Deduct 5 points per percentage point of loss (up to 50), 1 point per 4 ms of latency over 40 ms (up to 25), and 1 point per ms of jitter over 5 ms (up to 25). A measured reachable link scores at least 1. Insufficient public replies leave the measured score unavailable. The dashboard also accepts idle measurements from a verified dual-WAN performance assessment. Untested links show readiness only. These tests run only when requested.
 
 Each chart groups observations into 24 equal intervals. Gray ticks indicate no score. The timeline lists up to ten observed link losses and recoveries. Gaps do not prove an outage. This phone keeps the router address, timestamps and WAN scores in local SQLite storage. Choose **Keep history** to retain 1, 7, 30 (default) or 90 days for all routers. A shorter period deletes older samples after confirmation.
 

@@ -15,7 +15,31 @@ final class Performance {
     static final String[] PHASE={"Idle","Download","Upload"};
     final Adaptive test;
     final Map<String,Report> reports=new LinkedHashMap<>();
-    boolean verified;
+    boolean verified,qualityOnly;
+    final Map<String,Long> times=new HashMap<>();
+    void idle(String wan)throws Exception{
+        test.route();
+        Report report=new Report();
+        ExecutorService pool=Executors.newFixedThreadPool(3);
+        AtomicBoolean done=new AtomicBoolean();
+        try{
+            List<Future<Reading>> readings=new ArrayList<>();
+            for(String target:new String[]{"1.1.1.1","8.8.8.8",test.r.host})
+                readings.add(pool.submit(()->monitor(target,done)));
+            for(int i=0;i<36;i++){test.active();Thread.sleep(250);}
+            done.set(true);
+            for(int i=0;i<3;i++)report.rows[0][i]=readings.get(i).get(5,TimeUnit.SECONDS);
+            test.route();
+            reports.put(wan,report);
+            times.put(wan,android.os.SystemClock.elapsedRealtime());
+        }finally{done.set(true);pool.shutdownNow();}
+    }
+    static Health.Measurement quality(Report report,long stamp,String address){
+        Reading x=report.rows[0][0],y=report.rows[0][1],local=report.rows[0][2];
+        if(x==null||y==null||local==null||local.sent<5||local.loss()>0||x.sent<5||y.sent<5)return null;
+        return new Health.Measurement(stamp,address,true,(x.loss()+y.loss())/2,
+                (x.median()+y.median())/2,(x.jitter()+y.jitter())/2);
+    }
     Performance(Adaptive test){this.test=test;}
     static final class Reading {
         int sent;
@@ -109,6 +133,7 @@ final class Performance {
         return row;
     }
     void measure(String wan)throws Exception{
+        if(qualityOnly){idle(wan);return;}
         Report report=new Report();
         test.route();
         InetAddress addr=null;
@@ -154,12 +179,20 @@ final class Performance {
             test.route();
         }
         reports.put(wan,report);
+        times.put(wan,android.os.SystemClock.elapsedRealtime());
     }
     String active() {
         try{
             test.route();
             String wan=current();
+            String source=null;
+            if(qualityOnly){
+                Adaptive.check(test.ping("127.0.0.1",1).loss==0,"Ping unavailable on this phone.");
+                Adaptive.check(!test.rules().containsKey(test.mac),"Check existing phone routing policies.");
+                source=test.exit();
+            }
             measure(wan);
+            if(qualityOnly)Adaptive.check(source.equals(test.exit())&&!test.rules().containsKey(test.mac),"Phone route changed.");
             Adaptive.check(wan.equals(current()),"WAN changed. Retest.");
             verified=true;
             return wan+" · Active path, no changes";
@@ -225,7 +258,10 @@ final class Performance {
                 Performance p=new Performance(task);task.performance=p;
                 a.run("Testing WAN…",()->both?task.session(false):p.active(),summary->{
                     out.setKeepScreenOn(false);out.setText(summary);
-                    if(p.verified)p.show(a,area);
+                    if(p.verified){
+                        p.show(a,area);
+                        if(both)a.monitor.accept(p);
+                    }
                 });
             }));
         a.button(c,"Stop assessment",false,()->{}).setOnClickListener(v->{if(out.getKeepScreenOn())a.cancel.set(true);});

@@ -1,4 +1,4 @@
-"""Per-router IPv4 readiness history from snapshots only, with no network calls.
+"""Per-router IPv4 readiness and attributed internet probes, with no network calls.
 
 A sample is the most recent observation in a UTC minute. Missing observations
 do not count against scores or establish an outage. Timestamps are Unix seconds.
@@ -6,7 +6,9 @@ do not count against scores or establish an outage. Timestamps are Unix seconds.
 from collections import deque
 from contextlib import contextmanager
 from ipaddress import IPv4Address
+import hashlib
 import json
+import math
 import sqlite3
 import time
 
@@ -42,6 +44,13 @@ def _store():
             db.execute("""CREATE TABLE IF NOT EXISTS options (
                 host TEXT PRIMARY KEY, keep INTEGER DEFAULT 30, stamp INTEGER, notes TEXT
             )""")
+            # Keep v1.1.0 link scores intact. Zero from a failed internet
+            # probe must never be interpreted as a disconnected cable.
+            db.execute("""CREATE TABLE IF NOT EXISTS quality (
+                host TEXT, minute INTEGER, stamp INTEGER, scores INTEGER,
+                first INTEGER, second INTEGER, details TEXT,
+                PRIMARY KEY(host,minute)
+            ) WITHOUT ROWID""")
             yield db
     finally:
         db.close()
@@ -54,6 +63,8 @@ def _time(now):
 def _prune(db, host, stamp, keep):
     cutoff = stamp - keep * DAY
     db.execute("DELETE FROM samples WHERE host=? AND minute<=? AND stamp<=?",
+               (host, cutoff // 60, cutoff))
+    db.execute("DELETE FROM quality WHERE host=? AND minute<=? AND stamp<=?",
                (host, cutoff // 60, cutoff))
     db.execute("UPDATE options SET notes=NULL, stamp=NULL WHERE host=? AND stamp<=?",
                (host, cutoff))
@@ -138,21 +149,113 @@ def _assess(data):
     return overall, first, second, None if uncertain else int(dual), notes[:12]
 
 
+def _metric(value, limit):
+    if type(value) in (int, float) and 0 <= value <= limit:
+        return float(value)
+    return None
+
+
+def _reading(raw, stamp):
+    """Whitelist numerical results only. Never persist URLs, peer IDs or errors."""
+    raw = router_health.obj(raw)
+    when = raw.get("stamp", stamp)
+    if type(when) not in (int, float) or not stamp - STALE <= when <= stamp + 1:
+        return None
+    available = raw.get("available")
+    if available is not None and type(available) is not bool:
+        return None
+    loss = _metric(raw.get("loss"), 100)
+    latency = _metric(raw.get("latency"), 60000)
+    jitter = _metric(raw.get("jitter"), 60000)
+    complete = None not in (loss, latency, jitter) and loss < 100
+    return dict(available=available, loss=loss, latency=latency, jitter=jitter,
+                stamp=int(when), measured=available is False or (available is True and complete))
+
+
+def _collect(data, stamp, previous, one, two, dual):
+    incoming = router_health.obj(data.get("_quality"))
+    multi = router_health.obj(router_health.obj(data.get(mg.MULTI)).get("multiwan"))
+    mode = str(router_health.obj(multi.get("policy")).get("mode"))
+    result = {}
+    for key, path, ready in (("WAN1", s.WAN, one), ("WAN2", mg.WAN2, two)):
+        if not ready:
+            continue
+        row = s.wan_summary(data[path])
+        identity = [dual, mode, *(row[k] for k in ("Type", "IPv4 address", "Gateway", "DNS", "MAC"))]
+        signature = hashlib.sha256(json.dumps(identity).encode()).hexdigest()
+        old = previous.get(key, {})
+        prior = _reading(old, stamp) if old.get("signature") == signature else None
+        reading = _reading(incoming[key], stamp) if key in incoming else None
+        if prior and (not reading or prior["stamp"] > reading["stamp"]):
+            reading = prior
+        if reading:
+            result[key] = dict(reading, signature=signature)
+    return result
+
+
+def _adjust(net, one, two, dual, quality):
+    values = [one, two]
+    for i, name in enumerate(KEYS[1:]):
+        result = quality.get(name)
+        if not values[i] or not result or not result["measured"]:
+            continue
+        if not result["available"]:
+            values[i] = 0
+            continue
+        penalty = (min(50, result["loss"] * 5)
+                   + min(25, max(0, result["latency"] - 40) / 4)
+                   + min(25, max(0, result["jitter"] - 5)))
+        values[i] = max(1, math.floor(values[i] - penalty + .5))
+    if net is not None:
+        net = (sum(values) + 1) // 2 if dual else values[0]
+    return net, *values
+
+
+def _advice(quality):
+    for name, row in quality.items():
+        if row["available"] is False:
+            yield ("Medium", name + " internet probes failed",
+                   "The Ethernet link is up. Check the upstream modem and repeat the test to rule out filtering.")
+        elif not row["measured"]:
+            yield ("Low", name + " incomplete internet test",
+                   "Repeat with a verified route. Blocked pings alone cannot establish an internet outage.")
+        else:
+            if row["loss"] > 0:
+                yield ("Medium", name + " missed replies",
+                       "Compare a wired test with the router gateway. Probe filtering may also cause missed replies.")
+            if row["latency"] > 40 or row["jitter"] > 5:
+                yield ("Medium", name + " elevated latency or jitter",
+                       "Compare idle and loaded delay in WAN performance. Check for saturated uploads.")
+
+
 def record(host, data, *, now=None):
     """Store derived scores and fixed guidance only. Raw snapshots can contain secrets."""
     host = address(host)
     stamp = _time(now)
-    net, one, two, dual, notes = _assess(router_health.obj(data))
+    data = router_health.obj(data)
+    net, one, two, dual, notes = _assess(data)
     with _store() as db:
+        db.execute("BEGIN IMMEDIATE")
+        prior = db.execute("SELECT q.details FROM samples s LEFT JOIN quality q USING(host,minute,stamp) "
+                           "WHERE s.host=? AND s.stamp BETWEEN ? AND ? ORDER BY s.minute DESC LIMIT 1",
+                           (host, stamp - STALE, stamp)).fetchone()
+        quality = _collect(data, stamp, json.loads(prior[0]) if prior and prior[0] else {}, one, two, dual)
         db.execute("""INSERT INTO options(host,stamp,notes) VALUES (?,?,?)
             ON CONFLICT(host) DO UPDATE SET stamp=excluded.stamp, notes=excluded.notes
             WHERE stamp IS NULL OR stamp<=excluded.stamp""",
                    (host, stamp, json.dumps(notes)))
         keep, latest = db.execute("SELECT keep,stamp FROM options WHERE host=?", (host,)).fetchone()
-        db.execute("""INSERT INTO samples VALUES (?,?,?,?,?,?,?)
+        written = db.execute("""INSERT INTO samples VALUES (?,?,?,?,?,?,?)
             ON CONFLICT(host,minute) DO UPDATE SET stamp=excluded.stamp, overall=excluded.overall,
             wan1=excluded.wan1, wan2=excluded.wan2, dual=excluded.dual
             WHERE stamp<=excluded.stamp""", (host, stamp // 60, stamp, net, one, two, dual))
+        if written.rowcount:
+            if quality:
+                db.execute("INSERT OR REPLACE INTO quality VALUES(?,?,?,?,?,?,?)",
+                           (host, stamp // 60, stamp, *_adjust(net, one, two, dual, quality),
+                            json.dumps(quality)))
+            else:
+                db.execute("DELETE FROM quality WHERE host=? AND minute=?", (host, stamp // 60))
         _prune(db, host, latest, keep)
 
 
@@ -197,13 +300,15 @@ def report(host, days=1, *, now=None):
                                         (host,)).fetchone() or (30, None, None)
         cutoff = max(start, stamp - keep * DAY + 1)
         args = (host, cutoff // 60, stamp // 60, cutoff, stamp)
-        scope = " FROM samples WHERE host=? AND minute BETWEEN ? AND ? AND stamp BETWEEN ? AND ?"
-        points = db.execute("""SELECT (stamp-?)/?, ROUND(AVG(overall)), ROUND(AVG(wan1)),
-                             ROUND(AVG(wan2)), COUNT(*)""" + scope + " GROUP BY 1",
+        scope = (" FROM samples LEFT JOIN quality USING(host,minute,stamp) "
+                 "WHERE host=? AND minute BETWEEN ? AND ? AND stamp BETWEEN ? AND ?")
+        points = db.execute("""SELECT (stamp-?)/?, ROUND(AVG(COALESCE(scores,overall))),
+                             ROUND(AVG(COALESCE(first,wan1))), ROUND(AVG(COALESCE(second,wan2))),
+                             COUNT(*)""" + scope + " GROUP BY 1",
                             (start, width, *args)).fetchall()
         rows = db.execute("SELECT stamp,overall,wan1,wan2,dual" + scope + " ORDER BY minute", args)
         timeline = _events(rows, stamp)
-        last = db.execute("SELECT stamp,overall,wan1,wan2" + scope + " ORDER BY minute DESC LIMIT 1",
+        last = db.execute("SELECT stamp,overall,wan1,wan2,dual,details" + scope + " ORDER BY minute DESC LIMIT 1",
                           args).fetchone()
     buckets = [(start + i * width, None, None, None) for i in range(24)]
     count = 0
@@ -215,6 +320,19 @@ def report(host, days=1, *, now=None):
     diagnoses = [tuple(note) for note in json.loads(notes)] if fresh and noted == latest else [
         ("Low", "Waiting for a fresh sample", "Connect to the router and refresh. A sampling gap is not an outage.")
     ]
-    return dict(scores=dict(zip(KEYS, last[1:] if fresh else (None,) * 3)),
+    quality = {}
+    if fresh and last[5]:
+        for key, raw in json.loads(last[5]).items():
+            reading = _reading(raw, stamp)
+            if reading:
+                quality[key] = reading
+    base = last[1:4] if fresh else (None,) * 3
+    dual = last[4] if last else None
+    guidance = list(_advice(quality))
+    if guidance:
+        diagnoses = guidance + [d for d in diagnoses if d[1] != "IPv4 settings present"]
+    return dict(scores=dict(zip(KEYS, _adjust(*base, dual, quality))),
+                readiness=dict(zip(KEYS[1:], base[1:])), quality=quality,
+                dual=None if dual is None else bool(dual),
                 diagnoses=diagnoses, timeline=timeline, buckets=buckets,
                 samples=count, retention=keep, latest=latest)

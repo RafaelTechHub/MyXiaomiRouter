@@ -39,6 +39,28 @@ public final class HealthTest {
         assert t.rows[0][23]==71&&t.rows[1][23]==88&&t.rows[2][23]==57;
         assert t.rows[0][22]==Health.UNKNOWN;
         assert t.known==7&&t.samples==8;
-        System.out.println("Android health scores, gaps and incident tests passed");
+        String ip="192.168.1.2";
+        Health.Measurement q=new Health.Measurement(now,ip,true,2,80,10);
+        assert q.applies(now+5*m,d.wan1)&&!q.applies(now+5*m+1,d.wan1);
+        assert q.score(100)==75;
+        assert new Health(d,java.util.Collections.singletonMap("WAN1",q),now).first==75;
+        assert new Health(d,java.util.Collections.singletonMap("WAN1",q),now+6*m).first==100;
+        assert new Health.Measurement(now,ip,true,90,400,100).score(65)==1;
+        assert new Health.Measurement(now,ip,false,0,0,0).score(100)==0;
+        assert new Health.Measurement(now,ip,true,100,Double.NaN,Double.NaN).score(100)==Health.UNKNOWN;
+        d.wan1.put("IPv4 address","192.168.1.3");
+        assert !q.applies(now,d.wan1);
+        Performance.Report report=new Performance.Report();
+        for(int i=0;i<3;i++){
+            Performance.Reading row=report.rows[0][i]=new Performance.Reading();
+            row.sent=5;
+            row.replies.addAll(java.util.Arrays.asList(15.,12.,14.,16.,17.));
+        }
+        assert Performance.quality(report,now,ip).score(100)==100;
+        report.rows[0][0].replies.remove(4);
+        assert Performance.quality(report,now,ip).loss==10;
+        report.rows[0][2].replies.remove(4);
+        assert Performance.quality(report,now,ip)==null;
+        System.out.println("Android measured quality, health scores, gaps and incident tests passed");
     }
 }

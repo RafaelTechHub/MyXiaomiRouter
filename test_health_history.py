@@ -114,3 +114,69 @@ class History(unittest.TestCase):
         self.assertEqual(result["samples"], 0)
         self.assertEqual(result["retention"], 30)
         self.assertTrue(result["diagnoses"])
+
+    def test_quality_per_wan_and_graph(self):
+        d = data(1, 1)
+        d["_quality"] = {
+            "WAN1": dict(available=True, loss=0, latency=10, jitter=1),
+            "WAN2": dict(available=True, loss=4, latency=60, jitter=9, extra="secret-probe-response")}
+        report = self.current(d)
+        self.assertEqual(report["readiness"], {"WAN1":100, "WAN2":100})
+        self.assertEqual(report["scores"], {"WAN1":100, "WAN2":71, "Network":86})
+        self.assertEqual(report["buckets"][-1][1:], (86,100,71))
+        self.assertIn("WAN2 missed replies", str(report["diagnoses"]))
+        self.assertIn("WAN2 elevated latency", str(report["diagnoses"]))
+        self.assertNotIn("signature", str(report["quality"]))
+        for value in (b"secret-probe-response", b"10.10.20.9", b"must-never-save"):
+            self.assertNotIn(value, h.file().read_bytes())
+
+    def test_quality_expires_from_probe_time_and_preserves_history(self):
+        d = data()
+        d["_quality"] = {"WAN1": dict(available=True, loss=2, latency=32, jitter=2, stamp=NOW-180)}
+        self.current(d)
+        h.record(HOST, data(), now=NOW+90)
+        self.assertEqual(h.report(HOST, now=NOW+120)["scores"]["Network"],90)
+        expired = h.report(HOST, now=NOW+121)
+        self.assertEqual(expired["quality"], {})
+        self.assertEqual(expired["scores"]["Network"], 100)
+        self.assertEqual(expired["buckets"][-1][1], 90)
+        self.assertNotIn("missed replies",str(expired["diagnoses"]))
+        self.assertFalse(h.report(SECOND,now=NOW)["quality"])
+
+    def test_quality_invalidation_and_ambiguity(self):
+        d = data(1, 1)
+        d["_quality"] = {
+            "WAN1": dict(available=True, loss=0, latency=12, jitter=1),
+            "WAN2": dict(available=None, loss=100, latency=None, jitter=None)}
+        report = self.current(d)
+        self.assertFalse(report["quality"]["WAN2"]["measured"])
+        self.assertIn("incomplete", str(report["diagnoses"]))
+        h.record(HOST, data(1, 0), now=NOW+60)
+        self.assertEqual(list(h.report(HOST, now=NOW+60)["quality"]),["WAN1"])
+        changed = data(1, 1)
+        changed[s.WAN]["info"]["dns"] = ["9.9.9.9"]
+        h.record(HOST, changed, now=NOW+120)
+        self.assertEqual(h.report(HOST,now=NOW+120)["quality"],{})
+
+    def test_probe_failures_do_not_fabricate_a_physical_outage(self):
+        d = data()
+        d["_quality"] = {"WAN1": dict(available=False, loss=100)}
+        report = self.current(d)
+        self.assertEqual(report["scores"]["Network"],0)
+        self.assertEqual(report["readiness"]["WAN1"],100)
+        self.assertIn("internet probes failed", str(report["diagnoses"]))
+        self.assertNotIn("link down", str(report["timeline"]))
+        h.record(HOST, data(), now=NOW+360)
+        self.assertNotIn("link restored",str(h.report(HOST, now=NOW+360)["timeline"]))
+        h.set_retention(HOST, 1, now=NOW+2*h.DAY)
+        with h._store() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM quality").fetchone()[0],0)
+
+    def test_quality_validation_and_penalty_limits(self):
+        d = data()
+        for value in (True, None, "0", -1, 100, 200, float("nan")):
+            d["_quality"] = {"WAN1":dict(available=True,loss=value,latency=32,jitter=0)}
+            report = self.current(d)
+            self.assertFalse(report["quality"]["WAN1"]["measured"])
+        d["_quality"] = {"WAN1":dict(available=True,loss=99,latency=500,jitter=200)}
+        self.assertEqual(self.current(d)["scores"]["WAN1"],1)

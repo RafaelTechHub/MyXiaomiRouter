@@ -1,10 +1,12 @@
-"""Shared desktop and LAN diagnostics. Only local retention is editable here."""
+"""Shared desktop and LAN diagnostics with opt-in WAN measurements."""
 
 import sqlite3
 from datetime import datetime
 
 import charts
 import health_history
+import management as mg
+import settings as s
 
 
 WINDOWS = {1: "24 hours", 7: "7 days", 30: "30 days"}
@@ -16,35 +18,103 @@ def timestamp(seconds):
     return datetime.fromtimestamp(seconds).strftime("%d %b %H:%M")
 
 
-def plot(parent, scores, buckets, days):
+def score_sources(report):
+    """Label current scores independently when only one path was tested."""
+    scores = report["scores"]
+    measured = {wan for wan, item in report["quality"].items() if item["measured"]}
+    wan_count = 2 if report["dual"] else 1
+    sources = {}
+    for key in SERIES:
+        if scores[key] is None:
+            sources[key] = "Score unavailable"
+        elif key == "Network" and len(measured) == 1 and wan_count == 2:
+            sources[key] = "Mixed · one measured link"
+        elif key in measured or (key == "Network" and measured):
+            sources[key] = "Measured quality"
+        else:
+            sources[key] = "IPv4 readiness only"
+    return sources
+
+
+def plot(parent, scores, buckets, days, sources):
     """One column per time bucket. Keep zero distinct from missing data."""
     def paint(width, text, rect):
         margin = 10
         span = width - 2 * margin
         step = span / max(1, len(buckets))
         for i, key in enumerate(SERIES):
-            y = 4 + i * 86
+            y = 4 + i * 104
             score = scores[key]
             text(margin, y + 10, charts.caption(text, key, 14 if width < 410 else 30), charts.INK, True)
             text(width - margin, y + 10, "No data" if score is None else f"{score} / 100",
                  charts.MUTED if score is None else charts.INK, True, "e")
+            text(margin, y + 29, sources[key], charts.MUTED)
             for j, row in enumerate(buckets):
                 x = margin + step * j
                 w = max(2, step - 2)
                 value = row[i + 1]
-                rect(x, y + 27, w, 45, "#eef3fb")
+                rect(x, y + 45, w, 45, "#eef3fb")
                 if value is None:
-                    rect(x + w * .25, y + 48, w * .5, 2, "#8fa3bb")
+                    rect(x + w * .25, y + 66, w * .5, 2, "#8fa3bb")
                 else:
                     height = max(3, value * .45)
                     color = charts.BLUE if value >= 90 else "#c47813" if value > 0 else charts.RED
-                    rect(x, y + 72 - height, w, height, color)
-        text(margin, 270, WINDOWS[days] + " ago", charts.MUTED)
-        text(width - margin, 270, "Now", charts.MUTED, False, "e")
+                    rect(x, y + 90 - height, w, height, color)
+        text(margin, 324, WINDOWS[days] + " ago", charts.MUTED)
+        text(width - margin, 324, "Now", charts.MUTED, False, "e")
     if hasattr(parent, "chart"):
-        parent.chart(286, paint, responsive=True)
+        parent.chart(340, paint, responsive=True)
     else:
-        charts.canvas(parent, 286, paint)
+        charts.canvas(parent, 340, paint)
+
+
+def measurements(app, report):
+    ui = app.ui
+    card = app.card("Internet quality")
+    dual = report["dual"]
+    raw = app.data.get(mg.MULTI)
+    multi = raw.get("multiwan") if isinstance(raw, dict) else None
+    multi = multi if isinstance(multi, dict) else {}
+    enabled = str(multi.get("enable")) == "1"
+    policy = multi.get("policy")
+    mode = str(policy.get("mode")) if isinstance(policy, dict) else ""
+    balanced = enabled and mode == "0"
+    for wan in SERIES[1:]:
+        if wan == "WAN2" and not (dual or enabled or wan in report["quality"]):
+            continue
+        item = report["quality"].get(wan)
+        if not item:
+            ui.label(card, f"{wan}   ·   Internet unmeasured", 11, charts.MUTED, True, wraplength=530)
+            continue
+        status = {True: "Internet reachable", False: "Internet unreachable", None: "Inconclusive"}[item["available"]]
+        clock = datetime.fromtimestamp(item["stamp"]).strftime("%H:%M")
+        ui.label(card, f"{wan}   ·   {status}   ·   {clock}", 11,
+                 charts.RED if item["available"] is False else charts.INK, True, wraplength=530)
+        metrics = []
+        for title, key, unit in (("Packet loss", "loss", "%"), ("Latency", "latency", " ms"),
+                                 ("Jitter", "jitter", " ms")):
+            value = item.get(key)
+            metrics.append(title + " " + ("—" if value is None else f"{value:.1f}{unit}"))
+        ui.label(card, "  ·  ".join(metrics), 10, wraplength=530)
+    if (not s.validated(app.data) or s.WAN not in app.data
+            or str(multi.get("enable")) not in ("0", "1")
+            or (enabled and (mg.WAN2 not in app.data or mode not in ("0", "1", "2")))):
+        ui.label(card, "No verified test route. Refresh Internet settings to check support.", 10, wraplength=530)
+        return
+
+    def probe(both):
+        import quality_probe
+        quality_probe.run_ui(app, both=both)
+
+    ui.label(card, "Manual tests use this host’s internet connection. Results affect scores for up to five minutes.",
+             10, wraplength=530)
+    buttons = ui.panel(card)
+    if not balanced:
+        ui.button(buttons, "Measure active WAN", lambda: probe(False), True, "left")
+    if enabled:
+        ui.button(buttons, "Measure both WANs", lambda: probe(True), balanced, "left")
+        ui.label(card, "Testing both links may temporarily change routing. Review the confirmation before starting.",
+                 10, wraplength=530)
 
 
 def render(app):
@@ -62,17 +132,18 @@ def render(app):
         app.health_days = period
         app.show("Network health")
 
-    card = app.card("IPv4 readiness")
+    measurements(app, report)
+    card = app.card("Health scores")
     buttons = ui.panel(card)
     for period, name in WINDOWS.items():
         ui.button(buttons, name, lambda n=period: show(n), period == days, "left")
     latest = report["latest"]
     note = f"Last sample {timestamp(latest)}" if latest is not None else "Waiting for the first sample"
     ui.label(card, f"{note}   ·   {report['samples']} samples   ·   Host time", 10, wraplength=540)
-    plot(card, report["scores"], report["buckets"], days)
-    ui.label(card, "Link 40 + IPv4 address 35 + gateway 10 + DNS 15. Dual WAN uses the mean of both links. Even 100 cannot confirm internet access.",
+    plot(card, report["scores"], report["buckets"], days, score_sources(report))
+    ui.label(card, "Readiness checks the link, IPv4 address, gateway and DNS. Fresh tests adjust scores for availability, loss, latency and jitter. Dual WAN averages both links.",
              10, wraplength=540)
-    ui.label(card, "Each bar averages one interval. A dash means no data. A red baseline means zero. Select a period again to refresh the graph.",
+    ui.label(card, "Bars average the scores recorded in each interval, including readiness-only samples. A dash means no data. A red baseline means zero. Select a period to refresh.",
              10, wraplength=540)
 
     advice = app.card("Diagnostics")

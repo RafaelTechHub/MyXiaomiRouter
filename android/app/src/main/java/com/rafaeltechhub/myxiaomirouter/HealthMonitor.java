@@ -12,6 +12,7 @@ import java.util.*;
 
 final class HealthMonitor {
     final MainActivity a;
+    private final Map<String,Health.Measurement> measurements=new HashMap<>();
     private Health current;
     private LinearLayout panel;
     private long sampled;
@@ -21,7 +22,7 @@ final class HealthMonitor {
     HealthMonitor(MainActivity activity){a=activity;}
 
     void pause(){a.main.removeCallbacks(poll);}
-    void reset(){pause();current=null;panel=null;days=1;sampled=0;}
+    void reset(){pause();measurements.clear();current=null;panel=null;days=1;sampled=0;}
     void schedule(){
         pause();
         if(a.visible&&a.router!=null)
@@ -59,7 +60,10 @@ final class HealthMonitor {
         db.delete("health","stamp < ?",new String[]{Long.toString(System.currentTimeMillis()-retention*Health.DAY)});
     }
     void observe(Snapshot data){
-        Health reading=new Health(data);
+        long when=SystemClock.elapsedRealtime();
+        measurements.entrySet().removeIf(e->!e.getValue().applies(when,
+                e.getKey().equals("WAN1")?data.wan1:data.wan2));
+        Health reading=new Health(data,measurements,when);
         current=reading;sampled=SystemClock.elapsedRealtime();schedule();
         String host=a.router.host;
         long time=System.currentTimeMillis();
@@ -91,10 +95,79 @@ final class HealthMonitor {
             if(current.second!=Health.ABSENT)a.field(panel,"WAN2",label(current.second));
             for(String note:current.notes)a.text(panel,note,14,a.ink,false);
         }
-        a.text(panel,"IPv4 readiness only. Internet access is untested. Sampled each minute while open.",13,a.muted,false);
+        a.text(panel,"Readiness sampled each minute. Verified internet results adjust scores for five minutes.",13,a.muted,false);
+        if(a.data.editable){
+            if(a.data.dualEnabled)a.button(panel,"Test both WANs",true,()->test(true));
+            if(!a.data.policy.equals("Load balancing"))
+                a.button(panel,"Test active WAN",false,()->test(false));
+        }
         if(storageError)a.text(panel,"Local history unavailable. Check free storage.",14,a.ink,true);
         a.button(panel,"History and diagnostics",false,()->history(days));
     }
+    void accept(Performance p){accept(p,a.data);}
+    void accept(Performance p,Snapshot fresh){
+        if(!p.verified||!a.visible||p.test.r!=a.router)return;
+        int count=0;
+        for(Map.Entry<String,Performance.Report> e:p.reports.entrySet()){
+            String wan=e.getKey();
+            Map<String,String> row=wan.equals("WAN1")?fresh.wan1:fresh.wan2;
+            Health.Measurement m=Performance.quality(e.getValue(),p.times.get(wan),row.get("IPv4 address"));
+            measurements.remove(wan);
+            if(m!=null&&m.applies(SystemClock.elapsedRealtime(),row)){
+                measurements.put(wan,m);count++;
+            }
+        }
+        if(count<p.reports.size())a.notice.setText("Some results unavailable. Check local Wi-Fi and refresh the WAN links.");
+        observe(fresh);
+    }
+
+    private void test(boolean both){
+        a.confirm(both?"Measure both WANs?":"Measure the active WAN?",
+                (both?"Temporarily routes this phone through each WAN. Force-closing may leave a rule. ":"No routing changes. ")+
+                "Checks Xiaomi WAN status and public IPv4 with ipify. Pings Google, Cloudflare and the router. Keep this app open until finished.",()->{
+            a.cancel.set(false);
+            Adaptive task=new Adaptive(a,a.notice);
+            Performance test=new Performance(task);
+            task.performance=test;test.qualityOnly=true;
+            Snapshot fresh=new Snapshot();
+            fresh.editable=a.data.editable;
+            fresh.dualEnabled=a.data.dualEnabled;
+            Map<String,Health.Measurement> outages=new HashMap<>();
+            a.notice.setKeepScreenOn(true);
+            a.run("Checking internet availability…",()->{
+                try{
+                    task.route();
+                    int[] status=Failover.health(task.r.get("xqnetdetect/nettb2").getJSONArray("info"));
+                    if(isDown(status[0])||a.data.dualEnabled&&isDown(status[1])){
+                        Thread.sleep(2000);task.route();
+                        int[] again=Failover.health(task.r.get("xqnetdetect/nettb2").getJSONArray("info"));
+                        for(int i=0;i<(a.data.dualEnabled?2:1);i++){
+                            if(isDown(status[i])&&isDown(again[i])){
+                                String ip=(i==0?a.data.wan1:a.data.wan2).get("IPv4 address");
+                                outages.put("WAN"+(i+1),new Health.Measurement(SystemClock.elapsedRealtime(),ip,false,
+                                        Double.NaN,Double.NaN,Double.NaN));
+                            }
+                        }
+                        if(!outages.isEmpty()&&both)return "Router reported a WAN failure. Dual test skipped.";
+                    }
+                    return both?task.session(false):test.active();
+                }catch(Adaptive.Stop stop){return stop.getMessage();}
+                catch(Exception unavailable){return "Unable to verify this path. Check the router and Wi-Fi.";}
+                finally{
+                    if(a.visible&&!a.cancel.get())Snapshot.links(fresh,task.r);
+                }
+            },result->{
+                a.notice.setKeepScreenOn(false);
+                a.notice.setText(result);
+                if(!a.visible||a.router!=task.r)return;
+                if(fresh.wan1.isEmpty())return;
+                measurements.clear();
+                measurements.putAll(outages);
+                if(test.verified)accept(test,fresh);else observe(fresh);
+            });
+        });
+    }
+    static boolean isDown(int code){return code==5||code==10||code==19;}
     static String label(int n){return n<0?"Unknown":n==0?"Down · 0":n+" / 100";}
 
     void history(int range){
@@ -148,11 +221,11 @@ final class HealthMonitor {
             body.addView(chart,new LinearLayout.LayoutParams(-1,a.dp(64)));
             a.text(body,desc,13,a.muted,false);
         }
-        a.text(body,"Link outages · last 10 events",16,a.ink,true);
+        a.text(body,"Link or internet outages · last 10 events",16,a.ink,true);
         if(trend.events.isEmpty())a.text(body,trend.samples==0?"No observations":"No link transitions observed",14,a.muted,false);
         DateFormat format=DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT);
         for(Health.Event e:trend.events)a.text(body,format.format(new Date(e.time))+" · "+e.description,14,a.ink,false);
-        a.text(body,"Connected link 40 · IPv4 address +35 · gateway +10 · DNS +15. Dual WAN uses the average. Missing readings never count as outages.",13,a.muted,false);
+        a.text(body,"Connected link 40 · IPv4 address +35 · gateway +10 · DNS +15. Verified paths deduct up to 50 for loss, 25 for latency and 25 for jitter. Dual WAN uses the average. Missing readings never count as outages.",13,a.muted,false);
         a.button(body,"Keep history · "+keep()+" days",false,()->{
             dialog.dismiss();retention();
         });

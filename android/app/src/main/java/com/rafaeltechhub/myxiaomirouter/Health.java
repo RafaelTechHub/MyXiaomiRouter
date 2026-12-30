@@ -35,6 +35,18 @@ final class Health {
             return Math.max(1,(int)Math.round(readiness-cost));
         }
     }
+    private int source(NativeWan tracker,Map<String,String> row,String name,Measurement probe,long now){
+        double[] v=tracker.samples.get(name);
+        if(v!=null&&!"Disconnected".equals(row.get("Link"))){
+            notes.add(name+" · Native tracker · "+Performance.fmt(v[0])+"% loss · "+
+                Performance.fmt(v[1])+" ms latency · "+(Double.isFinite(v[2])?Performance.fmt(v[2])+" ms jitter":"Jitter unavailable"));
+            if(tracker.complete(name)&&(probe==null||probe.available||!probe.applies(now,row))){
+                return new Measurement(now,row.get("IPv4 address"),true,v[0],v[1],v[2]).score(grade(row,name));
+            }
+        }else notes.add(name+" · No fresh native metrics · using standard checks");
+        return adjusted(row,name,probe,now);
+    }
+
     private int adjusted(Map<String,String> row,String name,Measurement m,long now){
         int readiness=grade(row,name);
         if(m==null||!m.applies(now,row)){
@@ -53,8 +65,10 @@ final class Health {
     }
     Health(Snapshot d){this(d,Collections.emptyMap(),0);}
     Health(Snapshot d,Map<String,Measurement> measurements,long now){
-        first=adjusted(d.wan1,"WAN1",measurements.get("WAN1"),now);
-        second=d.wan2.isEmpty()?(d.dualEnabled?UNKNOWN:ABSENT):adjusted(d.wan2,"WAN2",measurements.get("WAN2"),now);
+        first=source(d.tracker,d.wan1,"WAN1",measurements.get("WAN1"),now);
+        second=d.wan2.isEmpty()?(d.dualEnabled?UNKNOWN:ABSENT):source(d.tracker,d.wan2,"WAN2",measurements.get("WAN2"),now);
+        if(d.wan2.isEmpty()&&d.tracker.samples.containsKey("WAN2"))
+            source(d.tracker,d.wan2,"WAN2",null,now);
         for(String warning:d.health)
             if(!warning.startsWith("WAN1 ")&&!warning.startsWith("WAN2 "))notes.add(warning);
     }

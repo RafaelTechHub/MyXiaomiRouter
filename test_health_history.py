@@ -32,6 +32,41 @@ class History(unittest.TestCase):
         h.record(HOST, d, now=NOW)
         return h.report(HOST, now=NOW)
 
+    def test_native_tracker_partial_complete_then_fallback(self):
+        d = data(1, 1)
+        target = dict(status="up", ip="8.8.4.4", packetloss=4, latency=60)
+        row = dict(status="online", running=True, age=3, track_ip=[target])
+        d[s.STATUS] = {"mwan3":{"interfaces":{"wan_2":row}}}
+        d["_quality"] = {"WAN1":dict(available=True,loss=0,latency=8,jitter=1)}
+        report = self.current(d)
+        self.assertIsNone(report["native"]["WAN2"]["jitter"])
+        self.assertNotIn("WAN2", report["quality"])
+        self.assertEqual(report["scores"]["WAN2"],100)
+        target["jitter"] = 9
+        report = self.current(d)
+        self.assertTrue(report["quality"]["WAN2"]["native"])
+        self.assertEqual(report["scores"]["WAN2"],71)
+        self.assertNotIn(b"8.8.4.4",h.file().read_bytes())
+        row["age"] = 61
+        report = self.current(d)
+        self.assertFalse(report["native"])
+        self.assertNotIn("WAN2",report["quality"])
+        self.assertIn("WAN1",report["quality"])
+
+    def test_native_ignores_unusable_targets(self):
+        d = data(1, 1)
+        target = dict(status="up", ip="1.1.1.1", packetloss=0, latency=12)
+        row = dict(status="online", running=True, age=1, track_ip=[target])
+        d[s.STATUS] = {"interfaces":{"wan":row}}
+        for key,value in (("running",False),("age",-1),("age",None),("status","offline")):
+            d[s.STATUS]["interfaces"]["wan"] = dict(row, **{key:value})
+            self.assertFalse(self.current(d)["native"])
+        d[s.STATUS]["interfaces"]["wan"]=row
+        for key,value in (("packetloss",101),("latency",0),("latency",999999),
+                          ("ip","192.168.1.1"),("status","skipped"),("latency",True)):
+            row["track_ip"]=[dict(target,**{key:value})]
+            self.assertFalse(self.current(d)["native"])
+
     def test_no_credentials_or_raw_snapshot(self):
         result = self.current(data())
         self.assertEqual(result["scores"], {"Network": 100, "WAN1": 100, "WAN2": None})

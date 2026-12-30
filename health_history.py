@@ -13,6 +13,7 @@ import sqlite3
 import time
 
 import management as mg
+import native_wan
 import profiles
 from router import address
 import router_health
@@ -193,23 +194,29 @@ def _reading(raw, stamp):
 
 
 def _collect(data, stamp, previous, one, two, dual):
+    native = native_wan.detect(data, stamp)
     incoming = router_health.obj(data.get("_quality"))
     multi = router_health.obj(router_health.obj(data.get(mg.MULTI)).get("multiwan"))
     mode = str(router_health.obj(multi.get("policy")).get("mode"))
     result = {}
     for key, path, ready in (("WAN1", s.WAN, one), ("WAN2", mg.WAN2, two)):
+        if key in native and ready != 0 and not (key == "WAN2" and dual == 0):
+            result.setdefault("_native", {})[key] = native[key]
         if not ready:
             continue
         row = s.wan_summary(data[path])
         identity = [dual, mode, *(row[k] for k in ("Type", "IPv4 address", "Gateway", "DNS", "MAC"))]
         signature = hashlib.sha256(json.dumps(identity).encode()).hexdigest()
         old = previous.get(key, {})
-        prior = _reading(old, stamp) if old.get("signature") == signature else None
+        prior = _reading(old, stamp) if not old.get("native") and old.get("signature") == signature else None
         reading = _reading(incoming[key], stamp) if key in incoming else None
         if prior and (not reading or prior["stamp"] > reading["stamp"]
                       or (reading["router_only"] and reading["available"] is True
                           and prior["available"] is True and prior["measured"])):
             reading = prior
+        if key in native and native[key]["jitter"] is not None and not (
+                reading and reading["available"] is False):
+            reading = dict(native[key], native=True, available=True, measured=True, router_only=False)
         if reading:
             result[key] = dict(reading, signature=signature)
     return result
@@ -347,11 +354,15 @@ def report(host, days=1, *, now=None):
     diagnoses = [tuple(note) for note in json.loads(notes)] if fresh and noted == latest else [
         ("Low", "Waiting for a fresh sample", "Connect to the router and refresh. A sampling gap is not an outage.")
     ]
-    quality = {}
+    quality, native = {}, {}
     if fresh and last[5]:
-        for key, raw in json.loads(last[5]).items():
+        stored = json.loads(last[5])
+        native = {k: v for k, v in stored.pop("_native", {}).items() if stamp-v["stamp"] <= STALE}
+        for key, raw in stored.items():
             reading = _reading(raw, stamp)
             if reading:
+                if raw.get("native"):
+                    reading["native"] = True
                 quality[key] = reading
     base = last[1:4] if fresh else (None,) * 3
     dual = last[4] if last else None
@@ -359,7 +370,7 @@ def report(host, days=1, *, now=None):
     if guidance:
         diagnoses = guidance + [d for d in diagnoses if d[1] != "IPv4 settings present"]
     return dict(scores=dict(zip(KEYS, _adjust(*base, dual, quality))),
-                readiness=dict(zip(KEYS[1:], base[1:])), quality=quality,
+                readiness=dict(zip(KEYS[1:], base[1:])), quality=quality, native=native,
                 dual=None if dual is None else bool(dual),
                 diagnoses=diagnoses, timeline=timeline, buckets=buckets,
                 samples=count, retention=keep, latest=latest)

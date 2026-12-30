@@ -91,9 +91,22 @@ def measurements(app, report):
                  if enabled_auto else "Automatic internet checks paused. Local readiness monitoring continues.",
                  10, wraplength=540)
     for wan in SERIES[1:]:
-        if wan == "WAN2" and not (dual or enabled or wan in report["quality"]):
+        if wan == "WAN2" and not (dual or enabled or wan in report["quality"] or wan in report.get("native", {})):
             continue
+        native = report.get("native", {}).get(wan)
+        if native:
+            jitter = native["jitter"]
+            detail = "Jitter unavailable" if jitter is None else f"Jitter {jitter:.1f} ms"
+            ui.label(card, f"{wan} · Native WAN monitoring", 11, charts.INK, True, wraplength=530)
+            ui.label(card, f"Loss {native['loss']:.1f}% · Latency {native['latency']:.1f} ms · {detail}",
+                     10, wraplength=530)
+        else:
+            ui.label(card, f"{wan} · No fresh native metrics · using standard checks",
+                     10, charts.MUTED, wraplength=530)
         item = report["quality"].get(wan)
+        if item and item.get("native"):
+            ui.label(card, "Score source · Router tracker", 10, wraplength=530)
+            continue
         if not item:
             ui.label(card, f"{wan}   ·   Internet unmeasured", 11, charts.MUTED, True, wraplength=530)
             continue

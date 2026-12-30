@@ -51,6 +51,7 @@ final class HealthMonitor {
             if(!a.visible)return;
             Snapshot d=new Snapshot();
             d.editable=profile.editable;d.dualEnabled=profile.dualEnabled;d.dualDetected=profile.dualDetected;
+            if(profile.statusTracker)d.tracker.read(r.optional(RouterClient.STATUS));
             try{Snapshot.links(d,r);}catch(Exception unavailable){d=new Snapshot();}
             if(!a.visible)return;
             if(d.wan2.isEmpty()&&!profile.wan2.isEmpty()&&d.policy.equals("Routing mode unavailable"))
@@ -79,6 +80,7 @@ final class HealthMonitor {
     // No switch, write, speed test or background service in this path.
     private void autoCheck(Adaptive task,Snapshot d,Map<String,String> statuses,Map<String,Health.Measurement> results){
         try{
+            if(d.tracker.complete("WAN1")&&(!d.dualEnabled||d.tracker.complete("WAN2")))return;
             task.route();
             int[] codes=Failover.health(task.r.get("xqnetdetect/nettb2").getJSONArray("info"));
             int[] again={-1,-1};
@@ -97,6 +99,7 @@ final class HealthMonitor {
             task.route();
             Performance p=new Performance(task);
             String wan=p.current();
+            if(d.tracker.complete(wan))return;
             if(task.rules().containsKey(task.mac))return;
             String exit=task.exit();
             java.util.concurrent.ExecutorService pool=java.util.concurrent.Executors.newFixedThreadPool(3);

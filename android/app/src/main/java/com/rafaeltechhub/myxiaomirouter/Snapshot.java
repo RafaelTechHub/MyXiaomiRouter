@@ -14,6 +14,8 @@ final class Snapshot {
     boolean checkAdvertised,uploadAdvertised;
     String upgradeStatus="";
     boolean editable, hasClients;
+    final NativeWan tracker=new NativeWan();
+    boolean statusTracker;
     long uptime;
     double down,up;
     final List<Device> devices=new ArrayList<>();
@@ -108,6 +110,8 @@ final class Snapshot {
         Snapshot d=new Snapshot();
         JSONObject status=r.get(RouterClient.STATUS), hw=obj(status,"hardware");
         d.status(status);
+        d.tracker.read(status);
+        d.statusTracker=!d.tracker.samples.isEmpty();
         d.model=value(hw.opt("platform"),hw.opt("model"));
         d.firmware=value(hw.opt("version"));
         d.editable=supported(status);
@@ -132,14 +136,20 @@ final class Snapshot {
     }
     static void links(Snapshot d,RouterClient r){
         JSONObject live=d.editable?obj(r.optional("xqnetwork/get_wan_status"),"ipv4"):new JSONObject();
-        d.wan("WAN1",d.wan1,r.optional("xqnetwork/wan_info"),live);
-        JSONObject m=(d.editable||d.dualDetected)?obj(r.optional("misystem/get_ps_service?service=multiwan"),"multiwan"):new JSONObject();
+        JSONObject primary=r.optional("xqnetwork/wan_info");
+        d.tracker.read(primary);
+        d.wan("WAN1",d.wan1,primary,live);
+        JSONObject multi=(d.editable||d.dualDetected)?r.optional("misystem/get_ps_service?service=multiwan"):new JSONObject();
+        d.tracker.read(multi);
+        JSONObject m=obj(multi,"multiwan");
         if(m.has("enable"))d.dualEnabled=m.optInt("enable",-1)==1;
         if(m.optInt("enable",-1)==1){
             JSONObject p=obj(m,"policy");
             int mode=p.optInt("mode",-1);
             d.policy=mode==0?"Load balancing":mode==1?"WAN1 preferred":mode==2?"WAN2 preferred":"Dual WAN";
-            d.wan("WAN2",d.wan2,r.optional("xqnetwork/wan_info?wan_name=WAN2"),new JSONObject());
+            JSONObject backup=r.optional("xqnetwork/wan_info?wan_name=WAN2");
+            d.tracker.read(backup);
+            d.wan("WAN2",d.wan2,backup,new JSONObject());
             String active=p.optString("currwan");
             if((mode==1&&active.equals("wan_2"))||(mode==2&&active.equals("wan")))d.health.add("Backup WAN is active. Check your preferred uplink.");
         }else if(!m.has("enable"))d.policy="Routing mode unavailable";

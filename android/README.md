@@ -1,4 +1,4 @@
-# MyXiaomiRouter for Android · 0.29.0 preview
+# MyXiaomiRouter for Android · 0.30.0 preview
 
 **Device access from the map** · On the validated RN02 firmware, select a connected client on the diagram. On Android, tap **Device access**. **Block internet** applies the router’s MAC-based WAN permission and leaves LAN access available. Select **Allow internet** to reverse it. **Block Wi-Fi** appears for wireless clients when the router’s Wi-Fi blocklist is already active. This may disconnect the device immediately. Remove its MAC under **Access control** or **Router → Wi-Fi filter** on Android. The map never enables filtering or switches list modes. Protected clients, access points and the management device are excluded. Randomized MAC addresses can change which rules apply. These controls do not filter individual ports or websites.
 
@@ -30,7 +30,7 @@ This is a native Android app for Android 8.0 and later. It connects to a Xiaomi 
 
 ## Install
 
-1. [Download Android 0.29.0](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.1.2/MyXiaomiRouter-Android.apk). This preview uses the same development signing key as 0.5.0.
+1. [Download Android 0.30.0](https://github.com/RafaelTechHub/MyXiaomiRouter/releases/download/v1.1.3/MyXiaomiRouter-Android.apk). This preview uses the same development signing key as 0.5.0.
 2. Open the APK in the phone's Files app. If Android asks, allow installation for that file manager only. Revoke that permission after installation.
 3. Join the router's Wi-Fi, open MyXiaomiRouter and enter the router address and administrator password. The default address is `192.168.31.1`.
 4. For HTTPS, compare the SHA-256 fingerprint with a trusted copy before accepting. You can compare it with **Review certificate** in the Windows app for the same router. If the certificate changes, verify it independently before forgetting and re-adding the profile. HTTP requires explicit confirmation and does not encrypt router traffic.
@@ -54,6 +54,8 @@ Saved passwords are encrypted with Android Keystore. Older entries are re-encryp
 - **Router** shows capabilities and an optional online firmware check. Supported RN02 settings include wireless networks, Ethernet, DHCP and UPnP. Saved Wi-Fi passwords start masked. Screenshots and **Print screen** can include sensitive information.
 
 ### Network health
+
+**Native WAN monitoring** automatically reads existing mwan3 interface reports in normal status responses. Fresh loss, latency and jitter can supply the score on each supported link. Partial reports show available values and retain fallback checks. No tracker activation, router changes or background services are required. The BE6500 with firmware 1.0.64 did not expose these metrics in physical testing. See the [measurement sources](../README.md#native-wan-monitoring).
 
 Open **Home → Network health → History and diagnostics** for 24-hour, 7-day and 30-day views. Android samples the router on sign-in, on refresh and about once a minute while signed in and visible. Active tasks can delay a sample. Monitoring stops when the app leaves the foreground. On the supported BE6500, automatic quality checks run about every four minutes while Home is visible on verified Wi-Fi and Battery Saver is off. The router reports availability for both WANs. The phone checks the active exit with ipify and sends five pings each to Google, Cloudflare and the router. No automatic test switches routes or creates device rules. During load balancing only the router status is available automatically. Tap **Pause automatic checks** to stop external checks without disabling local history.
 

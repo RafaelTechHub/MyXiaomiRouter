@@ -59,6 +59,18 @@ class Quality(TestCase):
         self.assertFalse(self.r.posts)
         return d
 
+    def test_complete_native_skips_external_checks(self):
+        row = dict(status="online", running=True, age=1, track_ip=[
+            dict(status="up", ip="1.1.1.1", packetloss=0, latency=12, jitter=1)])
+        with patch.object(self.r,"api",wraps=self.r.api) as api:
+            d={k:self.r.api(k) for k in (q.s.STATUS,q.mg.MULTI,q.s.WAN,q.mg.WAN2)}
+            d[q.s.STATUS]=dict(d[q.s.STATUS],interfaces={"wan":row,"wan_2":row})
+            api.reset_mock()
+            with patch("health_history.automatic",return_value=True):
+                q.automatic(self.r,d,lambda:True)
+            api.assert_not_called()
+            self.https.assert_not_called()
+
     def test_auto_never_switches(self):
         d=self.auto()
         self.assertEqual(d["_quality"]["WAN1"]["loss"],0)

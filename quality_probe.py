@@ -10,6 +10,7 @@ import dns_benchmark as bench
 import health_history
 import health_monitor
 import management as mg
+import native_wan
 import settings as s
 import speed_test
 
@@ -145,6 +146,9 @@ def automatic(r, data, allowed):
             return
         dual = bool(int(state["enable"]))
         names = ("WAN1", "WAN2") if dual else ("WAN1",)
+        complete = {k for k, row in native_wan.detect(data, time()).items() if row["jitter"] is not None}
+        if complete.issuperset(names):
+            return
         down = {"Internet access error", "Gateway unreachable", "Cable disconnected"}
         report = mg.diagnose(r)
         repeat = {}
@@ -158,7 +162,7 @@ def automatic(r, data, allowed):
         if not allowed() or (dual and int(state["policy"]["mode"]) not in (1, 2)):
             return
         target = bench.active_wan(state["policy"]) if dual else "WAN1"
-        if target not in names:
+        if target not in names or target in complete:
             return
         expected = mg.dual_configuration(state)
 
